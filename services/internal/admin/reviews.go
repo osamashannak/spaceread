@@ -705,7 +705,8 @@ func writeError(w http.ResponseWriter, status int, message string) {
 
 // Suspicious review and rating actions exist to remove spam, so they always
 // record the spam reason instead of asking the moderator for one.
-const suspiciousActionReasonCode = "spam_or_manipulation"
+// "spam_or_manipulation" was deactivated in migration 000009 in favour of "spam".
+const suspiciousActionReasonCode = "spam"
 
 func spamReasonCode() *string {
 	code := suspiciousActionReasonCode
