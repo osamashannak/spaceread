@@ -99,6 +99,7 @@ type ReviewPairKeepLatestDecision struct {
 	Review1ID      int64
 	Review2ID      int64
 	KeepReviewID   *int64
+	HideAll        bool
 	ActorUserID    *int64
 	ReasonCode     *string
 	Note           *string
@@ -108,6 +109,7 @@ type ReviewPairKeepLatestDecision struct {
 type ReviewPairBulkKeepLatestDecision struct {
 	Pairs          []ReviewPairRef
 	KeepReviewIDs  []int64
+	HideAll        bool // hide every review in each group instead of keeping one
 	ActorUserID    *int64
 	ReasonCode     *string
 	Note           *string
@@ -598,6 +600,7 @@ func (db *AdminDB) KeepLatestReviewInPair(ctx context.Context, decision ReviewPa
 			Review2ID: decision.Review2ID,
 		}},
 		KeepReviewIDs:  optionalReviewIDSlice(decision.KeepReviewID),
+		HideAll:        decision.HideAll,
 		ActorUserID:    decision.ActorUserID,
 		ReasonCode:     decision.ReasonCode,
 		Note:           decision.Note,
@@ -646,9 +649,12 @@ func (db *AdminDB) KeepLatestReviewsInPairs(ctx context.Context, decision Review
 		return nil, err
 	}
 
-	keptReviewIDs, err := reviewIDsToKeepByPairComponent(decision.Pairs, reviewStates, decision.KeepReviewIDs)
-	if err != nil {
-		return nil, err
+	keptReviewIDs := map[int64]struct{}{}
+	if !decision.HideAll {
+		keptReviewIDs, err = reviewIDsToKeepByPairComponent(decision.Pairs, reviewStates, decision.KeepReviewIDs)
+		if err != nil {
+			return nil, err
+		}
 	}
 	targetReviewIDs := make([]int64, 0, len(reviewIDs)-len(keptReviewIDs))
 	for _, reviewID := range reviewIDs {

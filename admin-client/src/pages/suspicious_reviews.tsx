@@ -1,4 +1,4 @@
-import {type FormEvent, useEffect, useMemo, useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {
     AlertCircle,
     EyeOff,
@@ -142,8 +142,7 @@ export function SuspiciousReviewsPage() {
         setSelectedGroupKeys(current => update(new Set(current)));
     }
 
-    async function hideSelected(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    async function hideSelected(hideAll: boolean) {
         const targets = groups.filter(group => selectedGroupKeys.has(group.key));
         if (targets.length === 0) return;
 
@@ -153,14 +152,16 @@ export function SuspiciousReviewsPage() {
         try {
             const response = await hideSuspiciousReviewPairs({
                 pairs: targets.flatMap(group => group.pairs).map(pair => ({review_1_id: pair.review_1.id, review_2_id: pair.review_2.id})),
-                keep_reviews: targets.map(group => ({review_id: keptReviewId(group)})),
+                ...(hideAll
+                    ? {hide_all: true}
+                    : {keep_reviews: targets.map(group => ({review_id: keptReviewId(group)}))}),
                 note: bulkNote.trim() || undefined,
                 resolve_reports: true,
             });
             applyDecisions(response.pairs);
             setSelectedGroupKeys(new Set());
-            const hidden = targets.reduce((sum, group) => sum + reviewsToHide(group, keptReviewId(group)), 0);
-            setBulkMessage(bulkSuccessMessage(targets.length, hidden, response.resolved_report_count));
+            const hidden = targets.reduce((sum, group) => sum + reviewsToHide(group, hideAll ? null : keptReviewId(group)), 0);
+            setBulkMessage(bulkSuccessMessage(targets.length, hidden, response.resolved_report_count, hideAll));
         } catch (err: unknown) {
             setBulkError(err instanceof AdminApiError ? err.message : "Older reviews could not be hidden.");
         } finally {
@@ -230,7 +231,10 @@ export function SuspiciousReviewsPage() {
             />
 
             {groups.length > 0 && (
-                <form className={styles.bulkBar} onSubmit={hideSelected}>
+                <form className={styles.bulkBar} onSubmit={event => {
+                    event.preventDefault();
+                    void hideSelected(false);
+                }}>
                     <label className={styles.selectionToggle}>
                         <input
                             checked={allSelected}
@@ -257,6 +261,10 @@ export function SuspiciousReviewsPage() {
                         <Button disabled={selectedCount === 0 || bulkPending} type="submit" variant="destructive">
                             {bulkPending ? <LoaderCircle className={styles.spin} size={16}/> : <EyeOff size={16}/>}
                             Keep chosen in selected
+                        </Button>
+                        <Button disabled={selectedCount === 0 || bulkPending} type="button" variant="destructive" onClick={() => void hideSelected(true)}>
+                            {bulkPending ? <LoaderCircle className={styles.spin} size={16}/> : <EyeOff size={16}/>}
+                            Hide all in selected
                         </Button>
                     </div>
                     {bulkMessage && <p className={styles.actionStatus}>{bulkMessage}</p>}
@@ -309,25 +317,28 @@ function ReviewGroupRow({group, keptReviewId, selected, showSensitive, onDecided
     const latest = group.items[0];
     const kept = group.items.find(review => review.id === keptReviewId) || latest;
     const hideCount = reviewsToHide(group, kept.id);
+    const hideAllCount = reviewsToHide(group, null);
     const [note, setNote] = useState("");
     const [pending, setPending] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
 
-    async function hideOthers(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    async function hide(hideAll: boolean) {
         setPending(true);
         setError("");
         setMessage("");
         try {
             const response = await hideSuspiciousReviewPairs({
                 pairs: group.pairs.map(pair => ({review_1_id: pair.review_1.id, review_2_id: pair.review_2.id})),
-                keep_reviews: [{review_id: kept.id}],
+                ...(hideAll ? {hide_all: true} : {keep_reviews: [{review_id: kept.id}]}),
                 note: note.trim() || undefined,
                 resolve_reports: true,
             });
             onDecided(response.pairs);
-            const base = `${hideCount} ${pluralizeReview(hideCount)} hidden. Review #${kept.id} kept.`;
+            const count = hideAll ? hideAllCount : hideCount;
+            const base = hideAll
+                ? `${count} ${pluralizeReview(count)} hidden. No review kept.`
+                : `${count} ${pluralizeReview(count)} hidden. Review #${kept.id} kept.`;
             setMessage(response.resolved_report_count > 0 ? `${base} ${response.resolved_report_count} reports resolved.` : base);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Could not hide older reviews.");
@@ -374,7 +385,10 @@ function ReviewGroupRow({group, keptReviewId, selected, showSensitive, onDecided
                 ))}
             </div>
 
-            <form className={styles.pairAction} onSubmit={hideOthers}>
+            <form className={styles.pairAction} onSubmit={event => {
+                event.preventDefault();
+                void hide(false);
+            }}>
                 <p className={styles.actionExplainer}>
                     Review #{kept.id} is selected to remain unchanged. {hideCount} other visible {pluralizeReview(hideCount)} will be hidden as spam.
                 </p>
@@ -384,11 +398,15 @@ function ReviewGroupRow({group, keptReviewId, selected, showSensitive, onDecided
                 </div>
                 <label className={cn(styles.actionField, styles.actionNote)}>
                     <span>Internal note</span>
-                    <Input disabled={pending || hideCount === 0} placeholder="Optional" value={note} onChange={event => setNote(event.target.value)}/>
+                    <Input disabled={pending || hideAllCount === 0} placeholder="Optional" value={note} onChange={event => setNote(event.target.value)}/>
                 </label>
                 <Button disabled={pending || hideCount === 0} type="submit" variant="destructive">
                     {pending ? <LoaderCircle className={styles.spin} size={16}/> : <EyeOff size={16}/>}
                     Hide {hideCount} other
+                </Button>
+                <Button disabled={pending || hideAllCount === 0} type="button" variant="destructive" onClick={() => void hide(true)}>
+                    {pending ? <LoaderCircle className={styles.spin} size={16}/> : <EyeOff size={16}/>}
+                    Hide all {hideAllCount}
                 </Button>
                 {message
                     ? <p className={styles.actionStatus}>{message}</p>
@@ -525,7 +543,7 @@ function filterChips(filters: AdminSuspiciousReviewFilters) {
     ];
 }
 
-function reviewsToHide(group: ReviewGroup, keptId: string) {
+function reviewsToHide(group: ReviewGroup, keptId: string | null) {
     return group.items.filter(review => review.visible && review.id !== keptId).length;
 }
 
@@ -533,8 +551,9 @@ function pluralizeReview(count: number) {
     return count === 1 ? "review" : "reviews";
 }
 
-function bulkSuccessMessage(groupCount: number, reviewCount: number, resolvedReports: number) {
-    const message = `${reviewCount} ${pluralizeReview(reviewCount)} hidden as spam across ${groupCount} ${groupCount === 1 ? "group" : "groups"}. The chosen review in each group was kept.`;
+function bulkSuccessMessage(groupCount: number, reviewCount: number, resolvedReports: number, hideAll: boolean) {
+    const kept = hideAll ? "No reviews were kept." : "The chosen review in each group was kept.";
+    const message = `${reviewCount} ${pluralizeReview(reviewCount)} hidden as spam across ${groupCount} ${groupCount === 1 ? "group" : "groups"}. ${kept}`;
     return resolvedReports > 0 ? `${message} ${resolvedReports} reports resolved.` : message;
 }
 

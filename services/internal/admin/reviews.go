@@ -217,6 +217,11 @@ func (s *Server) HideSuspiciousReviewPair() http.Handler {
 			writeError(w, http.StatusBadRequest, "reviews must be different")
 			return
 		}
+		hideAll := request.HideAll != nil && *request.HideAll
+		if hideAll && request.KeepReviewID != nil {
+			writeError(w, http.StatusBadRequest, "cannot keep a review when hiding all")
+			return
+		}
 		if request.KeepReviewID != nil && *request.KeepReviewID != *request.Review1ID && *request.KeepReviewID != *request.Review2ID {
 			writeError(w, http.StatusBadRequest, "kept review must belong to the pair")
 			return
@@ -236,6 +241,7 @@ func (s *Server) HideSuspiciousReviewPair() http.Handler {
 			Review1ID:      *request.Review1ID,
 			Review2ID:      *request.Review2ID,
 			KeepReviewID:   request.KeepReviewID,
+			HideAll:        hideAll,
 			ActorUserID:    s.actorUserID(ctx),
 			ReasonCode:     reasonCode,
 			Note:           cleanOptionalText(request.Note),
@@ -295,6 +301,12 @@ func (s *Server) HideSuspiciousReviewPairs() http.Handler {
 			pairReviewIDs[*pair.Review2ID] = struct{}{}
 		}
 
+		hideAll := request.HideAll != nil && *request.HideAll
+		if hideAll && len(request.KeepReviews) > 0 {
+			writeError(w, http.StatusBadRequest, "cannot keep a review when hiding all")
+			return
+		}
+
 		keepReviewIDs := make([]int64, 0, len(request.KeepReviews))
 		seenKeepReviewIDs := make(map[int64]struct{}, len(request.KeepReviews))
 		for _, keep := range request.KeepReviews {
@@ -326,6 +338,7 @@ func (s *Server) HideSuspiciousReviewPairs() http.Handler {
 		result, err := s.db.KeepLatestReviewsInPairs(ctx, admindb.ReviewPairBulkKeepLatestDecision{
 			Pairs:          pairs,
 			KeepReviewIDs:  keepReviewIDs,
+			HideAll:        hideAll,
 			ActorUserID:    s.actorUserID(ctx),
 			ReasonCode:     reasonCode,
 			Note:           cleanOptionalText(request.Note),

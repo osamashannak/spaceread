@@ -1056,7 +1056,7 @@ export async function setReviewVisibility(
 }
 
 export async function hideSuspiciousReviewPair(
-    body: { review_1_id: string; review_2_id: string; keep_review_id?: string; note?: string; resolve_reports?: boolean },
+    body: { review_1_id: string; review_2_id: string; keep_review_id?: string; hide_all?: boolean; note?: string; resolve_reports?: boolean },
 ) {
     return adminFetch<AdminPairDecisionResponse>("/reviews/suspicious/hide-pair", {
         method: "POST",
@@ -1068,6 +1068,8 @@ export async function hideSuspiciousReviewPairs(
     body: {
         pairs: { review_1_id: string; review_2_id: string }[];
         keep_reviews?: { review_id: string }[];
+        /** Hide every review in each group instead of keeping one. */
+        hide_all?: boolean;
         note?: string;
         resolve_reports?: boolean;
     },

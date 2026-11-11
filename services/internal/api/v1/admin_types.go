@@ -314,6 +314,7 @@ type AdminReviewPairVisibilityRequest struct {
 	Review1ID      *int64  `json:"review_1_id,string" required:"true"`
 	Review2ID      *int64  `json:"review_2_id,string" required:"true"`
 	KeepReviewID   *int64  `json:"keep_review_id,string"`
+	HideAll        *bool   `json:"hide_all"`
 	Note           *string `json:"note"`
 	ResolveReports *bool   `json:"resolve_reports"`
 }
@@ -330,6 +331,7 @@ type AdminReviewKeepRef struct {
 type AdminReviewPairBulkVisibilityRequest struct {
 	Pairs          []AdminReviewPairRef `json:"pairs" required:"true"`
 	KeepReviews    []AdminReviewKeepRef `json:"keep_reviews"`
+	HideAll        *bool                `json:"hide_all"`
 	Note           *string              `json:"note"`
 	ResolveReports *bool                `json:"resolve_reports"`
 }
