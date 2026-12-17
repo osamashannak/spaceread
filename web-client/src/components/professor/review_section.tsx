@@ -1,4 +1,4 @@
-import {Fragment, useState} from "react";
+import {Fragment, useEffect, useRef, useState} from "react";
 import {ReviewAPI, SimilarProfessors} from "../../typed/professor.ts";
 import styles from "../../styles/pages/professor.module.scss";
 import {pluralize} from "../../utils.tsx";
@@ -9,8 +9,11 @@ import RelatedReviews from "./related_reviews.tsx";
 
 const RELATED_REVIEWS_INLINE_THRESHOLD = 6;
 const RELATED_REVIEWS_INSERT_AFTER = 3;
-// Rendering hundreds of reviews at once makes every later tap slow on phones.
+// Rendering hundreds of reviews at once makes every later tap slow on phones, so
+// reviews render 20 at a time and the next batch loads as the reader nears the end.
 const REVIEWS_PAGE_SIZE = 20;
+// Start loading the next batch this far before the end of the list comes into view.
+const AUTO_LOAD_MARGIN = "800px 0px";
 
 export default function ReviewSection(props: { professorReviews: ReviewAPI[], focusedReviewId?: string; relatedReviews?: SimilarProfessors[] }) {
 
@@ -28,7 +31,27 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
     const shownCount = Math.max(visibleCount, focusedIndex + 1);
     const shownReviews = reviews.slice(0, shownCount);
     const hiddenCount = reviewCount - shownReviews.length;
+    const loadMoreRef = useRef<HTMLDivElement>(null);
 
+    useEffect(() => {
+        const marker = loadMoreRef.current;
+        if (hiddenCount <= 0 || !marker) return;
+
+        if (typeof IntersectionObserver === "undefined") {
+            setVisibleCount(reviewCount);
+            return;
+        }
+
+        // Re-created after each batch, so a marker still in range loads the next one too.
+        const observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+                setVisibleCount(shownCount + REVIEWS_PAGE_SIZE);
+            }
+        }, {rootMargin: AUTO_LOAD_MARGIN});
+
+        observer.observe(marker);
+        return () => observer.disconnect();
+    }, [hiddenCount, shownCount, reviewCount]);
 
     return (
         <div className={styles.commentsSection}>
@@ -56,13 +79,7 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
                                 </Fragment>
                             ))}
                             {hiddenCount > 0 && (
-                                <button
-                                    type="button"
-                                    className={reviewStyles.showMoreReviews}
-                                    onClick={() => setVisibleCount(shownCount + REVIEWS_PAGE_SIZE)}
-                                >
-                                    Show more reviews ({hiddenCount})
-                                </button>
+                                <div ref={loadMoreRef} className={reviewStyles.loadMoreReviews} aria-hidden="true"/>
                             )}
                             {showRelatedReviews && !showRelatedReviewsInline && <RelatedReviews reviews={relatedReviews}/>}
                         </>
