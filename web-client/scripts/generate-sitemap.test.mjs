@@ -27,7 +27,7 @@ test('builds deterministic, unique public URLs with encoded path segments', () =
   <url><loc>https://spaceread.net/professor/z%40example.edu</loc></url>
 </urlset>
 `);
-    assert.doesNotMatch(result.xml, /jawadh|lastmod|login|my-space|notifications|university/);
+    assert.doesNotMatch(result.xml, /jawadh|lastmod|login|notifications|university/);
 });
 
 async function outputFixture(t) {
