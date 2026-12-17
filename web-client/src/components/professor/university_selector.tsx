@@ -3,41 +3,34 @@ import {useContext} from "react";
 import {UniversityContext} from "../../pages/professor_lookup.tsx";
 import {universities} from "../../lib/universities.ts";
 
+// Every university stays listed as a chip; choosing one only moves the selection.
 export default function UniversitySelector() {
 
     const {university, setUniversity} = useContext(UniversityContext);
 
     return (
-        <section className={styles.pickUniversityParent}>
-            <div className={styles.pickUniversityHeader}>
-                <span className={styles.stepBadge}>1</span>
-                <div>
-                    <span className={styles.pickUniversityText}>Choose your university</span>
-                </div>
-            </div>
-            <div className={styles.pickUniversity}>
-                {universities.map((item) => {
-                    const selected = university === item.name;
+        <div className={styles.universityChips} role="group" aria-label="University">
+            {universities.map((item) => {
+                const selected = university === item.name;
 
-                    return (
-                        <button
-                            type="button"
-                            key={item.name}
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => setUniversity(item.name)}
-                            aria-pressed={selected}
-                            className={`${styles.university} ${selected ? styles.selected : ""} ${styles[item.accent]}`}>
-                            <img src={item.image} alt={item.shortName} width={64}/>
-                            <span className={styles.uniTitleRow}>
-                                <span className={styles.uniName}>{item.shortName}</span>
-                                {item.isNew ? <span className={styles.newUniversityBadge}>New</span> : null}
-                            </span>
-                            <span className={styles.uniFullName}>{item.name}</span>
-                        </button>
-                    );
-                })}
-            </div>
-        </section>
+                return (
+                    <button
+                        type="button"
+                        key={item.name}
+                        title={item.name}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => setUniversity(item.name)}
+                        aria-pressed={selected}
+                        className={`${styles.universityChip} ${selected ? styles.universityChipSelected : ""}`}>
+                        <span className={`${styles.universityChipLogo} ${styles[`${item.accent}Logo`] ?? ""}`}>
+                            <img src={item.image} alt="" width={20} height={20}/>
+                        </span>
+                        <span className={styles.universityChipName}>{item.shortName}</span>
+                        {item.isNew ? <span className={styles.universityChipNew}>New</span> : null}
+                    </button>
+                );
+            })}
+        </div>
     )
 
 }

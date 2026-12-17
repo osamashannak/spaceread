@@ -16,17 +16,37 @@ const HOST = import.meta.env.VITE_PROFESSOR_ENDPOINT;
 
 export const RECAPTCHA_BROWSER_ERROR_CODE = "recaptcha_browser_error";
 
-export const getProfessorsList = async (university: string) => {
-    let response;
+// One request per university, shared by the search box and the lookup page's lists.
+const professorListRequests = new Map<string, Promise<ProfessorItem[] | undefined>>();
 
+const fetchProfessorsList = async (university: string) => {
     try {
-        const request = await fetch(HOST + "/professor/all?university=" + university);
-        response = await request.json();
+        const request = await fetch(HOST + "/professor/all?university=" + encodeURIComponent(university));
+        if (!request.ok) {
+            return undefined;
+        }
+        return await request.json() as ProfessorItem[];
     } catch (error) {
         return undefined;
     }
+}
 
-    return response as ProfessorItem[];
+export const getProfessorsList = (university: string) => {
+    const pending = professorListRequests.get(university);
+    if (pending) {
+        return pending;
+    }
+
+    const request = fetchProfessorsList(university).then((list) => {
+        // Forget failures so the next call retries.
+        if (!list) {
+            professorListRequests.delete(university);
+        }
+        return list;
+    });
+
+    professorListRequests.set(university, request);
+    return request;
 }
 
 export const prepareProfessorRequest = async () => {

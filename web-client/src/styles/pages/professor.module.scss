@@ -1,169 +1,98 @@
-.searchPage {
-  min-height: 100vh;
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 0 12px 260px;
-  color: #15202b;
+// ---- Professor search page (/professor) ----
 
-  .searchBox {
-    margin-top: 24px;
-    margin-bottom: 0;
-  }
-
-  .url {
-    color: #007bff;
-  }
-
-  @media (max-width: 768px) {
-    padding-top: 16px;
-    padding-bottom: 320px;
-  }
-}
-
-.lookupHero {
-  padding-bottom: 8px;
-}
-
-.heroCopy {
-  .heroEyebrow {
-    color: #d45d3d;
-    display: block;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-  }
-
-  h1 {
-    font-size: 24px;
-    font-weight: 700;
-    line-height: 1.25;
-    margin-bottom: 7px;
-  }
-
-  p {
-    color: rgb(83, 100, 113);
-    font-size: 15px;
-    font-weight: 500;
-    line-height: 1.45;
-    max-width: 520px;
-  }
-
-  @media (max-width: 768px) {
-    h1 {
-      font-size: 22px;
-    }
-
-    p {
-      font-size: 14px;
-    }
-  }
-}
-
-.heroSignals {
+.universityChips {
   display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
-  margin-top: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.heroSignal {
-  align-items: baseline;
-  background-color: #f7f9f9;
+.universityChip {
+  align-items: center;
+  background-color: #fff;
+  border: 1px solid #e0e8ef;
   border-radius: 9999px;
+  color: #15202b;
+  cursor: pointer;
   display: inline-flex;
-  flex: 0 0 auto;
-  gap: 5px;
-  padding: 5px 9px;
-  white-space: nowrap;
-
-  strong,
-  span {
-    display: inline;
-  }
-
-  strong {
-    font-size: 12px;
-    font-weight: 800;
-  }
-
-  span {
-    color: rgb(83, 100, 113);
-    font-size: 10px;
-    font-weight: 600;
-    margin-top: 2px;
-  }
-}
-
-.lookupPanel {
-  background-color: rgba(247, 249, 249, 0.55);
-  border-radius: 10px;
-  margin-top: 14px;
-  padding: 14px;
-
-  @media (max-width: 768px) {
-    padding: 12px;
-  }
-}
-
-.stepBadge {
-  align-items: center;
-  align-self: flex-start;
-  background-color: rgba(5, 154, 229, 0.08);
-  border-radius: 6px;
-  color: #0579b5;
-  display: inline-flex;
-  flex: 0 0 auto;
-  font-size: 12px;
-  font-weight: 800;
-  height: 22px;
-  justify-content: center;
-  line-height: 1;
-  margin-top: 1px;
-  width: 22px;
-}
-
-.searchStepHeader {
-  align-items: flex-start;
-  display: flex;
-  gap: 9px;
-  margin-bottom: 14px;
-
-  > div > span {
-    display: block;
-    font-size: 15px;
-    font-weight: 800;
-  }
-
-  p {
-    color: rgb(83, 100, 113);
-    font-size: 12px;
-    font-weight: 500;
-    margin-top: 2px;
-  }
-}
-
-.emptySearchState {
-  align-items: center;
-  border: 1px dashed #cbd5df;
-  border-radius: 8px;
-  color: rgb(83, 100, 113);
-  display: flex;
-  font-size: 13px;
+  font-family: inherit;
+  font-size: 14px;
   font-weight: 600;
-  min-height: 46px;
-  padding: 0 14px;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px 0 5px;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+  user-select: none;
+  -webkit-user-select: none;
+
+  &:hover {
+    border-color: #bdd0df;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 3px rgba(5, 154, 229, 0.22);
+    outline: 2px solid #047fbd;
+    outline-offset: 1px;
+  }
+}
+
+.universityChipSelected {
+  background-color: #f7fbfe;
+  border-color: #059ae5;
+  box-shadow: 0 0 0 1px rgba(5, 154, 229, 0.12);
+  font-weight: 800;
+
+  &:hover {
+    border-color: #059ae5;
+  }
+}
+
+.universityChipLogo {
+  align-items: center;
+  background-color: #fff;
+  border: 1px solid #eef3f7;
+  border-radius: 50%;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 30px;
+  justify-content: center;
+  overflow: hidden;
+  width: 30px;
+
+  img {
+    height: 20px;
+    object-fit: contain;
+    width: 20px;
+  }
+}
+
+// The AUS logo is a wide wordmark; show just its "AUS" letters.
+.ausLogo img {
+  height: 15px;
+  max-width: none;
+  object-fit: cover;
+  object-position: left center;
+  width: 26px;
+}
+
+.universityChipName {
+  white-space: nowrap;
+}
+
+.universityChipNew {
+  background-color: rgba(5, 154, 229, 0.1);
+  border-radius: 9999px;
+  color: #0579b5;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 5px;
 }
 
 .professorRequestSection {
-  margin-top: 10px;
+  margin: 10px 16px 0;
+
+  @media (max-width: 768px) {
+    margin: 10px 12px 0;
+  }
 }
 
 .professorRequestInline {
@@ -251,245 +180,6 @@
     opacity: 0.6;
   }
 }
-
-.featureList {
-  display: flex;
-  font-size: 12px;
-  text-align: center;
-  justify-content: center;
-  padding-top: 32px;
-
-  .listItem {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 16px;
-    font-weight: 600;
-    max-width: 200px;
-
-    svg {
-      color: #059AE5;
-    }
-  }
-}
-
-.pickUniversityParent {
-  margin-top: 0;
-
-  .pickUniversityHeader {
-    align-items: flex-start;
-    display: flex;
-    gap: 9px;
-
-    p {
-      color: rgb(83, 100, 113);
-      font-size: 12px;
-      font-weight: 500;
-      margin-top: 2px;
-    }
-  }
-
-  .pickUniversityText {
-    display: block;
-    font-weight: 800;
-    font-size: 15px;
-  }
-
-  .pickUniversity {
-    display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-    margin-top: 14px;
-
-    @media (max-width: 768px) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .university {
-      align-items: flex-start;
-      background-color: #fff;
-      border: 1px solid #eef3f7;
-      border-radius: 8px;
-      color: #15202b;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      font-family: inherit;
-      min-height: 124px;
-      outline: none;
-      padding: 12px 12px 13px;
-      text-align: left;
-      transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
-      user-select: none;
-      -webkit-user-select: none;
-      width: 100%;
-      -webkit-appearance: none;
-      appearance: none;
-
-      @media (max-width: 768px) {
-        min-height: 92px;
-        padding: 8px;
-      }
-
-      img {
-        align-self: center;
-        height: 48px;
-        margin-bottom: 12px;
-        max-width: 62px;
-        object-fit: contain;
-
-        @media (max-width: 768px) {
-          height: 32px;
-          margin-bottom: 7px;
-          max-width: 44px;
-        }
-      }
-
-      @media (min-width: 768px) {
-        &:hover {
-          background-color: #fff;
-          border-color: #d3dce5;
-        }
-
-        &:active {
-          border-color: #059ae5 !important;
-          box-shadow: 0 0 0 2px rgba(5, 154, 229, 0.12) !important;
-        }
-      }
-
-      &:focus {
-        border-color: #059ae5 !important;
-        box-shadow: 0 0 0 2px rgba(5, 154, 229, 0.12) !important;
-        outline: 0 !important;
-      }
-
-      &:focus-visible {
-        border-color: #059ae5 !important;
-        box-shadow: 0 0 0 2px rgba(5, 154, 229, 0.12) !important;
-        outline: 0 !important;
-      }
-    }
-
-    .uaeu {
-      border-color: #eef3f7;
-    }
-
-    .ku {
-      border-color: #eef3f7;
-    }
-
-    .uos {
-      border-color: #eef3f7;
-    }
-
-    .aus,
-    .zu {
-      border-color: #eef3f7;
-    }
-
-    .uniTitleRow {
-      align-items: center;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      min-width: 0;
-    }
-
-    .uniName {
-      font-size: 14px;
-      font-weight: 800;
-
-      @media (max-width: 768px) {
-        font-size: 12px;
-      }
-    }
-
-    .newUniversityBadge {
-      background-color: #eef8fd;
-      border: 1px solid #d0ebf8;
-      border-radius: 5px;
-      color: #0579b5;
-      font-size: 9px;
-      font-weight: 800;
-      line-height: 1;
-      padding: 3px 5px;
-      text-transform: uppercase;
-
-      @media (max-width: 768px) {
-        font-size: 8px;
-        padding: 2px 4px;
-      }
-    }
-
-    .uniFullName {
-      color: rgb(83, 100, 113);
-      font-size: 11px;
-      font-weight: 600;
-      line-height: 1.35;
-      margin-top: 4px;
-
-      @media (max-width: 768px) {
-        font-size: 9px;
-        line-height: 1.25;
-      }
-    }
-
-    .selected {
-      background-color: #f7fbfe;
-      border-color: #059ae5;
-      box-shadow: 0 0 0 1px rgba(5, 154, 229, 0.08);
-      position: relative;
-
-      &:after {
-        background-color: #059ae5;
-        border-radius: 50%;
-        content: "";
-        height: 8px;
-        position: absolute;
-        right: 10px;
-        top: 10px;
-        width: 8px;
-      }
-    }
-
-    .selected.ku {
-      border-color: #059ae5;
-      box-shadow: 0 0 0 1px rgba(5, 154, 229, 0.08);
-
-      &:focus,
-      &:focus-visible {
-        border-color: #059ae5 !important;
-        box-shadow: 0 0 0 2px rgba(5, 154, 229, 0.12) !important;
-      }
-    }
-
-    .selected.uos {
-      border-color: #059ae5;
-      box-shadow: 0 0 0 1px rgba(5, 154, 229, 0.08);
-
-      &:focus,
-      &:focus-visible {
-        border-color: #059ae5 !important;
-        box-shadow: 0 0 0 2px rgba(5, 154, 229, 0.12) !important;
-      }
-    }
-
-    .selected.aus,
-    .selected.zu {
-      border-color: #059ae5;
-      box-shadow: 0 0 0 1px rgba(5, 154, 229, 0.08);
-
-      &:focus,
-      &:focus-visible {
-        border-color: #059ae5 !important;
-        box-shadow: 0 0 0 2px rgba(5, 154, 229, 0.12) !important;
-      }
-    }
-  }
-}
-
 
 .prevProfs {
   padding-left: 12px;
