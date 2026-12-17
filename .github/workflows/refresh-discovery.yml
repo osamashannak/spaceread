@@ -1,0 +1,60 @@
+name: 'Refresh sitemap and per-page HTML'
+
+# Professors and courses change between deploys. This regenerates the sitemap and the
+# per-page HTML from the public catalogs without rebuilding the app: the pages are
+# made from the index.html that is live now, so they load the same build.
+on:
+  schedule:
+    - cron: '17 1 * * *' # daily, 05:17 UAE time
+  workflow_dispatch:
+
+# Shares a group with deploy-web-client.yml so two runs never publish pages at once.
+concurrency:
+  group: 'web-discovery-publish'
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: 'ubuntu-latest'
+
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    defaults:
+      run:
+        working-directory: web-client
+
+    steps:
+      - name: 'Checkout code'
+        uses: 'actions/checkout@v4'
+
+      - name: 'Setup Node.js'
+        uses: 'actions/setup-node@v4'
+        with:
+          node-version: '22.18.0'
+
+      # The generator and its tests use only Node built-ins, so no npm install.
+      - name: 'Test discovery file generation and verification'
+        run: npm run test:discovery
+
+      - name: 'Configure AWS credentials'
+        uses: 'aws-actions/configure-aws-credentials@v4.3.1'
+        with:
+          role-to-assume: arn:aws:iam::734946078607:role/github-action
+          aws-region: me-central-1
+
+      - name: 'Use the live index.html and robots.txt as the build'
+        run: |
+          mkdir -p dist
+          aws s3 cp s3://spaceread.net/www/index.html dist/index.html --only-show-errors
+          cp public/robots.txt dist/robots.txt
+
+      - name: 'Generate sitemap and per-page HTML from public catalogs'
+        run: npm run sitemap:generate
+
+      - name: 'Upload per-page HTML and discovery files to the main site origin'
+        run: bash scripts/publish-discovery.sh
+
+      - name: 'Verify discovery files and sample pages through the public domain'
+        run: npm run discovery:verify

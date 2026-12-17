@@ -1,15 +1,12 @@
 import SearchBox from "../components/searchbox.tsx";
 import styles from "../styles/pages/course.module.scss";
 import PageMetadata from "../components/page_metadata.tsx";
+import {COURSE_LOOKUP_TEXT} from "../lib/page_metadata_text.ts";
 
 export default function CourseLookup() {
     return (
         <>
-            <PageMetadata
-                title="UAEU Course Materials · SpaceRead"
-                description="Share and find notes, slides, videos, and files for courses at United Arab Emirates University (UAEU)."
-                canonicalPath="/course"
-            />
+            <PageMetadata {...COURSE_LOOKUP_TEXT}/>
             <div className={styles.searchPage}>
                 <section className={styles.lookupHero}>
                     <div className={styles.heroCopy}>

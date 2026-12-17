@@ -7,7 +7,7 @@ import styles from "../styles/pages/course.module.scss";
 import fileStyles from "../styles/components/course/file.module.scss";
 import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
-import {encodePathSegment} from "../lib/metadata.ts";
+import {coursePageText} from "../lib/page_metadata_text.ts";
 
 
 const FileSkeleton = lazy(
@@ -94,11 +94,7 @@ export default function Course() {
 
     return (
         <>
-            <PageMetadata
-                title={`${course.tag}: ${course.name} · UAEU Course Materials · SpaceRead`}
-                description={`Read and share notes, slides, videos, and files for ${course.tag}: ${course.name} at United Arab Emirates University (UAEU).`}
-                canonicalPath={`/course/${encodePathSegment(course.tag)}`}
-            />
+            <PageMetadata {...coursePageText(course)}/>
             <div className={styles.coursePage}>
                 <BackArrow text={"Course"}/>
                 <section className={styles.courseInfoHead}>

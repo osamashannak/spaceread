@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { verifyDiscovery } from './verify-discovery.mjs';
@@ -85,4 +85,46 @@ test('rejects unbounded or invalid retry counts', async () => {
   for (const attempts of [0, 13, 1.5, NaN]) {
     await assert.rejects(verifyDiscovery({ attempts }), /integer from 1 to 12/);
   }
+});
+
+async function pagesFixture(t, serve) {
+  const options = await fixture(t);
+  const pages = join(options.outputDir, 'pages');
+  await mkdir(join(pages, 'routes'), { recursive: true });
+  await mkdir(join(pages, 'professor'), { recursive: true });
+  await mkdir(join(pages, 'course'), { recursive: true });
+  const files = {
+    '/professor': '<!doctype html><title>Directory</title><link rel="canonical" href="https://spaceread.net/professor">',
+    // The restricted profile is a plain copy of index.html, so it is not used as a sample.
+    restricted: '<!doctype html><title>Generic</title>',
+    '/professor/b%40uaeu.ac.ae': '<!doctype html><title>B</title><link rel="canonical" href="x">',
+    '/course/MATH105': '<!doctype html><title>Math</title><link rel="canonical" href="y">',
+  };
+  await writeFile(join(pages, 'routes', 'professor'), files['/professor']);
+  await writeFile(join(pages, 'professor', 'a@uaeu.ac.ae'), files.restricted);
+  await writeFile(join(pages, 'professor', 'b@uaeu.ac.ae'), files['/professor/b%40uaeu.ac.ae']);
+  await writeFile(join(pages, 'course', 'MATH105'), files['/course/MATH105']);
+  const requested = [];
+  const fetchFiles = options.fetchImpl;
+  options.fetchImpl = async (url, init) => {
+    const path = new URL(url).pathname;
+    requested.push(path);
+    if (path in files) {
+      return new Response(serve(path, files[path]), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
+    return fetchFiles(url, init);
+  };
+  return { options, requested };
+}
+
+test('verifies a sample of generated pages are served as built', async (t) => {
+  const { options, requested } = await pagesFixture(t, (_path, body) => body);
+  await verifyDiscovery(options);
+  assert.deepEqual(requested.sort(), ['/course/MATH105', '/professor', '/professor/b%40uaeu.ac.ae', '/robots.txt', '/sitemap.xml']);
+});
+
+test('rejects the generic index.html fallback in place of a generated page', async (t) => {
+  const { options } = await pagesFixture(t, (path, body) =>
+    path === '/course/MATH105' ? '<!doctype html><title>Generic</title>' : body);
+  await assert.rejects(verifyDiscovery(options), /\/course\/MATH105: contents differ from the current build/);
 });

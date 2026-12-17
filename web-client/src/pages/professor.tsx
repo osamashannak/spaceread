@@ -13,7 +13,7 @@ import ReviewSkeleton from "../components/skeletons/review.tsx";
 import DisabledReviewForm from "../components/professor/disabled_review_form.tsx";
 import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
-import {encodePathSegment} from "../lib/metadata.ts";
+import {professorPageText} from "../lib/page_metadata_text.ts";
 
 const ReviewForm = lazy(async () => {
     const [moduleExports] = await Promise.all([
@@ -220,11 +220,7 @@ export default function Professor() {
         : "No recommendations yet.";
     return (
         <>
-            <PageMetadata
-                title={`${professor.name} Reviews & Ratings · ${professor.university} · SpaceRead`}
-                description={`Read student reviews and ratings for ${professor.name} at ${professor.university} on SpaceRead.`}
-                canonicalPath={`/professor/${encodePathSegment(professor.email)}`}
-            />
+            <PageMetadata {...professorPageText(professor)}/>
             <div className={styles.profPage}>
                 <BackArrow text={"Professor"} />
 

@@ -1,7 +1,8 @@
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { encodePathSegment } from '../src/lib/metadata.ts';
 
 const defaultOutputDir = fileURLToPath(new URL('../dist/', import.meta.url));
 const files = [
@@ -10,6 +11,37 @@ const files = [
 ];
 const normalize = (text) => text.replace(/\r\n/g, '\n').replace(/[\t ]+$/gm, '').trimEnd();
 const routingHint = 'Check the main domain CloudFront origin path, SPA rewrite/fallback, and cached responses; these URLs must serve the files from this build.';
+
+// One generated page per kind, when the build has them: the professor directory and the
+// first professor and course page that carry a canonical link. Serving index.html
+// instead (the fallback) has a different title and canonical, so the bodies differ.
+async function samplePages(outputDir) {
+  const pagesDir = join(outputDir, 'pages');
+  const samples = [];
+  const add = async (urlPath, file) => samples.push({
+    name: urlPath, urlPath, types: ['text/html'], html: true, text: normalize(await readFile(file, 'utf8')),
+  });
+  let sections;
+  try {
+    sections = await readdir(pagesDir);
+  } catch {
+    return samples;
+  }
+  if (sections.includes('routes')) {
+    await add('/professor', join(pagesDir, 'routes', 'professor'));
+  }
+  for (const section of ['professor', 'course']) {
+    if (!sections.includes(section)) continue;
+    for (const name of (await readdir(join(pagesDir, section))).sort()) {
+      const file = join(pagesDir, section, name);
+      if ((await readFile(file, 'utf8')).includes('rel="canonical"')) {
+        await add(`/${section}/${encodePathSegment(name)}`, file);
+        break;
+      }
+    }
+  }
+  return samples;
+}
 
 export async function verifyDiscovery({
   origin = 'https://spaceread.net',
@@ -26,15 +58,16 @@ export async function verifyDiscovery({
   const expected = await Promise.all(files.map(async ([name, types]) => {
     const path = join(outputDir, name);
     try {
-      return { name, types, text: normalize(await readFile(path, 'utf8')) };
+      return { name, urlPath: `/${name}`, types, html: false, text: normalize(await readFile(path, 'utf8')) };
     } catch (error) {
       throw new Error(`Cannot read expected build file ${path}. Build discovery files before verification.`, { cause: error });
     }
   }));
+  expected.push(...await samplePages(outputDir));
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const results = await Promise.allSettled(expected.map(async ({ name, types, text }) => {
-      const url = new URL(`/${name}`, origin).href;
+    const results = await Promise.allSettled(expected.map(async ({ urlPath, types, html, text }) => {
+      const url = new URL(urlPath, origin).href;
       try {
         const response = await fetchImpl(url, {
           redirect: 'manual', credentials: 'omit', signal: AbortSignal.timeout(timeoutMs),
@@ -43,7 +76,7 @@ export async function verifyDiscovery({
           throw new Error(`expected HTTP 200 without redirects, received HTTP ${response.status}${response.redirected ? ' after a redirect' : ''}`);
         }
         const body = await response.text();
-        if (/<!doctype\s+html|<html[\s>]/i.test(body)) {
+        if (!html && /<!doctype\s+html|<html[\s>]/i.test(body)) {
           throw new Error('received HTML (likely the SPA fallback) instead of a discovery file');
         }
         const mediaType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -59,7 +92,8 @@ export async function verifyDiscovery({
     }));
     const failures = results.filter((result) => result.status === 'rejected').map((result) => result.reason.message);
     if (!failures.length) {
-      logger.log(`Verified robots.txt and sitemap.xml at ${new URL(origin).origin} against this build.`);
+      const pages = expected.filter(({ html }) => html).map(({ urlPath }) => urlPath);
+      logger.log(`Verified robots.txt and sitemap.xml${pages.length ? ` and pages ${pages.join(', ')}` : ''} at ${new URL(origin).origin} against this build.`);
       return;
     }
     const diagnostic = failures.join('\n');

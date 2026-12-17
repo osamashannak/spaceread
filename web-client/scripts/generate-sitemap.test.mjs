@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
-import {buildSitemap, generateSitemap, UNIVERSITIES} from './generate-sitemap.mjs';
+import {
+    applyPageText,
+    APP_ROUTES,
+    buildPages,
+    buildSitemap,
+    generateSitemap,
+    UNIVERSITIES,
+} from './generate-sitemap.mjs';
 
 const professors = [
     {email: 'z@example.edu', name: 'Z'},
@@ -120,4 +127,143 @@ test('slow catalog requests are aborted without replacing the sitemap', async t 
         }),
     }), {name: 'TimeoutError'});
     assert.equal(await readFile(outputPath, 'utf8'), 'previous sitemap');
+});
+
+const template = `<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title>SpaceRead · Generic</title>
+    <meta name="description" content="Generic description." data-rh="true"/>
+    <script type="module" crossorigin src="https://static.example/v1/index.js"></script>
+</head>
+<body><div id="root"></div></body>
+</html>
+`;
+
+function head(html) {
+    return {
+        title: html.match(/<title>([^<]*)<\/title>/)?.[1],
+        description: html.match(/<meta name="description" content="([^"]*)" data-rh="true"\/>/)?.[1],
+        canonicals: [...html.matchAll(/<link rel="canonical" href="([^"]*)" data-rh="true"\/>/g)].map(m => m[1]),
+    };
+}
+
+test('applyPageText writes escaped page tags Helmet can take over, and keeps the rest of the page', () => {
+    const html = applyPageText(template, {
+        title: 'A & B <x> "q"',
+        description: 'It\'s <fine> & "safe"',
+        canonicalPath: '/professor/a%40b.c',
+    });
+    assert.deepEqual(head(html), {
+        title: 'A &amp; B &lt;x&gt; &quot;q&quot;',
+        description: 'It&#39;s &lt;fine&gt; &amp; &quot;safe&quot;',
+        canonicals: ['https://spaceread.net/professor/a%40b.c'],
+    });
+    assert.match(html, /<script type="module" crossorigin src="https:\/\/static\.example\/v1\/index\.js"><\/script>/);
+    assert.equal(html.match(/<meta name="description"/g).length, 1);
+});
+
+test('applyPageText refuses templates it cannot write into safely', () => {
+    const text = {title: 't', description: 'd', canonicalPath: '/'};
+    assert.throws(() => applyPageText(template.replace(/<title>[^<]*<\/title>/, ''), text), /one <title>, found 0/);
+    assert.throws(() => applyPageText(template.replace('</head>', '<title>x</title></head>'), text), /one <title>, found 2/);
+    assert.throws(() => applyPageText(template.replace(/<meta name="description"[^>]*>/, ''), text), /one meta description/);
+    assert.throws(() => applyPageText(template.replace('</head>', '<link rel="canonical" href="/"></head>'), text),
+        /already has a canonical/);
+});
+
+const pageProfessors = [
+    {email: 'b.prof@uaeu.ac.ae', name: '  Bea   Prof ', university: 'United Arab Emirates University'},
+    {email: 'a-prof@ku.ac.ae', name: 'Ann Prof', university: 'Khalifa University'},
+    {email: 'b.prof@uaeu.ac.ae', name: 'Duplicate', university: 'Zayed University'},
+    {email: 'o\'neil+x@example.edu', name: 'Unsafe Key', university: 'Khalifa University'},
+    {email: 'blank@uaeu.ac.ae', name: '  ', university: 'United Arab Emirates University'},
+    {email: 'jawadh@uaeu.ac.ae', name: 'Restricted', university: 'United Arab Emirates University'},
+];
+const pageCourses = [
+    {tag: 'MATH105', name: 'Calculus I'},
+    {tag: 'GESU121', name: 'Sustainability '},
+    {tag: 'EMPTY100', name: ''},
+    {tag: 'CS/101', name: 'Slash'},
+    {tag: '..', name: 'Dots'},
+];
+
+test('buildPages writes one page per safe professor and course, plus every app route', () => {
+    const {pages, skipped} = buildPages(template, pageProfessors, pageCourses);
+    const byPath = new Map(pages.map(page => [page.path, page.html]));
+    assert.deepEqual([...byPath.keys()], [
+        'course/GESU121',
+        'course/MATH105',
+        'professor/a-prof@ku.ac.ae',
+        'professor/b.prof@uaeu.ac.ae',
+        'professor/jawadh@uaeu.ac.ae',
+        'routes/course',
+        'routes/login',
+        'routes/notifications',
+        'routes/privacy',
+        'routes/professor',
+        'routes/schedule',
+        'routes/terms-of-service',
+    ]);
+    assert.equal(skipped, 5);
+    assert.deepEqual(head(byPath.get('professor/b.prof@uaeu.ac.ae')), {
+        title: 'Bea Prof Reviews &amp; Ratings · United Arab Emirates University · SpaceRead',
+        description: 'Read student reviews and ratings for Bea Prof at United Arab Emirates University on SpaceRead.',
+        canonicals: ['https://spaceread.net/professor/b.prof%40uaeu.ac.ae'],
+    });
+    assert.deepEqual(head(byPath.get('course/GESU121')), {
+        title: 'GESU121: Sustainability · UAEU Course Materials · SpaceRead',
+        description: 'Read and share notes, slides, videos, and files for GESU121: Sustainability at United Arab Emirates University (UAEU).',
+        canonicals: ['https://spaceread.net/course/GESU121'],
+    });
+    assert.deepEqual(head(byPath.get('routes/professor')).canonicals, ['https://spaceread.net/professor']);
+    assert.deepEqual(head(byPath.get('routes/course')).canonicals, ['https://spaceread.net/course']);
+    // The restricted profile and other app routes keep the generic page and its noindex handling in the app.
+    assert.equal(byPath.get('professor/jawadh@uaeu.ac.ae'), template);
+    for (const route of APP_ROUTES) {
+        assert.equal(byPath.get(`routes/${route}`), template);
+    }
+});
+
+test('generateSitemap writes pages beside the sitemap and replaces old pages', async t => {
+    const {directory, outputPath} = await outputFixture(t);
+    const templatePath = join(directory, 'index.html');
+    const pagesDir = join(directory, 'pages');
+    await writeFile(templatePath, template);
+    await mkdir(join(pagesDir, 'professor'), {recursive: true});
+    await writeFile(join(pagesDir, 'professor', 'removed@uaeu.ac.ae'), 'stale');
+
+    const result = await generateSitemap({
+        outputPath, templatePath, pagesDir,
+        fetchImpl: async url => url.pathname === '/professor/all'
+            ? Response.json(url.searchParams.get('university') === 'Khalifa University'
+                ? [{email: 'a-prof@ku.ac.ae', name: 'Ann Prof'}] : [])
+            : Response.json([{tag: 'MATH105', name: 'Calculus I'}]),
+    });
+
+    assert.equal(result.pageCount, 10);
+    assert.equal(result.skipped, 0);
+    assert.deepEqual((await readdir(join(pagesDir, 'professor'))).sort(), ['a-prof@ku.ac.ae', 'jawadh@uaeu.ac.ae']);
+    assert.equal(head(await readFile(join(pagesDir, 'professor', 'a-prof@ku.ac.ae'), 'utf8')).title,
+        'Ann Prof Reviews &amp; Ratings · Khalifa University · SpaceRead');
+    assert.deepEqual(await readdir(join(pagesDir, 'course')), ['MATH105']);
+    assert.deepEqual((await readdir(directory)).sort(), ['index.html', 'pages', 'sitemap.xml']);
+});
+
+test('a catalog failure leaves the existing pages untouched', async t => {
+    const {directory, outputPath} = await outputFixture(t);
+    const templatePath = join(directory, 'index.html');
+    const pagesDir = join(directory, 'pages');
+    await writeFile(templatePath, template);
+    await mkdir(join(pagesDir, 'course'), {recursive: true});
+    await writeFile(join(pagesDir, 'course', 'MATH105'), 'previous page');
+
+    await assert.rejects(generateSitemap({
+        outputPath, templatePath, pagesDir,
+        fetchImpl: async url => url.pathname === '/course/list'
+            ? new Response('unavailable', {status: 503}) : Response.json([]),
+    }), /HTTP 503/);
+    assert.equal(await readFile(join(pagesDir, 'course', 'MATH105'), 'utf8'), 'previous page');
+    assert.deepEqual((await readdir(directory)).sort(), ['index.html', 'pages', 'sitemap.xml']);
 });
