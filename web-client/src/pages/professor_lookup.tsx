@@ -1,8 +1,10 @@
 import styles from "../styles/pages/professor.module.scss";
+import lookupStyles from "../styles/pages/lookup.module.scss";
+import PageTitle from "../components/page_title.tsx";
 import SearchBox from "../components/searchbox.tsx";
 import UniversitySelector from "../components/professor/university_selector.tsx";
 import {universities} from "../lib/universities.ts";
-import {createContext, type FormEvent, useEffect, useState} from "react";
+import {createContext, type FormEvent, useEffect, useRef, useState} from "react";
 import PageMetadata from "../components/page_metadata.tsx";
 import {prepareProfessorRequest, submitProfessorRequest} from "../api/professor.ts";
 import {useToast} from "../components/provider/toast.tsx";
@@ -28,6 +30,12 @@ const emptyProfessorRequestDraft: ProfessorRequestDraft = {
     college: "",
 };
 
+// Typing devices get the cursor in the search box; phones keep the keyboard closed until tapped.
+function prefersAutoFocus() {
+    return typeof window.matchMedia === "function"
+        && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
+
 function optionalValue(value: string) {
     const trimmed = value.trim();
     return trimmed ? trimmed : undefined;
@@ -38,6 +46,8 @@ export default function ProfessorLookup() {
     const selectedUniversity = localStorage.getItem("selectedUniversity");
 
     const [university, setUniversity] = useState(selectedUniversity);
+    const requestNameRef = useRef<HTMLInputElement | null>(null);
+    const universityName = universities.find((item) => item.name === university)?.name ?? university;
     const [requestOpen, setRequestOpen] = useState(false);
     const [requestDraft, setRequestDraft] = useState<ProfessorRequestDraft>(emptyProfessorRequestDraft);
     const [requestSubmitting, setRequestSubmitting] = useState(false);
@@ -64,6 +74,16 @@ export default function ProfessorLookup() {
 
     const toggleProfessorRequest = () => {
         setRequestOpen((current) => !current);
+    };
+
+    const requestMissingProfessor = (query: string) => {
+        setRequestDraft((current) => ({...current, professorName: query.slice(0, 120)}));
+        setRequestOpen(true);
+
+        window.setTimeout(() => {
+            requestNameRef.current?.focus({preventScroll: true});
+            requestNameRef.current?.scrollIntoView({block: "center", behavior: "smooth"});
+        }, 0);
     };
 
     const handleRequestSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -107,105 +127,91 @@ export default function ProfessorLookup() {
                 description="Find student reviews and ratings for professors at UAE universities. Choose your university and search by professor name on SpaceRead."
                 canonicalPath="/professor"
             />
-            <div className={styles.searchPage}>
-                <section className={styles.lookupHero}>
-                    <div className={styles.heroCopy}>
-                        <span className={styles.heroEyebrow}>Professor reviews</span>
-                        <h1>Rate a Professor</h1>
-                        <p>Find student experiences before registration, then leave yours after class.</p>
-                    </div>
-                    <div className={styles.heroSignals} aria-label="Professor review highlights">
-                        <div className={styles.heroSignal}>
-                            <strong>30k+</strong>
-                            <span>reviews posted</span>
-                        </div>
-                        <div className={styles.heroSignal}>
-                            <strong>Anonymous</strong>
-                            <span>reviews</span>
-                        </div>
-                        <div className={styles.heroSignal}>
-                            <strong>{universities.length}</strong>
-                            <span>universities</span>
-                        </div>
-                    </div>
-                </section>
+            <div className={lookupStyles.lookupPage}>
+                <PageTitle text="Professors"/>
+                <p className={lookupStyles.lookupIntro}>
+                    Find student experiences before registration, then leave yours after class.
+                </p>
+                <div className={lookupStyles.lookupStats} aria-label="Professor review highlights">
+                    <span className={lookupStyles.lookupStat}><strong>30k+</strong> reviews posted</span>
+                    <span className={lookupStyles.lookupStat}><strong>Anonymous</strong> reviews</span>
+                    <span className={lookupStyles.lookupStat}><strong>{universities.length}</strong> universities</span>
+                </div>
 
-                <section className={styles.lookupPanel}>
+                <section className={lookupStyles.lookupPanel}>
                     <UniversityContext.Provider value={{university, setUniversity}}>
+                        <p className={lookupStyles.panelLabel}>Your university</p>
                         <UniversitySelector/>
 
-                        <div className={styles.searchBox}>
-                            <div className={styles.searchStepHeader}>
-                                <span className={styles.stepBadge}>2</span>
-                                <div>
-                                    <span>Search professors</span>
-                                    <p>{university ? `${universities.find((item) => item.name === university)?.shortName ?? university} is selected.` : "Select a university first."}</p>
-                                </div>
+                        <p className={`${lookupStyles.panelLabel} ${lookupStyles.panelLabelSpaced}`}>
+                            {university ? `Searching ${universityName}` : "Search professors"}
+                        </p>
+                        {university ? (
+                            <SearchBox
+                                type={"professor"}
+                                placeholder={"Search by professor name or email"}
+                                autoFocus={prefersAutoFocus()}
+                                onRequestMissing={requestMissingProfessor}
+                            />
+                        ) : (
+                            <div className={lookupStyles.searchPlaceholder} aria-hidden="true">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                                    <path fill="currentColor"
+                                          d="m18.9 20.3l-5.6-5.6q-.75.6-1.725.95T9.5 16q-2.725 0-4.612-1.888T3 9.5q0-2.725 1.888-4.612T9.5 3q2.725 0 4.612 1.888T16 9.5q0 1.1-.35 2.075T14.7 13.3l5.625 5.625q.275.275.275.675t-.3.7q-.275.275-.7.275t-.7-.275ZM9.5 14q1.875 0 3.188-1.313T14 9.5q0-1.875-1.313-3.188T9.5 5Q7.625 5 6.312 6.313T5 9.5q0 1.875 1.313 3.188T9.5 14Z"/>
+                                </svg>
+                                <span>Choose a university above</span>
                             </div>
-
-                            {university ? (
-                                <>
-                                    <SearchBox
-                                        type={"professor"}
-                                        placeholder={"Search by professor name or email"}
-                                    />
-                                </>
-                            ) : (
-                                <div className={styles.emptySearchState}>
-                                    <span>Pick a university to load its professor list.</span>
-                                </div>
-                            )}
-                        </div>
+                        )}
                     </UniversityContext.Provider>
                 </section>
 
-                {university && (
-                    <section className={styles.professorRequestSection}>
-                        <div className={styles.professorRequestInline}>
-                            <span>Missing professor?</span>
+                <section className={styles.professorRequestSection}>
+                    <div className={styles.professorRequestInline}>
+                        <span>Missing professor?</span>
+                        <button
+                            type="button"
+                            className={styles.professorRequestButton}
+                            onClick={toggleProfessorRequest}
+                            aria-expanded={requestOpen}
+                        >
+                            {requestOpen ? "Close" : "Request add"}
+                        </button>
+                    </div>
+                    {requestOpen && (
+                        <form className={styles.professorRequestForm} onSubmit={handleRequestSubmit}>
+                            <input
+                                ref={requestNameRef}
+                                value={requestDraft.professorName}
+                                onChange={(event) => updateRequestDraft("professorName", event.target.value)}
+                                maxLength={120}
+                                placeholder="Professor name"
+                                aria-label="Professor name"
+                            />
+                            <input
+                                value={requestDraft.professorEmail}
+                                onChange={(event) => updateRequestDraft("professorEmail", event.target.value)}
+                                maxLength={254}
+                                placeholder="Email (optional)"
+                                aria-label="Professor email"
+                                inputMode="email"
+                            />
+                            <input
+                                value={requestDraft.college}
+                                onChange={(event) => updateRequestDraft("college", event.target.value)}
+                                maxLength={500}
+                                placeholder="College (optional)"
+                                aria-label="College"
+                            />
                             <button
-                                type="button"
-                                className={styles.professorRequestButton}
-                                onClick={toggleProfessorRequest}
+                                type="submit"
+                                className={styles.professorRequestSubmit}
+                                disabled={requestSubmitting}
                             >
-                                {requestOpen ? "Close" : "Request add"}
+                                {requestSubmitting ? "Sending..." : "Send"}
                             </button>
-                        </div>
-                        {requestOpen && (
-                            <form className={styles.professorRequestForm} onSubmit={handleRequestSubmit}>
-                                <input
-                                    value={requestDraft.professorName}
-                                    onChange={(event) => updateRequestDraft("professorName", event.target.value)}
-                                    maxLength={120}
-                                    placeholder="Professor name"
-                                    aria-label="Professor name"
-                                />
-                                <input
-                                    value={requestDraft.professorEmail}
-                                    onChange={(event) => updateRequestDraft("professorEmail", event.target.value)}
-                                    maxLength={254}
-                                    placeholder="Email (optional)"
-                                    aria-label="Professor email"
-                                    inputMode="email"
-                                />
-                                <input
-                                    value={requestDraft.college}
-                                    onChange={(event) => updateRequestDraft("college", event.target.value)}
-                                    maxLength={500}
-                                    placeholder="College (optional)"
-                                    aria-label="College"
-                                />
-                                <button
-                                    type="submit"
-                                    className={styles.professorRequestSubmit}
-                                    disabled={requestSubmitting}
-                                >
-                                    {requestSubmitting ? "Sending..." : "Send"}
-                                </button>
-                            </form>
-                        )}
-                    </section>
-                )}
+                        </form>
+                    )}
+                </section>
             </div>
         </>
     )

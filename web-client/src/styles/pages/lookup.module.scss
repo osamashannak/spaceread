@@ -1,0 +1,109 @@
+// Shared layout for the top-level search pages (professors, courses).
+
+.lookupPage {
+  color: #15202b;
+  margin: 0 auto;
+  max-width: 600px;
+  min-height: 100vh;
+  padding-bottom: 260px;
+
+  @media (min-width: 769px) {
+    // Clears the fixed title bar.
+    padding-top: 16px;
+  }
+
+  @media (max-width: 768px) {
+    padding-top: 16px;
+    padding-bottom: 320px;
+  }
+}
+
+.lookupIntro {
+  color: rgb(83, 100, 113);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 4px 16px 0;
+
+  @media (max-width: 768px) {
+    font-size: 13px;
+    padding: 4px 12px 0;
+  }
+}
+
+.lookupStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 12px;
+  padding: 0 16px;
+
+  @media (max-width: 768px) {
+    padding: 0 12px;
+  }
+}
+
+.lookupStat {
+  background-color: #f7f9f9;
+  border-radius: 9999px;
+  color: rgb(83, 100, 113);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+  white-space: nowrap;
+
+  strong {
+    color: #15202b;
+    font-size: 12px;
+    font-weight: 800;
+  }
+}
+
+// One soft card holds the steps of the search, so they read as a single unit.
+.lookupPanel {
+  background-color: rgba(247, 249, 249, 0.9);
+  border-radius: 12px;
+  margin: 16px 16px 0;
+  padding: 16px;
+
+  @media (max-width: 768px) {
+    margin: 14px 12px 0;
+    padding: 14px 12px;
+  }
+}
+
+.panelLabel {
+  color: rgb(83, 100, 113);
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panelLabelSpaced {
+  margin-top: 18px;
+  margin-bottom: 8px;
+}
+
+// Stands in for the search bar until a university is chosen, at the same size so nothing moves.
+.searchPlaceholder {
+  align-items: center;
+  background-color: #fff;
+  border: 1px solid #e0e8ef;
+  border-radius: 9999px;
+  color: rgb(139, 152, 165);
+  display: flex;
+  font-size: 15px;
+  gap: 10px;
+  height: 40px;
+  padding: 0 14px;
+  user-select: none;
+
+  svg {
+    flex: 0 0 auto;
+    height: 20px;
+    width: 20px;
+  }
+}

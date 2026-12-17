@@ -1,5 +1,5 @@
 import {useCombobox} from "downshift";
-import {useContext, useEffect, useRef, useState} from "react";
+import {type KeyboardEvent, useContext, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import styles from "../styles/components/global/searchbox.module.scss";
 import type {CourseItem, Item, ProfessorItem} from "../typed/searchbox.ts";
@@ -43,6 +43,9 @@ function isSupportedSearchMode(type: SearchBoxProps["type"]): type is SearchMode
 type SearchBoxProps = {
     type: "professor" | "course" | "restaurant",
     placeholder?: string,
+    autoFocus?: boolean,
+    // Shown as an action when a search finds nothing; gets the query typed.
+    onRequestMissing?: (query: string) => void,
 };
 
 export default function SearchBox(props: SearchBoxProps) {
@@ -55,6 +58,9 @@ export default function SearchBox(props: SearchBoxProps) {
             : null;
 
     const [items, setItems] = useState<SearchBoxItem[]>([]);
+    // The query the current items are final results for, so "no results" never shows mid-search.
+    const [settledQuery, setSettledQuery] = useState<string | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const lastInputValue = useRef("");
     const inputRef = useRef<HTMLInputElement | null>(null);
     const searchCache = useRef(new Map<string, PreparedSearchIndex>());
@@ -99,13 +105,15 @@ export default function SearchBox(props: SearchBoxProps) {
         }
     };
 
-    const runSearch = async (nextInputValue?: string | null) => {
+    const runSearch = async (nextInputValue?: string | null): Promise<Item[]> => {
         const rawInputValue = nextInputValue ?? "";
         lastInputValue.current = rawInputValue;
 
         if (!searchMode || !rawInputValue.trim() || !searchKey) {
+            activeSearchId.current++;
             setItems([]);
-            return;
+            setSettledQuery(null);
+            return [];
         }
 
         if (!searchCache.current.has(searchKey) && !pendingSearches.current.has(searchKey)) {
@@ -116,19 +124,39 @@ export default function SearchBox(props: SearchBoxProps) {
         const searchIndex = await ensureSearchIndex(searchKey, searchMode);
 
         if (searchId !== activeSearchId.current) {
-            return;
+            return [];
         }
 
-        if (!searchIndex || !lastInputValue.current.trim()) {
+        const query = lastInputValue.current;
+
+        if (!searchIndex || !query.trim()) {
+            setLoadFailed(!searchIndex);
             setItems([]);
-            return;
+            setSettledQuery(query);
+            return [];
         }
 
-        setItems(searchPreparedIndex(searchIndex, lastInputValue.current, SEARCH_RESULTS_LIMIT));
+        const results = searchPreparedIndex(searchIndex, query, SEARCH_RESULTS_LIMIT);
+        setLoadFailed(false);
+        setItems(results);
+        setSettledQuery(query);
+        return results;
+    };
+
+    const openItem = (item: Item) => {
+        inputRef.current?.blur();
+
+        if (isProfessorItem(item)) {
+            navigate(`/professor/${item.email}`);
+        } else if (isCourseItem(item)) {
+            navigate(`/course/${item.tag}`);
+        }
     };
 
     const {
         inputValue,
+        isOpen,
+        closeMenu,
         getMenuProps,
         getInputProps,
         highlightedIndex,
@@ -151,31 +179,66 @@ export default function SearchBox(props: SearchBoxProps) {
                 return;
             }
 
-            inputRef.current?.blur();
-
-            if (isProfessorItem(newSelectedItem)) {
-                navigate(`/professor/${newSelectedItem.email}`);
-            } else if (isCourseItem(newSelectedItem)) {
-                navigate(`/course/${newSelectedItem.tag}`);
-            }
+            openItem(newSelectedItem);
         }
     });
 
     useEffect(() => {
         if (!lastInputValue.current.trim()) {
             setItems([]);
+            setSettledQuery(null);
             return;
         }
 
         if (!searchKey || !searchMode) {
             setItems([]);
+            setSettledQuery(null);
             return;
         }
 
         void runSearch(lastInputValue.current);
     }, [searchKey]);
 
-    const showMenu = Boolean(inputValue && items.length);
+    useEffect(() => {
+        if (props.autoFocus) {
+            inputRef.current?.focus();
+        }
+    }, [props.autoFocus]);
+
+    // Enter with nothing highlighted opens the best match for what is typed.
+    const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key !== "Enter" || highlightedIndex >= 0 || !inputValue.trim()) {
+            return;
+        }
+
+        event.preventDefault();
+        (event.nativeEvent as typeof event.nativeEvent & {preventDownshiftDefault?: boolean}).preventDownshiftDefault = true;
+
+        const query = lastInputValue.current;
+
+        void runSearch(query).then((results) => {
+            if (results[0] && lastInputValue.current === query) {
+                openItem(results[0]);
+            }
+        });
+    };
+
+    const trimmedInput = inputValue.trim();
+    const showMenu = Boolean(isOpen && trimmedInput && items.length);
+    const showEmpty = Boolean(
+        isOpen
+        && trimmedInput
+        && !items.length
+        && settledQuery !== null
+        && settledQuery.trim() === trimmedInput
+    );
+    const pluralLabel = props.type === "course" ? "courses" : "professors";
+
+    const requestMissing = () => {
+        closeMenu();
+        inputRef.current?.blur();
+        props.onRequestMissing?.(trimmedInput);
+    };
 
     return (
         <div className={styles.searchBox}>
@@ -184,6 +247,7 @@ export default function SearchBox(props: SearchBoxProps) {
                     className: styles.searchBar,
                     placeholder: props.placeholder ?? `Search for a ${props.type}...`,
                     ref: inputRef,
+                    onKeyDown: handleKeyDown,
                     "aria-label": props.placeholder ?? `Search for a ${props.type}`,
                 })}
             />
@@ -196,7 +260,7 @@ export default function SearchBox(props: SearchBoxProps) {
 
             <div className={styles.parentDataList}>
                 <ul className={`${styles.datalist} ${showMenu ? "" : styles.hiddenDataList}`} {...getMenuProps()}>
-                    {inputValue &&
+                    {showMenu &&
                         items.map((element, index) => (
                             <li className={`${styles.datalistOption} ${highlightedIndex === index && ` ${styles.bgBlueOption}`}`}
                                 style={isLoadingItem(element) ? {pointerEvents: "none"} : {}}
@@ -224,6 +288,25 @@ export default function SearchBox(props: SearchBoxProps) {
                         ))
                     }
                 </ul>
+                {showEmpty && (
+                    <div className={styles.emptyResults} role="status">
+                        <span>
+                            {loadFailed
+                                ? `Couldn't load the ${pluralLabel} list. Check your connection and try again.`
+                                : <>No {pluralLabel} match “{trimmedInput}”.</>}
+                        </span>
+                        {!loadFailed && props.onRequestMissing && (
+                            <button
+                                type="button"
+                                className={styles.emptyResultsAction}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={requestMissing}
+                            >
+                                Request to add them
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
 
         </div>

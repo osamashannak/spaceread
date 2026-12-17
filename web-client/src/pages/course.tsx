@@ -56,6 +56,7 @@ export default function Course() {
                     title="UAEU Course Materials · SpaceRead"
                     description="Find notes, slides, videos, and files for courses at United Arab Emirates University (UAEU)."
                 />
+                <BackArrow text={"Course"}/>
                 <section className={styles.courseInfoHead} style={{width: "100%", borderBottom: 0}}>
                     <h2 style={{width: "100px"}}><Skeleton/></h2>
                     <h1 style={{width: "200px"}}><Skeleton/></h1>
@@ -82,6 +83,7 @@ export default function Course() {
                     description="The requested UAEU course could not be found on SpaceRead."
                     noIndex
                 />
+                <BackArrow text={"Course"}/>
                 <section className={styles.courseInfoHead} style={{width: "100%", borderBottom: 0}}>
                     <h1>Course Not Found</h1>
                 </section>

@@ -63,6 +63,10 @@ export const getCourse = async (id: string) => {
         const request = await fetch(HOST + "/course?tag=" + id, {
             cache: "no-cache"
         });
+        // A 404 body is an error object, not a course; treat any failed response as not found.
+        if (!request.ok) {
+            return null;
+        }
         response = await request.json();
     } catch (error) {
         return undefined;

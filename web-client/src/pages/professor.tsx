@@ -151,6 +151,7 @@ export default function Professor() {
                     title="Professor Reviews & Ratings · SpaceRead"
                     description="Read student reviews and ratings for professors at UAE universities on SpaceRead."
                 />
+                <BackArrow text={"Professor"} />
 
                 <section className={styles.profInfoHead} style={{borderBottom: "none"}}>
                     <div className={styles.profIdentity}>
@@ -191,15 +192,18 @@ export default function Professor() {
 
         return (
 
-            <div className={styles.professorNotFound}>
+            <div className={styles.profPage}>
                 <PageMetadata
                     title="Professor Unavailable · SpaceRead"
                     description="This professor profile is unavailable. Search the professor directory to find reviews and ratings on SpaceRead."
                 />
-                <div>
-                    <span>Professor not found</span>
+                <BackArrow text={"Professor"} />
+                <div className={styles.professorNotFound}>
+                    <div>
+                        <span>Professor not found</span>
+                    </div>
+                    <img src={einstein} alt={""}/>
                 </div>
-                <img src={einstein} alt={""}/>
             </div>
         );
     }
