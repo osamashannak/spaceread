@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 import {GifPreview, ReviewAPI} from "../../typed/professor.ts";
 import styles from "../../styles/components/professor/review.module.scss";
 import {decodeHtmlEntities, formatRelativeTime, parseText, ratingToIcon} from "../../utils.tsx";
-import {useEffect, useState} from "react";
+import {memo, useEffect, useState} from "react";
 import ReviewRating from "./review_rating.tsx";
 import ReplySection from "./reply_section.tsx";
 import ReviewOptions from "./review_options.tsx";
@@ -17,7 +17,8 @@ type ReviewProps = ReviewAPI & {
     autoOpenReplies?: boolean;
 }
 
-export default function Review(review: ReviewProps) {
+// Memoized: liking, replying to or sorting one review must not re-render every other review.
+export default memo(function Review(review: ReviewProps) {
 
     const [replyCompose, showReplyCompose] = useState(false);
     const [translatedText, setTranslatedText] = useState<string | null>(null);
@@ -198,4 +199,4 @@ export default function Review(review: ReviewProps) {
 
         </div>
     );
-}
+});

@@ -1,10 +1,9 @@
 import styles from "../../styles/pages/professor.module.scss";
 import {SimilarProfessors} from "../../typed/professor.ts";
-import {useNavigate} from "react-router-dom";
+import {Link} from "react-router-dom";
+import {encodePathSegment} from "../../lib/metadata.ts";
 
 export default function RelatedReviews(props: {reviews: SimilarProfessors[]}) {
-
-    const navigate = useNavigate();
 
     return (
         <section className={styles.relatedProfSection}>
@@ -14,8 +13,9 @@ export default function RelatedReviews(props: {reviews: SimilarProfessors[]}) {
             </div>
 
             {props.reviews.map((value, index) => {
-                return <div key={index} className={styles.relatedProf} onClick={() => {
-                    navigate(`/professor/${value.professor_email}`)
+                // A real link so search engines can follow it from one professor page to the next.
+                return <Link key={index} className={styles.relatedProf}
+                             to={`/professor/${encodePathSegment(value.professor_email)}`} onClick={() => {
                     if (typeof window !== "undefined" && (window as any).clarity) {
                         (window as any).clarity("set", "UsedRecommendation", "true");
                     }
@@ -42,7 +42,7 @@ export default function RelatedReviews(props: {reviews: SimilarProfessors[]}) {
 
                         </div>
                     </div>
-                </div>
+                </Link>
             })}
 
         </section>

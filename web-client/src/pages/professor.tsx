@@ -1,5 +1,5 @@
 import einstein from "../assets/images/einstien.png";
-import {lazy, Suspense, useEffect, useRef} from "react";
+import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import styles from "../styles/pages/professor.module.scss";
 import {getProfessor} from "../api/professor.ts";
 import {useLocation, useParams} from "react-router-dom";
@@ -51,6 +51,8 @@ export default function Professor() {
     const professorState = useSelector(selectProfessor);
     const latestReq = useRef<symbol | null>(null);
     const lastScrolledReviewTarget = useRef("");
+    // The route email the API confirmed does not exist (404), so the page can be kept out of search results.
+    const [missingEmail, setMissingEmail] = useState<string | null>(null);
 
     const professor = professorState.professor as ProfessorAPI | undefined | null;
     const focusedReviewId = reviewIdFromHash(location.hash);
@@ -72,9 +74,11 @@ export default function Professor() {
             try {
                 const data = await getProfessor(email.toLowerCase(), ac);
                 if (ac.signal.aborted || latestReq.current !== reqToken) return;
+                setMissingEmail(data === null ? email : null);
                 dispatch(setProfessor(data));
             } catch (err: any) {
                 if (err?.name === "AbortError" || ac.signal.aborted || latestReq.current !== reqToken) return;
+                setMissingEmail(null);
                 dispatch(setProfessor(null));
             }
         })();
@@ -195,6 +199,7 @@ export default function Professor() {
                 <PageMetadata
                     title="Professor Unavailable · SpaceRead"
                     description="This professor profile is unavailable. Search the professor directory to find reviews and ratings on SpaceRead."
+                    noIndex={missingEmail !== null && missingEmail === email}
                 />
                 <div>
                     <span>Professor not found</span>

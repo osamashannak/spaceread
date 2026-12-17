@@ -1,5 +1,5 @@
 import {useCombobox} from "downshift";
-import {useContext, useEffect, useRef, useState} from "react";
+import {type KeyboardEvent, startTransition, useContext, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import styles from "../styles/components/global/searchbox.module.scss";
 import type {CourseItem, Item, ProfessorItem} from "../typed/searchbox.ts";
@@ -23,6 +23,19 @@ const LOADING_ITEM: LoadingItem = {
 const PROFESSOR_CACHE_PREFIX = "professor:";
 const COURSE_CACHE_KEY = "course";
 const SEARCH_RESULTS_LIMIT = 5;
+// Wait for a pause in typing before searching, so each keystroke paints right away.
+const SEARCH_DEBOUNCE_MS = 120;
+
+// Let the browser finish urgent work (painting, input) before building the index.
+function waitForIdle() {
+    return new Promise<void>((resolve) => {
+        if (typeof window.requestIdleCallback === "function") {
+            window.requestIdleCallback(() => resolve(), {timeout: 300});
+        } else {
+            window.setTimeout(resolve, 0);
+        }
+    });
+}
 
 function isLoadingItem(item: SearchBoxItem): item is LoadingItem {
     return "disabled" in item;
@@ -43,6 +56,9 @@ function isSupportedSearchMode(type: SearchBoxProps["type"]): type is SearchMode
 type SearchBoxProps = {
     type: "professor" | "course" | "restaurant",
     placeholder?: string,
+    autoFocus?: boolean,
+    // Shown as an action when a search finds nothing; gets the query typed.
+    onRequestMissing?: (query: string) => void,
 };
 
 export default function SearchBox(props: SearchBoxProps) {
@@ -55,11 +71,15 @@ export default function SearchBox(props: SearchBoxProps) {
             : null;
 
     const [items, setItems] = useState<SearchBoxItem[]>([]);
+    // The query the current items are final results for, so "no results" never shows mid-search.
+    const [settledQuery, setSettledQuery] = useState<string | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const lastInputValue = useRef("");
     const inputRef = useRef<HTMLInputElement | null>(null);
     const searchCache = useRef(new Map<string, PreparedSearchIndex>());
     const pendingSearches = useRef(new Map<string, Promise<PreparedSearchIndex | undefined>>());
     const activeSearchId = useRef(0);
+    const debounceTimer = useRef<number | undefined>(undefined);
     const navigate = useNavigate();
 
     const ensureSearchIndex = async (activeSearchKey: string, activeSearchMode: SearchMode): Promise<PreparedSearchIndex | undefined> => {
@@ -84,6 +104,8 @@ export default function SearchBox(props: SearchBoxProps) {
                 return undefined;
             }
 
+            await waitForIdle();
+
             const preparedIndex = createSearchIndex(dataList, activeSearchMode);
             searchCache.current.set(activeSearchKey, preparedIndex);
 
@@ -99,36 +121,85 @@ export default function SearchBox(props: SearchBoxProps) {
         }
     };
 
-    const runSearch = async (nextInputValue?: string | null) => {
-        const rawInputValue = nextInputValue ?? "";
-        lastInputValue.current = rawInputValue;
+    const cancelScheduledSearch = () => {
+        window.clearTimeout(debounceTimer.current);
+        debounceTimer.current = undefined;
+    };
 
-        if (!searchMode || !rawInputValue.trim() || !searchKey) {
+    const runSearch = async (): Promise<Item[]> => {
+        if (!searchMode || !searchKey || !lastInputValue.current.trim()) {
+            activeSearchId.current++;
             setItems([]);
-            return;
-        }
-
-        if (!searchCache.current.has(searchKey) && !pendingSearches.current.has(searchKey)) {
-            setItems([LOADING_ITEM]);
+            setSettledQuery(null);
+            return [];
         }
 
         const searchId = ++activeSearchId.current;
         const searchIndex = await ensureSearchIndex(searchKey, searchMode);
 
         if (searchId !== activeSearchId.current) {
-            return;
+            return [];
         }
 
-        if (!searchIndex || !lastInputValue.current.trim()) {
+        const query = lastInputValue.current;
+
+        if (!searchIndex || !query.trim()) {
+            setLoadFailed(!searchIndex);
             setItems([]);
+            setSettledQuery(query);
+            return [];
+        }
+
+        const results = searchPreparedIndex(searchIndex, query, SEARCH_RESULTS_LIMIT);
+        setLoadFailed(false);
+        startTransition(() => {
+            setItems(results);
+            setSettledQuery(query);
+        });
+        return results;
+    };
+
+    const scheduleSearch = (nextInputValue?: string | null) => {
+        lastInputValue.current = nextInputValue ?? "";
+        cancelScheduledSearch();
+
+        if (!searchMode || !searchKey || !lastInputValue.current.trim()) {
+            activeSearchId.current++;
+            setItems([]);
+            setSettledQuery(null);
             return;
         }
 
-        setItems(searchPreparedIndex(searchIndex, lastInputValue.current, SEARCH_RESULTS_LIMIT));
+        if (!searchCache.current.has(searchKey)) {
+            setItems((current) => current.length === 1 && current[0] === LOADING_ITEM ? current : [LOADING_ITEM]);
+        }
+
+        debounceTimer.current = window.setTimeout(() => {
+            debounceTimer.current = undefined;
+            void runSearch();
+        }, SEARCH_DEBOUNCE_MS);
+    };
+
+    const prefetchSearchIndex = () => {
+        if (searchKey && searchMode) {
+            void ensureSearchIndex(searchKey, searchMode);
+        }
+    };
+
+    const openItem = (item: Item) => {
+        inputRef.current?.blur();
+
+        if (isProfessorItem(item)) {
+            navigate(`/professor/${item.email}`);
+        } else if (isCourseItem(item)) {
+            navigate(`/course/${item.tag}`);
+        }
     };
 
     const {
         inputValue,
+        isOpen,
+        closeMenu,
         getMenuProps,
         getInputProps,
         highlightedIndex,
@@ -137,7 +208,7 @@ export default function SearchBox(props: SearchBoxProps) {
     } = useCombobox<SearchBoxItem>({
         id: 'search-box',
         onInputValueChange({inputValue: nextInputValue}) {
-            void runSearch(nextInputValue);
+            scheduleSearch(nextInputValue);
         },
         items,
         isItemDisabled(item: SearchBoxItem): boolean {
@@ -151,31 +222,58 @@ export default function SearchBox(props: SearchBoxProps) {
                 return;
             }
 
-            inputRef.current?.blur();
-
-            if (isProfessorItem(newSelectedItem)) {
-                navigate(`/professor/${newSelectedItem.email}`);
-            } else if (isCourseItem(newSelectedItem)) {
-                navigate(`/course/${newSelectedItem.tag}`);
-            }
+            openItem(newSelectedItem);
         }
     });
 
     useEffect(() => {
-        if (!lastInputValue.current.trim()) {
-            setItems([]);
-            return;
-        }
-
-        if (!searchKey || !searchMode) {
-            setItems([]);
-            return;
-        }
-
-        void runSearch(lastInputValue.current);
+        cancelScheduledSearch();
+        void runSearch();
     }, [searchKey]);
 
-    const showMenu = Boolean(inputValue && items.length);
+    useEffect(() => cancelScheduledSearch, []);
+
+    useEffect(() => {
+        if (props.autoFocus) {
+            inputRef.current?.focus();
+        }
+    }, [props.autoFocus]);
+
+    // Enter with nothing highlighted opens the best match, searching first if typing has not settled.
+    const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key !== "Enter" || highlightedIndex >= 0 || !inputValue.trim()) {
+            return;
+        }
+
+        event.preventDefault();
+        (event.nativeEvent as typeof event.nativeEvent & {preventDownshiftDefault?: boolean}).preventDownshiftDefault = true;
+
+        const query = lastInputValue.current;
+        cancelScheduledSearch();
+
+        void runSearch().then((results) => {
+            if (results[0] && lastInputValue.current === query) {
+                openItem(results[0]);
+            }
+        });
+    };
+
+    const trimmedInput = inputValue.trim();
+    const showMenu = Boolean(isOpen && trimmedInput && items.length);
+    const showEmpty = Boolean(
+        isOpen
+        && trimmedInput
+        && !items.length
+        && settledQuery !== null
+        && settledQuery.trim() === trimmedInput
+    );
+    const pluralLabel = props.type === "course" ? "courses" : "professors";
+
+    const requestMissing = () => {
+        closeMenu();
+        inputRef.current?.blur();
+        props.onRequestMissing?.(trimmedInput);
+    };
 
     return (
         <div className={styles.searchBox}>
@@ -184,6 +282,8 @@ export default function SearchBox(props: SearchBoxProps) {
                     className: styles.searchBar,
                     placeholder: props.placeholder ?? `Search for a ${props.type}...`,
                     ref: inputRef,
+                    onFocus: prefetchSearchIndex,
+                    onKeyDown: handleKeyDown,
                     "aria-label": props.placeholder ?? `Search for a ${props.type}`,
                 })}
             />
@@ -196,7 +296,7 @@ export default function SearchBox(props: SearchBoxProps) {
 
             <div className={styles.parentDataList}>
                 <ul className={`${styles.datalist} ${showMenu ? "" : styles.hiddenDataList}`} {...getMenuProps()}>
-                    {inputValue &&
+                    {showMenu &&
                         items.map((element, index) => (
                             <li className={`${styles.datalistOption} ${highlightedIndex === index && ` ${styles.bgBlueOption}`}`}
                                 style={isLoadingItem(element) ? {pointerEvents: "none"} : {}}
@@ -224,6 +324,25 @@ export default function SearchBox(props: SearchBoxProps) {
                         ))
                     }
                 </ul>
+                {showEmpty && (
+                    <div className={styles.emptyResults} role="status">
+                        <span>
+                            {loadFailed
+                                ? `Couldn't load the ${pluralLabel} list. Check your connection and try again.`
+                                : <>No {pluralLabel} match “{trimmedInput}”.</>}
+                        </span>
+                        {!loadFailed && props.onRequestMissing && (
+                            <button
+                                type="button"
+                                className={styles.emptyResultsAction}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={requestMissing}
+                            >
+                                Request to add them
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
 
         </div>

@@ -74,6 +74,10 @@ export const getProfessor = async (id: string, abortController: AbortController)
             credentials: "include",
             signal: abortController.signal
         });
+        // A confirmed missing professor, as opposed to a failed request.
+        if (request.status === 404) {
+            return null;
+        }
         if (!request.ok) {
             throw new Error(getUserFacingError(request, "professorLoad"));
         }

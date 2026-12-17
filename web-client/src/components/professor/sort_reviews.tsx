@@ -12,20 +12,8 @@ export default function SortReviews() {
     const selectedSortLabel = selectedSort === SORT_BY.newest ? "Newest" : "Relevant";
 
     useEffect(() => {
+        if (sortHidden) return;
 
-        window.onclick = (event) => {
-            if (!(event.target as HTMLElement).classList.contains(styles.sortButton)) {
-                setSortHidden(true);
-            }
-        }
-
-        return () => {
-            window.onclick = null;
-        }
-
-    }, []);
-
-    useEffect(() => {
         function onClickAway(event: MouseEvent) {
             if (!(event.target as HTMLElement).classList.contains(styles.sortButton)) {
                 setSortHidden(true);
@@ -37,7 +25,7 @@ export default function SortReviews() {
         return () => {
             window.removeEventListener("click", onClickAway);
         };
-    }, []);
+    }, [sortHidden]);
 
 
     return (

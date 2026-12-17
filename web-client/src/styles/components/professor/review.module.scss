@@ -26,6 +26,30 @@
   }
 }
 
+.showMoreReviews {
+  display: block;
+  width: 100%;
+  margin: 0 0 40px;
+  padding: 14px 18px;
+  border: 0;
+  border-top: solid 1px rgb(239, 243, 244);
+  background-color: white;
+  color: #0579b5;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+
+  &:hover {
+    background-color: rgba(5, 154, 229, 0.06);
+  }
+
+  @media (max-width: 768px) {
+    margin-bottom: 0;
+  }
+}
+
 .noComments {
   border-top: solid 1px rgb(239, 243, 244);
   color: rgba(0, 0, 0, 0.5);

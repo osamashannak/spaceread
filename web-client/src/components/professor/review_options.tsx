@@ -16,6 +16,9 @@ export default function ReviewOptions(props: {
     const containerRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
+        // Only listen while the menu is open: one listener per review on the page slowed every tap.
+        if (!showList) return;
+
         function handleClickOutside(event: MouseEvent) {
             if (
                 containerRef.current &&
@@ -30,7 +33,7 @@ export default function ReviewOptions(props: {
         return () => {
             document.removeEventListener("mousedown", handleClickOutside);
         };
-    }, []);
+    }, [showList]);
 
     return (
         <div ref={containerRef} className={styles.reviewRight}>
