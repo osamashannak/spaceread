@@ -279,6 +279,9 @@ func (s *Server) DownloadCourseFile() http.Handler {
 
 		logger := logging.FromContext(ctx)
 
+		// Downloads are files, not pages; robots.txt also disallows this endpoint.
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+
 		fileId := r.URL.Query().Get("fileId")
 
 		logger.Debugf("received request to download course file with id: %s", fileId)

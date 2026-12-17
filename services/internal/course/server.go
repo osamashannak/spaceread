@@ -33,6 +33,7 @@ func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *b
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 
+	mux.Handle("GET /robots.txt", s.RobotsTxt())
 	mux.Handle("GET /course", s.Get())
 	mux.Handle("GET /course/list", s.GetCourseList())
 	mux.Handle("POST /course/upload", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.UploadCourseFile())))
