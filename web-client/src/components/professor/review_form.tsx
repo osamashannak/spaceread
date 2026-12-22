@@ -660,7 +660,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                         </div>
 
                         <div className={styles.inputField}>
-                            <label className={styles.inputTitle} htmlFor="review-grade-select">Grade received (optional)</label>
+                            <label className={styles.inputTitle} htmlFor="review-grade-select">Grade (optional)</label>
                             <div className={styles.selectContainer}>
                                 <select id="review-grade-select" className={styles.nativeSelect} value={details.grade_received}
                                         onChange={(e) => {

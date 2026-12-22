@@ -4,6 +4,7 @@ import {useEffect, useState} from "react";
 import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
 import {setUnreadCount} from "../redux/slice/notification_slice.ts";
 import {logout as sendLogoutRequest} from "../api/auth.ts";
+import {DarkModeButton} from "./theme_switch.tsx";
 import {clearUser} from "../redux/slice/user_slice.ts";
 
 export default function Header() {
@@ -38,7 +39,7 @@ export default function Header() {
         <header>
             <div className={styles.header}>
                 <div className={`${styles.header2}`}>
-                    <h1 className={styles.title} onClick={() => navigate("/")}>
+                    <h1 className={styles.title} onClick={() => navigate("/", {viewTransition: true})}>
                         <svg width="25" height="25" viewBox="0 0 192 192" fill="none"
                              xmlns="http://www.w3.org/2000/svg">
                             <circle cx="96" cy="96" r="96" fill="#0599E5"/>
@@ -64,7 +65,7 @@ export default function Header() {
 
                     <div className={styles.navigation}>
 
-                        <Link className={styles.navLink} to={"/professor"} title={"Rate Professor"}>
+                        <Link className={styles.navLink} viewTransition to={"/professor"} title={"Rate Professor"}>
                             {selected === "professor" ?
                                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
                                     <path fill="currentColor"
@@ -97,7 +98,7 @@ export default function Header() {
                                 <span className={styles.navLinkText}>Home</span>
                             </Link>*/}
 
-                        <Link className={styles.navLink} to={"/course"} title={"Course Materials"}>
+                        <Link className={styles.navLink} viewTransition to={"/course"} title={"Course Materials"}>
                             {selected === "course" ?
                                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"
                                      viewBox="0 0 256 256">
@@ -134,7 +135,7 @@ export default function Header() {
                                     <div className={styles.forUAEU}><span>for UAEU</span></div>
                                 </div>
                             </Link>*/}
-                        <Link className={styles.navLink} to={"/notifications"} title={"Notification"}>
+                        <Link className={styles.navLink} viewTransition to={"/notifications"} title={"Notification"}>
                             <span className={styles.notificationIcon}>
                                 {selected === "notifications" ?
                                     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"
@@ -206,6 +207,10 @@ export default function Header() {
                             </svg>
 
                         </a>
+                    </div>
+
+                    <div className={styles.appearance}>
+                        <DarkModeButton/>
                     </div>
                 </div>
             </div>

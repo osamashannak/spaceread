@@ -17,7 +17,7 @@
   border: 0;
   border-radius: 8px;
   background: none;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   cursor: pointer;
 
   svg {
@@ -26,12 +26,12 @@
   }
 
   &:hover {
-    background-color: rgb(239, 243, 244);
-    color: rgb(190, 40, 40);
+    background-color: var(--color-fill);
+    color: var(--color-danger);
   }
 
   &:focus-visible {
-    outline: 2px solid #049AE5;
+    outline: 2px solid var(--color-brand);
   }
 }
 
@@ -47,19 +47,19 @@
   gap: 14px;
   height: 100%;
   min-height: 128px;
-  background-color: white;
+  background-color: var(--color-surface);
   padding: 16px;
   text-decoration: none;
   cursor: pointer;
   transition: background-color 0.2s;
 
   &:hover {
-    background-color: rgb(248, 251, 253);
+    background-color: var(--color-surface-subtle);
     text-decoration: none;
   }
 
   &:focus-visible {
-    outline: 2px solid #add8ff;
+    outline: 2px solid var(--color-focus);
     outline-offset: -2px;
   }
 
@@ -88,7 +88,7 @@
 }
 
 .fileName {
-  color: rgb(15, 23, 42);
+  color: var(--color-text);
   font-size: 15px;
   line-height: 1.35;
   font-weight: 600;
@@ -105,8 +105,8 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  background-color: rgb(248, 251, 253);
-  border: 1px solid rgb(239, 243, 244);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
 }
 
@@ -122,7 +122,7 @@
   align-items: center;
   gap: 6px;
   margin-top: 6px;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
@@ -130,7 +130,7 @@
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background-color: rgb(207, 217, 222);
+  background-color: var(--color-border-strong);
 }
 
 .fileStats {
@@ -138,7 +138,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 12px;
   line-height: 1;
 }
@@ -156,7 +156,7 @@
 }
 
 .downloadLink {
-  color: var(--color-action);
+  color: var(--color-link);
   font-weight: 600;
   white-space: nowrap;
   text-decoration: none;
@@ -169,7 +169,7 @@
 }
 
 .emptyState {
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   padding: 4px 0 40px;
   text-align: left;
   font-size: 14px;

@@ -29,7 +29,7 @@ export default function GoogleAttribution() {
                         </g>
                         <text id="translated-by" opacity="0.54" fontFamily="Roboto"
                               fontSize="12"
-                              fontWeight="normal" fill="#000000">
+                              fontWeight="normal" fill="currentColor">
                             <tspan x="0" y="12">Translated by</tspan>
                         </text>
                     </g>

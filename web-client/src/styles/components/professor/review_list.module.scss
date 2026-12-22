@@ -1,0 +1,261 @@
+@use "../../button";
+
+.list {
+  margin: 0 auto;
+  max-width: 600px;
+  // Keeps the page from jumping when a filter leaves only a few reviews.
+  min-height: 500px;
+  padding: 36px 20px 40px;
+  width: 100%;
+
+  @media (max-width: 815px) {
+    max-width: 100%;
+  }
+}
+
+.reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.heading {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+}
+
+.average {
+  color: var(--color-text-muted);
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  // Runs to the screen edge, so a half-visible chip shows there is more to swipe to.
+  margin: 10px -20px 0;
+  overflow-x: auto;
+  padding: 4px 20px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.reviews,
+.empty {
+  margin-top: 20px;
+}
+
+.chip {
+  @include button.reset;
+  align-items: center;
+  background-color: var(--color-fill);
+  border-radius: 10px;
+  color: var(--color-text);
+  display: flex;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 4px;
+  height: 36px;
+  padding: 0 13px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:focus-visible {
+    border-radius: 10px;
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled):not(.chosen) {
+      background-color: var(--color-border-medium);
+    }
+  }
+}
+
+.chosen,
+.chosen select {
+  background-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+// A drop-down that uses the phone's own picker.
+.picker {
+  flex-shrink: 0;
+  max-width: 220px;
+  padding: 0;
+  position: relative;
+
+  select {
+    appearance: none;
+    background: none;
+    border: 0;
+    border-radius: 10px;
+    color: inherit;
+    cursor: pointer;
+    field-sizing: content;
+    font: inherit;
+    height: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0 32px 0 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-link);
+      outline-offset: 1px;
+    }
+  }
+
+  // The opened list keeps the page's own colours, even when the chip itself is inverted.
+  option {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  svg {
+    pointer-events: none;
+    position: absolute;
+    right: 10px;
+  }
+}
+
+.sort {
+  background: none;
+  color: var(--color-text-muted);
+  margin-right: -8px;
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-text);
+    }
+  }
+
+  select {
+    padding-right: 28px;
+  }
+
+  svg {
+    right: 6px;
+  }
+}
+
+.empty {
+  background-color: var(--color-surface-subtle);
+  border-radius: 18px;
+  padding: 32px 20px;
+  text-align: center;
+
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  p {
+    color: var(--color-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+
+  button {
+    @include button.reset;
+    color: var(--color-link);
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 8px;
+  }
+}
+
+// Invisible marker after the rendered reviews; reaching it loads the next batch.
+.loadMore {
+  height: 1px;
+}
+
+.related {
+  margin-top: 48px;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+
+  > p {
+    color: var(--color-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 2px 0 8px;
+  }
+}
+
+.relatedProfessor {
+  border-radius: 14px;
+  color: inherit;
+  display: flex;
+  gap: 16px;
+  margin: 0 -12px;
+  padding: 16px 12px;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--color-surface-subtle);
+    text-decoration: none;
+  }
+
+  > div {
+    min-width: 0;
+  }
+}
+
+.relatedScore {
+  background-color: var(--color-fill);
+  border-radius: 12px;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  height: 44px;
+  line-height: 44px;
+  text-align: center;
+  width: 44px;
+}
+
+.relatedName {
+  display: inline-block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+.relatedPreview,
+.relatedInfo {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.relatedPreview {
+  color: var(--color-text-secondary);
+  margin: 4px 0;
+}

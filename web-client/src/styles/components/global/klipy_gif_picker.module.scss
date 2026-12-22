@@ -1,24 +1,24 @@
 .picker {
   --picker-width: 320px;
-  background: #ffffff;
-  border: 1px solid #e5e5e5;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
   border-radius: 8px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
-  color: #111827;
+  color: var(--color-text);
   overflow: hidden;
   width: min(var(--picker-width), calc(100vw - 24px));
 }
 
 .searchForm {
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--color-border);
   padding: 10px;
 }
 
 .searchInput {
-  background: #f7f9fb;
-  border: 1px solid #e5e5e5;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-medium);
   border-radius: 8px;
-  color: #111827;
+  color: var(--color-text);
   font: inherit;
   font-size: 14px;
   height: 38px;
@@ -51,7 +51,7 @@
 }
 
 .gifButton {
-  background: #f3f4f6;
+  background: var(--color-fill);
   border: 0;
   border-radius: 8px;
   break-inside: avoid;
@@ -77,8 +77,8 @@
 }
 
 .adSlot {
-  background: #f7f9fb;
-  border: 1px solid #e5e5e5;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-medium);
   border-radius: 8px;
   break-inside: avoid;
   column-span: all;
@@ -95,7 +95,7 @@
 
 .state {
   align-items: center;
-  color: #536471;
+  color: var(--color-text-muted);
   display: flex;
   font-size: 13px;
   justify-content: center;
@@ -105,7 +105,7 @@
 }
 
 .loadingMore {
-  color: #536471;
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 700;
   padding: 2px 0 4px;

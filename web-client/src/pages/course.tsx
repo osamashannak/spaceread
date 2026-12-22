@@ -1,12 +1,13 @@
 import {CourseAPI} from "../typed/course.ts";
 import {lazy, useEffect, useState} from "react";
-import {useParams} from "react-router-dom";
+import {useLocation, useParams} from "react-router-dom";
 import {getCourse} from "../api/course.ts";
 import Skeleton from "react-loading-skeleton";
 import styles from "../styles/pages/course.module.scss";
 import fileStyles from "../styles/components/course/file.module.scss";
 import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
+import {headingFromState} from "../lib/view_transition.ts";
 import {coursePageText} from "../lib/page_metadata_text.ts";
 
 
@@ -27,6 +28,7 @@ export default function Course() {
         course: CourseAPI | undefined | null;
     }>();
     const {tag} = useParams();
+    const heading = headingFromState(useLocation().state);
     const course = result && result.tag === tag ? result.course : undefined;
 
     useEffect(() => {
@@ -51,7 +53,8 @@ export default function Course() {
 
     if (course === undefined) {
         return (
-            <div className={styles.coursePage}>
+            // Same key and same first elements as the loaded page below, so the heading stays put when the data arrives.
+            <div key={tag} className={styles.coursePage}>
                 <PageMetadata
                     title="UAEU Course Materials · SpaceRead"
                     description="Find notes, slides, videos, and files for courses at United Arab Emirates University (UAEU)."
@@ -59,7 +62,9 @@ export default function Course() {
                 <BackArrow text={"Course"}/>
                 <section className={styles.courseInfoHead} style={{width: "100%", borderBottom: 0}}>
                     <h2 style={{width: "100px"}}><Skeleton/></h2>
-                    <h1 style={{width: "200px"}}><Skeleton/></h1>
+                    {heading
+                        ? <h1 className="gliding-heading">{heading}</h1>
+                        : <h1 style={{width: "200px"}}><Skeleton/></h1>}
                 </section>
 
                 <section className={styles.fileList}>
@@ -95,35 +100,33 @@ export default function Course() {
     const fileCount = course.files.length;
 
     return (
-        <>
+        <div key={tag} className={styles.coursePage}>
             <PageMetadata {...coursePageText(course)}/>
-            <div className={styles.coursePage}>
-                <BackArrow text={"Course"}/>
-                <section className={styles.courseInfoHead}>
-                    <h2>{course.tag}</h2>
-                    <h1>{course.name}</h1>
-                </section>
+            <BackArrow text={"Course"}/>
+            <section className={styles.courseInfoHead}>
+                <h2>{course.tag}</h2>
+                <h1 className="gliding-heading">{course.name}</h1>
+            </section>
 
-                <section>
-                    <FileUpload courseTag={course.tag}/>
-                </section>
+            <section>
+                <FileUpload courseTag={course.tag}/>
+            </section>
 
-                <section className={styles.fileList}>
-                    <div className={styles.fileListHeader}>
-                        <h2>Files</h2>
-                        <span>{fileCount} {fileCount === 1 ? "file" : "files"}</span>
+            <section className={styles.fileList}>
+                <div className={styles.fileListHeader}>
+                    <h2>Files</h2>
+                    <span>{fileCount} {fileCount === 1 ? "file" : "files"}</span>
+                </div>
+                {fileCount > 0 ? (
+                    <div className={styles.fileGrid}>
+                        {course.files.map((value, index) => (
+                            <File key={index} {...value}/>
+                        ))}
                     </div>
-                    {fileCount > 0 ? (
-                        <div className={styles.fileGrid}>
-                            {course.files.map((value, index) => (
-                                <File key={index} {...value}/>
-                            ))}
-                        </div>
-                    ) : <p className={fileStyles.emptyState}>{"No files yet."}</p>}
-                </section>
+                ) : <p className={fileStyles.emptyState}>{"No files yet."}</p>}
+            </section>
 
-            </div>
-        </>
+        </div>
     );
 }
 

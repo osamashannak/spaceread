@@ -1,7 +1,8 @@
 import dayjs from "dayjs";
 import {GifPreview, ReviewAPI} from "../../typed/professor.ts";
 import styles from "../../styles/components/professor/review.module.scss";
-import {decodeHtmlEntities, formatRelativeTime, parseText, ratingToIcon} from "../../utils.tsx";
+import card from "../../styles/components/professor/review_card.module.scss";
+import {decodeHtmlEntities, formatRelativeTime, parseText} from "../../utils.tsx";
 import {memo, useEffect, useState} from "react";
 import ReviewRating from "./review_rating.tsx";
 import ReplySection from "./reply_section.tsx";
@@ -15,6 +16,20 @@ import ReviewImage from "./review_image.tsx";
 
 type ReviewProps = ReviewAPI & {
     autoOpenReplies?: boolean;
+}
+
+function Stars({score}: { score: number }) {
+    return (
+        <span className={card.stars} role="img" aria-label={`${score} out of 5 stars`}>
+            {[1, 2, 3, 4, 5].map((star) => (
+                <svg key={star} width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"
+                     className={star <= Math.round(score) ? undefined : card.emptyStar}>
+                    <path fill="currentColor"
+                          d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2L9.19 8.63L2 9.24l5.46 4.73L5.82 21z"/>
+                </svg>
+            ))}
+        </span>
+    );
 }
 
 // Memoized: liking, replying to or sorting one review must not re-render every other review.
@@ -54,68 +69,45 @@ export default memo(function Review(review: ReviewProps) {
         }
     }, [review.gif]);
 
-    // if review is 7 days old or newer, add a new badge
-    const reviewDate = new Date(review.created_at);
-    const today = new Date();
-    const diffTime = Math.abs(today.getTime() - reviewDate.getTime());
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
     return (
-        <div id={`review-${review.id}`} className={styles.reviewWrapper}>
-            <article className={`${styles.review} ${review.fadeIn ? styles.fadeIn : ''}`}>
-                <div className={styles.reviewTop}>
-                    <div className={styles.reviewVerdict}>
-                        <div className={styles.reviewStars} role="img" aria-label={`${review.score} out of 5 stars`}>
-                            {ratingToIcon(review.score)}
+        <div id={`review-${review.id}`} className={`${card.card} ${review.fadeIn ? card.justPosted : ""}`}>
+            <article>
+                <div className={card.heading}>
+                    <div className={card.about}>
+                        {(courseName || review.grade_received) && <div className={card.course}>
+                            {courseName && <h3 title={review.course_taken}>{courseName}</h3>}
+                            {review.grade_received && <span className={card.grade}>
+                                <span className={card.srOnly}>Grade </span>{review.grade_received}
+                            </span>}
+                        </div>}
+
+                        <div className={card.verdict}>
+                            <Stars score={review.score}/>
+                            <span>
+                                {review.positive ? "Recommended" : "Not recommended"}
+                                {" · "}
+                                <time
+                                    dateTime={review.created_at.toString()}
+                                    title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
+                                >{formatRelativeTime(new Date(review.created_at))}</time>
+                            </span>
+                            {review.verified && <span className={card.verified}
+                                                      title={"The author of this review is verified as a student at UAEU."}>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor"
+                                          d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
+                                </svg>
+                                UAEU Student
+                            </span>}
                         </div>
-                        <span className={styles.recommendation}>{review.positive ? "Recommended" : "Not recommended"}</span>
-                        <span className={styles.reviewDate}>
-                            <span className={styles.dateSeparator} aria-hidden="true">·</span>
-                            <time
-                                dateTime={review.created_at.toString()}
-                                title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
-                                className={styles.time}
-                            >{formatRelativeTime(new Date(review.created_at))}</time>
-                            {diffDays < 7 && <span className={styles.newBadge}>NEW</span>}
-                        </span>
                     </div>
 
-                    <ReviewOptions review={review}/>
+                    <div className={card.menu}>
+                        <ReviewOptions review={review}/>
+                    </div>
                 </div>
 
-                {(courseName || review.grade_received || review.verified) && <div className={styles.courseDetails}>
-                    {courseName && <div className={styles.course} title={review.course_taken}>
-                        <span>{courseName}</span>
-                    </div>}
-                    {review.grade_received && <div className={styles.course}>
-                        <span>Grade {review.grade_received}</span>
-                    </div>}
-                    {review.verified && <div className={styles.verifiedStudent} title={"The author of this review is verified as a student at UAEU."}>
-                        <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor"
-                                  d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
-                        </svg>
-                        <span>UAEU Student</span>
-                    </div>}
-                </div>}
-
-                {review.language !== "en" && <button type="button" className={styles.translateText} onClick={() => {
-                    if (translatedText) {
-                        setShowOriginalText(!showOriginalText);
-                        return;
-                    }
-
-                    translateReview(review.id).then((response) => {
-                        if (!response) return;
-
-                        setTranslatedText(decodeHtmlEntities(response.content));
-                        setShowOriginalText(false);
-                    })
-                }}>
-                    {translatedText ? (showOriginalText ? "Show translated text" : "Show original text") : "Translate text"}
-                </button>}
-
-                <div className={styles.reviewBody}>
+                <div className={card.body}>
 
                     <p dir={"auto"} id={`review_comment_${review.id}`}>
                         {displayText}
@@ -133,8 +125,7 @@ export default memo(function Review(review: ReviewProps) {
 
                 </div>
 
-
-                <div className={styles.reviewFooter}>
+                <div className={card.actions}>
                     <div>
                         <ReviewRating dislikes={review.dislike_count} likes={review.like_count} id={review.id}
                                       self={review.rated}/>
@@ -169,6 +160,22 @@ export default memo(function Review(review: ReviewProps) {
                             </svg>
                             <span>UAEU</span>
                         </div>}
+
+                    {review.language !== "en" && <button type="button" className={card.translate} onClick={() => {
+                        if (translatedText) {
+                            setShowOriginalText(!showOriginalText);
+                            return;
+                        }
+
+                        translateReview(review.id).then((response) => {
+                            if (!response) return;
+
+                            setTranslatedText(decodeHtmlEntities(response.content));
+                            setShowOriginalText(false);
+                        })
+                    }}>
+                        {translatedText ? (showOriginalText ? "Show translation" : "Show original") : "Translate"}
+                    </button>}
                 </div>
 
             </article>
@@ -178,11 +185,11 @@ export default memo(function Review(review: ReviewProps) {
                                   created_at={review.created_at} showReplyCompose={showReplyCompose}
                                   reviewId={review.id}/>}
 
-                {review.reply_count > 0 &&
+                {review.reply_count > 0 && <div className={card.replies}>
                     <ReplySection reviewId={review.id} comments={review.reply_count} op={review.self}
-                                  autoOpen={review.autoOpenReplies}/>}
+                                  autoOpen={review.autoOpenReplies}/>
+                </div>}
             </ReplyProvider>
-
         </div>
     );
 });

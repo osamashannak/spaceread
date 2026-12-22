@@ -40,6 +40,10 @@
             margin: 0;
         }
 
+        html[data-theme="dark"] {
+            background: #1f262e;
+        }
+
         .loading-screen {
             position: fixed;
             top: 0;
@@ -101,6 +105,20 @@
     <meta name="description" content="Find professor reviews and ratings for UAE universities, and browse shared course materials on SpaceRead." data-rh="true"/>
 
     <meta name="theme-color" content="#ffffff"/>
+    <!-- Picks light or dark before anything is drawn, so dark mode never flashes white. See src/lib/theme.ts. -->
+    <script>
+        (function () {
+            var theme;
+            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            if (theme !== "light" && theme !== "dark") {
+                theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            document.documentElement.setAttribute("data-theme", theme);
+            if (theme === "dark") {
+                document.querySelector('meta[name="theme-color"]').setAttribute("content", "#1f262e");
+            }
+        })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes">
 
     <meta name="apple-mobile-web-app-title" content="SpaceRead">

@@ -1,0 +1,63 @@
+@use "../../button";
+
+// Matches the menu links around it.
+.row {
+  @include button.reset;
+  align-items: center;
+  border-radius: 11px;
+  color: var(--color-text);
+  display: flex;
+  font-size: 14px;
+  font-weight: 650;
+  justify-content: space-between;
+  min-height: 46px;
+  padding: 0 12px;
+  width: 100%;
+}
+
+.track {
+  background-color: var(--color-border-strong);
+  border-radius: 9999px;
+  height: 24px;
+  padding: 3px;
+  transition: background-color 0.2s ease;
+  width: 42px;
+
+  &::before {
+    background-color: #fff;
+    border-radius: 50%;
+    content: "";
+    display: block;
+    height: 18px;
+    transition: transform 0.2s ease;
+    width: 18px;
+  }
+
+  [aria-checked="true"] > & {
+    background-color: var(--color-action);
+
+    &::before {
+      transform: translateX(18px);
+    }
+  }
+}
+
+.icon {
+  @include button.reset;
+  align-items: center;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  display: flex;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+
+  &:focus-visible {
+    border-radius: 50%;
+  }
+
+  &:hover {
+    background-color: var(--color-fill);
+    color: var(--color-text);
+  }
+}

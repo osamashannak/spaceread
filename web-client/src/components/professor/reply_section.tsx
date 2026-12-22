@@ -57,7 +57,7 @@ export default function ReplySection({reviewId, comments, op, autoOpen = false}:
     if (!context.replies.length) {
         return (
             <button type="button" className={styles.viewMoreReply} onClick={loadInitialReplies}>
-                --- View {unloadedReplies} {unloadedReplies === 1 ? "reply" : "replies"}
+                <span data-reply-dash>--- </span>View {unloadedReplies} {unloadedReplies === 1 ? "reply" : "replies"}
             </button>
         )
     }

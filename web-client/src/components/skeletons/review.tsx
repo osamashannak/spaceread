@@ -1,20 +1,13 @@
-import reviewStyles from "../../styles/components/professor/review.module.scss";
+import card from "../../styles/components/professor/review_card.module.scss";
 import Skeleton from "react-loading-skeleton";
 
 
 export default function ReviewSkeleton() {
     return (
-        <article className={reviewStyles.review}>
-            <div className={reviewStyles.reviewTop}>
-                <div style={{width: "180px"}}><Skeleton/></div>
-                <div style={{width: "50px"}}><Skeleton/></div>
-            </div>
-            <div className={reviewStyles.courseDetails}>
-                <div style={{width: "140px"}}><Skeleton/></div>
-            </div>
-            <div className={reviewStyles.reviewBody}>
-                <p dir={"auto"}><Skeleton count={3}/></p>
-            </div>
-        </article>
+        <div className={card.card} aria-hidden="true">
+            <div className={card.course} style={{width: "190px"}}><Skeleton containerClassName={card.about} height={18}/></div>
+            <div className={card.verdict} style={{width: "150px"}}><Skeleton containerClassName={card.about}/></div>
+            <div className={card.body}><p><Skeleton count={2}/></p></div>
+        </div>
     )
 }

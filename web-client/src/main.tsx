@@ -7,6 +7,8 @@ import store from "./redux/store.ts";
 import {Provider} from "react-redux";
 import {HelmetProvider} from "@dr.pogodin/react-helmet";
 import * as Sentry from "@sentry/react";
+import {startTheme} from "./lib/theme.ts";
+import {skipTransitionsAfterSwipe} from "./lib/view_transition.ts";
 
 Sentry.init({
     dsn: "https://b5d6c7156ec8549a355faab8bec60b5d@o4510010116341760.ingest.de.sentry.io/4510010117980240",
@@ -20,6 +22,9 @@ Sentry.init({
     ],
     tracesSampleRate: 0.1
 });
+
+startTheme();
+skipTransitionsAfterSwipe();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

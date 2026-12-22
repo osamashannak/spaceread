@@ -155,7 +155,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
                             padding: '10px',
                             marginBottom: '4px',
                             borderRadius: '8px',
-                            border: '1px solid #ddd'
+                            border: '1px solid var(--color-border-medium)'
                         }}
                     />
                 ) : (
@@ -176,7 +176,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
                                 onKeyDown={(e) => handleKeyDown(e, idx)}
                                 style={{
                                     width: '40px', height: '50px', textAlign: 'center',
-                                    fontSize: '20px', fontWeight: 'bold', border: '2px solid #E5E5E5',
+                                    fontSize: '20px', fontWeight: 'bold', border: '2px solid var(--color-border-medium)',
                                     borderRadius: '8px'
                                 }}
                             />
@@ -184,7 +184,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
                     </div>
                 )}
 
-                <div style={{color: 'red', fontSize: '12px', height: '32px'}}>{error}</div>
+                <div style={{color: 'var(--color-danger)', fontSize: '12px', height: '32px'}}>{error}</div>
 
                 <div className={styles.modalButtons}>
                     <div
@@ -200,7 +200,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
                 {sent && (
                     <div style={{marginTop: '15px'}}>
                         <span
-                            style={{fontSize: '12px', color: 'var(--color-action)', cursor: 'pointer', textDecoration: 'underline'}}
+                            style={{fontSize: '12px', color: 'var(--color-link)', cursor: 'pointer', textDecoration: 'underline'}}
                             onClick={() => {
                                 localStorage.removeItem("pending_verification_email");
                                 localStorage.removeItem("verification_sent");

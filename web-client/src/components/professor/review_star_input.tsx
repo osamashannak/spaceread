@@ -8,6 +8,8 @@ const getStarLabel = (r: number) => {
     return "Amazing";
 };
 
+const starFaces = ["😖", "😕", "😐", "😊", "🤩"];
+
 const ratingOptions = [1, 2, 3, 4, 5];
 
 function focusStar(option: number) {
@@ -28,11 +30,10 @@ function StarIcon(props: { filled: boolean }) {
     );
 }
 
-// The "Rate this professor" row. It is the whole review form until a star is chosen.
+// The "Rate this professor" stars. They are the whole review form until a star is chosen.
 export default function ReviewStarInput(props: {
     value: number | undefined;
     onChange: (value: number) => void;
-    disabled?: boolean;
 }) {
     const selectStar = (option: number) => {
         props.onChange(option);
@@ -55,13 +56,15 @@ export default function ReviewStarInput(props: {
 
     return (
         <div className={styles.ratingRow} id="field-score">
-            <div className={styles.ratingPrompt}>
-                <h2 id="review-rating-title" className={styles.ratingTitle}>Rate this professor</h2>
-                <span className={`${styles.ratingLabel} ${props.value ? styles.ratingLabelChosen : ""}`} aria-live="polite">
-                    {props.value ? getStarLabel(props.value) : "Taken their class? Share your experience."}
-                </span>
-            </div>
-            <div className={styles.starRatingGroup} role="radiogroup" aria-labelledby="review-rating-title">
+            <h2 id="review-rating-title" className={styles.ratingTitle} aria-live="polite">
+                {props.value
+                    ? <span className={styles.ratingLabel}>
+                        {getStarLabel(props.value)}{" "}
+                        <span key={props.value} className={styles.ratingFace} aria-hidden="true">{starFaces[props.value - 1]}</span>
+                    </span>
+                    : "Rate this professor"}
+            </h2>
+            <div className={styles.starRatingGroup} role="radiogroup" aria-label="Rate this professor">
                 {ratingOptions.map(option => {
                     const checked = props.value === option;
                     const filled = props.value ? option <= props.value : false;
@@ -75,7 +78,6 @@ export default function ReviewStarInput(props: {
                             aria-checked={checked}
                             aria-label={`${option} ${option === 1 ? "star" : "stars"}, ${getStarLabel(option)}`}
                             tabIndex={checked || (!props.value && option === 1) ? 0 : -1}
-                            disabled={props.disabled}
                             className={`${styles.starRatingButton} ${filled ? styles.starRatingButtonActive : ""}`}
                             onClick={() => props.onChange(option)}
                             onKeyDown={event => handleKeyDown(event, option)}

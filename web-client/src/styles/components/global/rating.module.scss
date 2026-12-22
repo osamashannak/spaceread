@@ -39,7 +39,7 @@
 }
 
 .ratingCountWrapper {
-  min-width: calc(1em + 24px);
+  min-width: 24px;
 }
 
 .emptyRatingCount {
@@ -53,7 +53,7 @@
 
   @media (min-width: 768px) {
     &:hover {
-      color: #049AE5;
+      color: var(--color-brand);
     }
   }
 
@@ -67,7 +67,7 @@
 }
 
 .filledRatingIcon {
-  color: #049AE5;
+  color: var(--color-brand);
 }
 
 .buttonWrapper {
@@ -83,7 +83,7 @@
 
   @media (min-width: 768px) {
     &:hover {
-      color: #049AE5;
+      color: var(--color-brand);
 
       .ratingIconBg {
         background-color: rgba(4, 154, 229, 0.1);

@@ -10,10 +10,10 @@
 
 .universityChip {
   align-items: center;
-  background-color: #fff;
-  border: 1px solid #e0e8ef;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
   border-radius: 9999px;
-  color: #15202b;
+  color: var(--color-text);
   cursor: pointer;
   display: inline-flex;
   font-family: inherit;
@@ -27,31 +27,32 @@
   -webkit-user-select: none;
 
   &:hover {
-    border-color: #bdd0df;
+    border-color: var(--color-border-strong);
   }
 
   &:focus-visible {
     box-shadow: 0 0 0 3px rgba(5, 154, 229, 0.22);
-    outline: 2px solid #047fbd;
+    outline: 2px solid var(--color-link);
     outline-offset: 1px;
   }
 }
 
 .universityChipSelected {
-  background-color: #f7fbfe;
-  border-color: #059ae5;
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-brand);
   box-shadow: 0 0 0 1px rgba(5, 154, 229, 0.12);
   font-weight: 800;
 
   &:hover {
-    border-color: #059ae5;
+    border-color: var(--color-brand);
   }
 }
 
 .universityChipLogo {
   align-items: center;
+  // Always white: the logos are drawn for a white background.
   background-color: #fff;
-  border: 1px solid #eef3f7;
+  border: 1px solid var(--color-border);
   border-radius: 50%;
   display: inline-flex;
   flex: 0 0 auto;
@@ -83,7 +84,7 @@
 .universityChipNew {
   background-color: rgba(5, 154, 229, 0.1);
   border-radius: 9999px;
-  color: var(--color-action);
+  color: var(--color-link);
   font-size: 10px;
   font-weight: 800;
   padding: 2px 5px;
@@ -103,7 +104,7 @@
   gap: 6px;
 
   span {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 12px;
     font-weight: 600;
   }
@@ -121,7 +122,7 @@
   background-color: transparent;
   border: 0;
   border-radius: 6px;
-  color: var(--color-action);
+  color: var(--color-link);
   font-size: 12px;
   min-height: 26px;
   padding: 0 4px;
@@ -138,10 +139,10 @@
   margin-top: 6px;
 
   input {
-    background-color: #fff;
-    border: 1px solid #e0e8ef;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-medium);
     border-radius: 8px;
-    color: #15202b;
+    color: var(--color-text);
     font-family: inherit;
     font-size: 12px;
     font-weight: 600;
@@ -152,7 +153,7 @@
     width: 100%;
 
     &:focus {
-      border-color: #059ae5;
+      border-color: var(--color-brand);
       box-shadow: 0 0 0 2px rgba(5, 154, 229, 0.12);
     }
   }
@@ -163,18 +164,18 @@
 }
 
 .professorRequestSubmit {
-  background-color: #fff;
-  border: 1px solid #bdd0df;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
-  color: var(--color-action);
+  color: var(--color-link);
   font-size: 12px;
   min-height: 38px;
   padding: 0 12px;
   white-space: nowrap;
 
   &:hover {
-    background-color: #f7fbfe;
-    border-color: #9ebbd0;
+    background-color: var(--color-surface-subtle);
+    border-color: var(--color-border-strong);
   }
 
   &:disabled {
@@ -196,13 +197,13 @@
     margin-bottom: 12px;
     font-weight: 500;
     font-size: 14px;
-    color: rgb(92, 101, 110);
+    color: var(--color-text-muted);
   }
 
   .professorCard {
     margin-bottom: 12px;
     display: flex;
-    color: rgb(139, 152, 165);
+    color: var(--color-text-faint);
     font-size: 12px;
     gap: 4px;
 
@@ -219,7 +220,7 @@
 
       .profName {
         font-weight: 500;
-        color: var(--color-action);
+        color: var(--color-link);
         white-space: nowrap;
       }
 
@@ -266,9 +267,9 @@
   padding: 14px 16px 16px;
   margin: auto;
   width: 100%;
-  border-bottom: 1px solid rgb(239, 243, 244);
+  border-bottom: 1px solid var(--color-border);
   backdrop-filter: blur(12px);
-  background-color: rgba(255, 255, 255, 0.85);
+  background-color: var(--color-bg-translucent);
 
   @media (max-width: 815px) {
     max-width: 100%;
@@ -286,13 +287,25 @@
 
   .universityName {
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--color-text-muted);
     font-size: 12px;
 
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+.professorHead {
+  padding: 20px 20px 0;
+
+  @media (max-width: 768px) {
+    padding-top: 16px;
+  }
+}
+
+.summarySkeleton {
+  margin-top: 28px;
 }
 
 .profIdentity {
@@ -307,7 +320,7 @@
 }
 
 .universityName {
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
@@ -317,103 +330,11 @@
 }
 
 .collegeName {
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 14px;
   font-weight: 400;
   line-height: 1.35;
   margin-top: 3px;
-}
-
-.profMetrics {
-  align-items: center;
-  border-top: 1px solid rgb(239, 243, 244);
-  display: grid;
-  gap: 18px;
-  grid-template-columns: 96px 1px minmax(0, 1fr);
-  margin-top: 16px;
-  padding-top: 14px;
-}
-
-.ratingMetric,
-.recommendationMetric {
-  min-width: 0;
-}
-
-.ratingValue,
-.recommendationHeading {
-  align-items: baseline;
-  display: flex;
-}
-
-.ratingValue {
-  min-height: 34px;
-}
-
-.outOf {
-  color: rgb(83, 100, 113);
-  font-size: 12px;
-  font-weight: 600;
-  margin-left: 4px;
-}
-
-.metricCaption {
-  color: rgb(83, 100, 113);
-  display: block;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.2;
-  margin-top: 6px;
-}
-
-.metricDivider {
-  align-self: stretch;
-  background-color: rgb(239, 243, 244);
-  display: block;
-  min-height: 48px;
-  width: 1px;
-}
-
-.recommendationHeading {
-  min-height: 25px;
-}
-
-.recommendationValue {
-  color: var(--color-action);
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.recommendationLabel {
-  color: var(--color-action);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  margin-left: 6px;
-  white-space: nowrap;
-}
-
-.recommendationBar {
-  background-color: #e6ebef;
-  border-radius: 9999px;
-  display: block;
-  height: 3px;
-  margin-top: 6px;
-  max-width: 220px;
-  overflow: hidden;
-  width: 100%;
-}
-
-.recommendSegment {
-  background-color: var(--color-action);
-  border-radius: inherit;
-  display: block;
-  height: 100%;
-}
-
-.metricSkeleton {
-  display: block;
-  font-size: 28px;
 }
 
 .imageAd {
@@ -429,100 +350,6 @@
     max-width: 400px;
   }
 
-}
-
-
-.score {
-  color: #0f1419;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.relatedProfSection {
-  padding-top: 12px;
-  border-top: solid 1px rgb(239, 243, 244);
-
-  .relatedProfAbout {
-    padding-bottom: 12px;
-    padding-left: 16px;
-    padding-right: 16px;
-
-    .largeText {
-      font-weight: 600;
-      font-size: 18px;
-    }
-
-    .subText {
-      color: rgb(110, 112, 114);
-      font-size: 14px;
-    }
-
-  }
-
-  .relatedProf {
-    display: flex;
-    color: inherit;
-    text-decoration: none;
-    padding: 12px 18px;
-    line-height: 20px;
-
-    transition-duration: 0.2s;
-    cursor: pointer;
-
-    user-select: none;
-    -webkit-user-select: none;
-
-    &:hover {
-      background-color: rgb(0, 0, 0, 0.03);
-    }
-
-    .relatedProfScore {
-      font-weight: 600;
-      font-size: 16px;
-      margin-right: 8px;
-    }
-
-    .relatedProfBody {
-      width: 100%;
-    }
-
-    .relatedProfName {
-      font-size: 15px;
-      font-weight: 600;
-
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-
-    .relatedProfReview {
-      padding-top: 4px;
-      padding-bottom: 4px;
-      font-size: 12px;
-      color: rgb(110, 112, 114);
-
-      .readMore {
-        color: var(--color-action);
-
-
-        &:hover {
-          text-decoration: underline;
-        }
-      }
-    }
-
-    .relatedProfInfo {
-      color: rgb(110, 112, 114);
-      display: flex;
-      font-size: 11px;
-      font-weight: 500;
-
-      > span:first-child {
-        white-space: nowrap;
-      }
-    }
-  }
 }
 
 
@@ -542,54 +369,10 @@
   font-weight: 500;
 }
 
-.sortButton {
-  @include button.reset;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-
-  @media (min-width: 768px) {
-    &:hover {
-      .sortIconBackground {
-        background-color: rgba(232, 77, 77, 0.1);
-        border-radius: 50%;
-
-      }
-    }
-  }
-}
-
-.sortButtonText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  line-height: 18px;
-}
-
-.selectedSortLabel {
-  color: rgb(110, 112, 114);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 14px;
-}
-
-.sortIcon {
-  position: relative;
-  margin: 12px;
-  display: flex;
-  align-content: center;
-}
-
-.sortIconBackground {
-  position: absolute;
-  margin: -8px;
-  outline-style: none;
-  top: 0px;
-  right: 0px;
-  left: 0px;
-  bottom: 0px;
-  border-radius: 9999px;
-  transition-duration: 0.2s;
+.score {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .sortByMenu {
@@ -602,17 +385,6 @@
 
 }
 
-.hiddenSortByMenu {
-  @extend .sortByMenu;
-  opacity: 0;
-  pointer-events: none;
-  transition-duration: 0.2s;
-  transition-property: opacity;
-  transition-timing-function: ease;
-  // Also takes the closed menu's buttons out of keyboard order.
-  visibility: hidden;
-}
-
 .sortByMenuList {
   margin-right: 16px;
   width: 100px;
@@ -620,9 +392,9 @@
   position: absolute;
   top: 0;
   right: 0;
-  background-color: #fff;
+  background-color: var(--color-surface);
   border-radius: 8px;
-  box-shadow: rgba(101, 119, 134, 0.2) 0px 0px 15px, rgba(101, 119, 134, 0.15) 0px 0px 3px 1px;
+  box-shadow: var(--shadow-popup);
   overscroll-behavior: contain;
   user-select: none;
   -webkit-user-select: none;
@@ -670,9 +442,9 @@
   height: calc(100vh - 10rem);
   display: flex;
   flex-wrap: wrap;
-  background-color: white;
+  background-color: var(--color-bg);
   gap: 3rem;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--color-text-muted);
 
   * {
     margin: auto;

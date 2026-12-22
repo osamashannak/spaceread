@@ -6,7 +6,7 @@
   }
 
   margin: 0 auto auto;
-  background-color: white;
+  background-color: var(--color-bg);
   font-size: 15px;
   padding: 16px 16px;
   width: 100%;
@@ -78,13 +78,13 @@
 }
 
 .disclaimer {
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--color-text-muted);
   font-size: 0.6rem;
   font-weight: 400;
   margin-top: 1rem;
 
   a {
-    color: var(--color-action);
+    color: var(--color-link);
     text-decoration: none;
   }
 }

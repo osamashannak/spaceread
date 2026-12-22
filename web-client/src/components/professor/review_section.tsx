@@ -1,23 +1,38 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {ReviewAPI, SimilarProfessors} from "../../typed/professor.ts";
-import styles from "../../styles/pages/professor.module.scss";
+import styles from "../../styles/components/professor/review_list.module.scss";
 import {pluralize} from "../../utils.tsx";
 import Review from "./review.tsx";
-import reviewStyles from "../../styles/components/professor/review.module.scss";
+import ReviewFilters from "./review_filters.tsx";
 import SortReviews from "./sort_reviews.tsx";
 import RelatedReviews from "./related_reviews.tsx";
+import {averageScore, countByStars, courseChoices, filterReviews, NO_FILTER, type ReviewFilter} from "../../lib/review_filters.ts";
 
 // Rendering hundreds of reviews at once makes every later tap slow on phones, so
 // reviews render 20 at a time and the next batch loads as the reader nears the end.
 const REVIEWS_PAGE_SIZE = 20;
 // Start loading the next batch this far before the end of the list comes into view.
 const AUTO_LOAD_MARGIN = "800px 0px";
+// With only a handful of reviews, reading them is quicker than filtering them.
+const MIN_REVIEWS_FOR_FILTERS = 5;
 
-export default function ReviewSection(props: { professorReviews: ReviewAPI[], focusedReviewId?: string; relatedReviews?: SimilarProfessors[] }) {
+export default function ReviewSection(props: {
+    professorReviews: ReviewAPI[],
+    focusedReviewId?: string;
+    relatedReviews?: SimilarProfessors[]
+}) {
 
-    const reviews = props.professorReviews;
-    const reviewCount = reviews.length;
+    const {professorReviews} = props;
+    const totalCount = professorReviews.length;
     const relatedReviews = props.relatedReviews || [];
+
+    const [filter, setFilter] = useState<ReviewFilter>(NO_FILTER);
+    const courses = useMemo(() => courseChoices(professorReviews), [professorReviews]);
+    const starCounts = useMemo(() => countByStars(professorReviews), [professorReviews]);
+    const reviews = useMemo(() => filterReviews(professorReviews, filter), [professorReviews, filter]);
+    const reviewCount = reviews.length;
+    const isFiltered = filter.stars !== null || filter.course !== "";
+    const postedReviewId = professorReviews.find((review) => review.fadeIn)?.id;
 
     const [visibleCount, setVisibleCount] = useState(REVIEWS_PAGE_SIZE);
     // A review linked by #id must be rendered even when it is past the first page.
@@ -28,6 +43,15 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
     const shownReviews = reviews.slice(0, shownCount);
     const hiddenCount = reviewCount - shownReviews.length;
     const loadMoreRef = useRef<HTMLDivElement>(null);
+
+    // A review just posted must never be hidden by a filter.
+    useEffect(() => {
+        if (postedReviewId) setFilter(NO_FILTER);
+    }, [postedReviewId]);
+
+    useEffect(() => {
+        setVisibleCount(REVIEWS_PAGE_SIZE);
+    }, [filter]);
 
     useEffect(() => {
         const marker = loadMoreRef.current;
@@ -50,42 +74,44 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
     }, [hiddenCount, shownCount, reviewCount]);
 
     return (
-        <div className={styles.commentsSection}>
-            {reviewCount > 0 && <div className={styles.sortButtonWrapper}>
-                <div className={styles.commentsCount}>
-                    <span>{reviewCount} {pluralize(reviewCount, "review")}</span>
-                </div>
-                {reviewCount > 1 && <div>
-                    <SortReviews/>
-                </div>}
+        <div className={styles.list}>
+            {totalCount > 0 && <div className={styles.heading}>
+                <h2>
+                    <span role="status">
+                        {isFiltered && `${reviewCount} of `}{totalCount} {pluralize(totalCount, "review")}
+                        {filter.course && filter.stars === null && (
+                            <span className={styles.average}>{averageScore(reviews).toFixed(1)} average in this course</span>
+                        )}
+                    </span>
+                </h2>
+
+                {totalCount > 1 && <SortReviews/>}
             </div>}
 
+            {totalCount >= MIN_REVIEWS_FOR_FILTERS && (
+                <ReviewFilters filter={filter} onChange={setFilter} courses={courses} starCounts={starCounts}/>
+            )}
 
-            <div className={reviewStyles.commentsList}>
+            {reviewCount > 0 && <div className={styles.reviews}>
+                {shownReviews.map((value) => (
+                    <Review key={value.id} {...value} autoOpenReplies={props.focusedReviewId === value.id}/>
+                ))}
+                {hiddenCount > 0 && <div ref={loadMoreRef} className={styles.loadMore} aria-hidden="true"/>}
+            </div>}
 
-                {
-                    reviewCount > 0 ?
-                        <>
-                            {shownReviews.map((value) => (
-                                <Review key={value.id} {...value} autoOpenReplies={props.focusedReviewId === value.id}/>
-                            ))}
-                            {hiddenCount > 0 && (
-                                <div ref={loadMoreRef} className={reviewStyles.loadMoreReviews} aria-hidden="true"/>
-                            )}
-                        </>
-                        : (
-                            // Older reviews may exist but aren't sent to the page, so this can't say "no reviews yet".
-                            <div className={reviewStyles.noReviews}>
-                                <h2>No recent reviews</h2>
-                                <p>Your review would help other students decide.</p>
-                            </div>
-                        )
-                }
+            {reviewCount === 0 && totalCount > 0 && <div className={styles.empty}>
+                <h3>No reviews match</h3>
+                <button type="button" onClick={() => setFilter(NO_FILTER)}>Show all reviews</button>
+            </div>}
 
-                {/* Always in the page, even before every review has loaded, so search engines can follow the links. */}
-                {relatedReviews.length > 0 && <RelatedReviews reviews={relatedReviews}/>}
+            {/* Older reviews may exist but aren't sent to the page, so this can't say "no reviews yet". */}
+            {totalCount === 0 && <div className={styles.empty}>
+                <h3>No recent reviews</h3>
+                <p>Your review would help other students decide.</p>
+            </div>}
 
-            </div>
+            {/* Always in the page, even before every review has loaded, so search engines can follow the links. */}
+            {relatedReviews.length > 0 && <RelatedReviews reviews={relatedReviews}/>}
         </div>
     )
 }
