@@ -43,48 +43,43 @@ export default function SetupStep({term, degrees, state, onChange, onNext}: Setu
 
     return (
         <section className={styles.panel}>
-            <div className={styles.side}>
-                <h2 className={styles.heading}>Let's build your {term}</h2>
-                <div className={styles.pair} role="group" aria-label="I'm a">
-                    {STUDENTS.map(({campus, label, emoji}) => (
-                        <button key={campus} type="button" className={styles.bigTile} aria-pressed={state.campus === campus}
-                                onClick={() => onChange({campus})}>
-                            <Emoji code={emoji} size={48}/>{label}
-                        </button>
-                    ))}
-                </div>
+            <h2 className={styles.heading}>Let's build your {term}</h2>
+            <div className={styles.pair} role="group" aria-label="I'm a">
+                {STUDENTS.map(({campus, label, emoji}) => (
+                    <button key={campus} type="button" className={styles.bigTile} aria-pressed={state.campus === campus}
+                            onClick={() => onChange({campus})}>
+                        <Emoji code={emoji} size={48}/>{label}
+                    </button>
+                ))}
             </div>
 
-            <div className={styles.content}>
-                {/* Phones ask one thing at a time. */}
-                <div className={styles.reveal} data-next={!state.campus}>
-                    <h3 className={styles.question}>What do you study?</h3>
-                    {chosen ? (
-                        <button type="button" className={styles.chosen} data-active="true" onClick={() => pickCollege(undefined)}>
-                            <Emoji code={chosen.emoji} size={28}/>{chosen.name}<span>Change</span>
-                        </button>
-                    ) : (
-                        <div className={styles.colleges}>
-                            {COLLEGES.map(({college: value, name, emoji}) => (
-                                <button key={value} type="button" className={styles.bigTile} onClick={() => pickCollege(value)}>
-                                    <Emoji code={emoji} size={32}/>{name}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                    {chosen && (
-                        <div className={styles.pills} role="group" aria-label="Major">
-                            {majors.map(({id, name}) => (
-                                <button key={id} type="button" className={styles.pill} aria-pressed={state.degree === id}
-                                        onClick={() => onChange({degree: id})}>{shortDegreeName(name)}</button>
-                            ))}
-                        </div>
-                    )}
-                </div>
+            <div className={styles.reveal} data-next={!state.campus}>
+                <h3 className={styles.question}>What do you study?</h3>
+                {chosen ? (
+                    <button type="button" className={styles.chosen} data-active="true" onClick={() => pickCollege(undefined)}>
+                        <Emoji code={chosen.emoji} size={28}/>{chosen.name}<span>Change</span>
+                    </button>
+                ) : (
+                    <div className={styles.colleges}>
+                        {COLLEGES.map(({college: value, name, emoji}) => (
+                            <button key={value} type="button" className={styles.bigTile} onClick={() => pickCollege(value)}>
+                                <Emoji code={emoji} size={32}/>{name}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {chosen && (
+                    <div className={styles.pills} role="group" aria-label="Major">
+                        {majors.map(({id, name}) => (
+                            <button key={id} type="button" className={styles.pill} aria-pressed={state.degree === id}
+                                    onClick={() => onChange({degree: id})}>{shortDegreeName(name)}</button>
+                        ))}
+                    </div>
+                )}
+            </div>
 
-                <div className={styles.tray}>
-                    <button type="button" className={styles.primaryButton} disabled={!state.campus || !state.degree} onClick={onNext}>Let's go</button>
-                </div>
+            <div className={styles.tray}>
+                <button type="button" className={styles.primaryButton} disabled={!state.campus || !state.degree} onClick={onNext}>Let's go</button>
             </div>
         </section>
     );

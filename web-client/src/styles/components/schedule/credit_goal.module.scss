@@ -90,35 +90,6 @@
   }
 }
 
-.total {
-  font-size: 15px;
-  font-weight: 700;
-
-  strong {
-    display: block;
-    font-size: 60px;
-    font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 1;
-  }
-}
-
-.meter {
-  background-color: rgba(0, 0, 0, 0.22);
-  border-radius: 9999px;
-  height: 14px;
-  margin-top: 16px;
-  overflow: hidden;
-
-  span {
-    background-color: #ffcb2e;
-    border-radius: inherit;
-    display: block;
-    height: 100%;
-    transition: width 0.5s chunky.$ease;
-  }
-}
-
 .fill {
   @include chunky.button(#ffcb2e, #cf9500, #15202b);
   align-items: center;

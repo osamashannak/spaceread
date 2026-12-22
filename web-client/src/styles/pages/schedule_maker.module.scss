@@ -145,51 +145,14 @@ $blue-edge: #034a70;
   padding: 10px 16px 0;
 }
 
-.content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.wideOnly {
-  display: none;
-}
-
 @media (min-width: 1200px) {
+  // Tall enough that the button stays put while a major is being picked.
   .panel {
-    flex-direction: row;
-    padding: 0;
+    min-height: 528px;
   }
 
-  // What to do stays in sight, next to a longer list of answers.
-  .side {
-    align-self: flex-start;
-    position: sticky;
-    top: 60px;
-  }
-
-  .side,
   .pickerPane {
     flex: 0 0 400px;
-  }
-
-  .side,
-  .content {
-    padding: 10px 16px 0;
-  }
-
-  // Tall enough that the button stays put while a major is being picked.
-  .content {
-    min-height: 526px;
-
-    > .group:first-child {
-      margin-top: 0;
-    }
-  }
-
-  .wideOnly {
-    display: block;
   }
 
   .planner .phoneOnly {
@@ -198,7 +161,7 @@ $blue-edge: #034a70;
 }
 
 // Keeps the last line clear of the fade above the buttons.
-.content,
+.panel,
 .pickerPane,
 .weekPane {
   > :has(+ .tray) {
@@ -218,25 +181,10 @@ $blue-edge: #034a70;
   animation: rise 0.35s chunky.$ease;
 }
 
-.reveal {
+// Phones ask one thing at a time.
+.reveal[data-next="true"] {
   @media (max-width: 1199px) {
-    &[data-next="true"] {
-      display: none;
-    }
-  }
-
-  // The heading of its column, as tall as the one next to it so the buttons line up.
-  @media (min-width: 1200px) {
-    animation: none;
-
-    > .question {
-      align-items: flex-start;
-      font-size: 28px;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-      margin: 0 0 18px;
-      min-height: 64px;
-    }
+    display: none;
   }
 }
 
@@ -400,6 +348,21 @@ $blue-edge: #034a70;
 
   .pair & {
     font-size: 15px;
+  }
+
+  // Wide and short, so everything fits without scrolling.
+  @media (min-width: 1200px) {
+    flex-direction: row;
+    font-size: 15px;
+    gap: 14px;
+    justify-content: center;
+    min-height: 64px;
+    padding: 10px 16px;
+
+    .pair & {
+      font-size: 17px;
+      min-height: 84px;
+    }
   }
 
   &[aria-pressed="true"] img {
@@ -644,6 +607,18 @@ $blue-edge: #034a70;
   }
 }
 
+// As wide as everything above it, with the way forward on the right.
+.panel > .tray {
+  @media (min-width: 1200px) {
+    flex-direction: row-reverse;
+    gap: 16px;
+
+    .primaryButton {
+      flex: 1;
+    }
+  }
+}
+
 .trayButtons {
   flex-direction: row;
   gap: 10px;
@@ -684,6 +659,16 @@ $blue-edge: #034a70;
   align-items: flex-end;
   display: flex;
   justify-content: space-between;
+
+  // The heading fits on one line here, and the taller button shouldn't push it down.
+  @media (min-width: 769px) and (max-width: 1199px) {
+    max-height: 32px;
+    overflow: visible;
+
+    .clearButton {
+      margin-bottom: -3px;
+    }
+  }
 }
 
 .clearButton {
