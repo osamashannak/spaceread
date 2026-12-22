@@ -137,7 +137,7 @@ func TestIdenticalCopiesShareADecision(t *testing.T) {
 
 	// Rejecting takes approved copies down too, and undo restores them exactly.
 	set(waiting, approved)
-	exec(`INSERT INTO course.file_report (file_id, reason) VALUES (970002, 'exam_leak')`)
+	exec(`INSERT INTO course.file_report (file_id, reason) VALUES (970002, 'copyright')`)
 	decide(1, false, true)
 	expect("reject takes down public copies", "h. h.")
 	undo(1, false)
