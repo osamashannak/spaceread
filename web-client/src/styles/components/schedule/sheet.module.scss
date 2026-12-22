@@ -168,6 +168,18 @@ $blue: var(--color-action);
 }
 
 .guide {
+  li {
+    margin-left: 20px;
+
+    &::marker {
+      font-weight: 700;
+    }
+
+    & + li {
+      margin-top: 6px;
+    }
+  }
+
   strong {
     font-weight: 700;
   }

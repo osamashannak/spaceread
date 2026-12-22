@@ -30,10 +30,16 @@ export default function RegisterSheet({schedule, titles, colorOf, added, onAdded
 
     return (
         <Sheet title={done ? "Now press Submit" : "Add these at UAEU"} closing={closing} onClose={onClose}>
-            <p className={styles.guide}>
-                {done ? <><Emoji code="1f389" size={18}/> That's every course. Submit them in UAEU registration and you're done.</>
-                    : <>In registration, open <strong>Plans</strong>, then <strong>View Sections</strong>. Tick each one off as you add it.</>}
-            </p>
+            {done ? (
+                <p className={styles.guide}>
+                    <Emoji code="1f389" size={18}/> That's every course. Submit them in UAEU registration and you're done.
+                </p>
+            ) : (
+                <ol className={styles.guide}>
+                    <li>Put these courses in your <strong>Degree Works</strong> plan, or you can't register for them.</li>
+                    <li>In registration, open <strong>Plans</strong>, then <strong>View Sections</strong>. Tick each one off as you add it.</li>
+                </ol>
+            )}
             <ul className={styles.register}>
                 {choices.map((choice) => {
                     const {course, main} = choice;
