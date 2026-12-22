@@ -54,6 +54,10 @@ type CourseFileVisibilityDecision struct {
 	ActorUserID *int64
 	ReasonCode  *string
 	Note        *string
+	// IncludeCopies applies the decision to identical uploads in the same course.
+	IncludeCopies bool
+	// Duplicate logs the decision as marking a duplicate.
+	Duplicate bool
 }
 
 type CourseFileNoteDecision struct {
@@ -88,25 +92,94 @@ func (db *AdminDB) GetCourseFile(ctx context.Context, id int64) (*v1.AdminCourse
 }
 
 func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseFileVisibilityDecision) (*CourseFileDecisionResult, error) {
-	tx, err := db.db.Pool.Begin(ctx)
+	var action string
+	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		// Lock the row so a scan can't change the result while this commits.
+		var scanStatus string
+		err := tx.QueryRow(ctx, `SELECT scan_status FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).Scan(&scanStatus)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if decision.Visible && scanStatus != scanStatusClean {
+			return ErrCourseFileNotClean
+		}
+		if !decision.IncludeCopies {
+			action, err = decideCourseFile(ctx, tx, decision)
+			return err
+		}
+
+		copies, err := courseFileCopiesToDecide(ctx, tx, decision)
+		if err != nil {
+			return err
+		}
+		target := decision
+		if decision.Visible {
+			// Approving publishes the contents once, so keep a copy that is already public.
+			if err := tx.QueryRow(ctx, `
+				SELECT cf.visible OR NOT EXISTS (
+					SELECT 1 FROM course.file copy
+					WHERE `+identicalCopySQL+` AND copy.visible AND copy.scan_status = 'clean')
+				FROM course.file cf WHERE cf.id = $1`, decision.FileID).Scan(&target.Visible); err != nil {
+				return err
+			}
+			target.Duplicate = !target.Visible
+		}
+		if action, err = decideCourseFile(ctx, tx, target); err != nil {
+			return err
+		}
+		for _, copy := range copies {
+			copyDecision := decision
+			copyDecision.FileID = copy.id
+			if decision.Visible {
+				copyDecision.Visible = copy.visible
+				copyDecision.Duplicate = !copy.visible
+			}
+			if _, err := decideCourseFile(ctx, tx, copyDecision); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx)
+	return db.courseFileDecisionResult(ctx, decision.FileID, action)
+}
 
-	// Lock the row so a scan can't change the result while this commits.
-	var scanStatus string
-	err = tx.QueryRow(ctx, `SELECT scan_status FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).Scan(&scanStatus)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
+type courseFileCopy struct {
+	id      int64
+	visible bool
+}
+
+// courseFileCopiesToDecide locks the identical uploads that share a decision.
+// Approving covers copies that still need one; rejecting also covers public
+// copies, so the contents really are taken down.
+func courseFileCopiesToDecide(ctx context.Context, tx pgx.Tx, decision CourseFileVisibilityDecision) ([]courseFileCopy, error) {
+	condition := "(NOT cf.reviewed OR cf.visible OR " + hasOpenReportSQL + ")"
+	if decision.Visible {
+		condition = "(NOT cf.reviewed OR " + hasOpenReportSQL + ") AND (NOT cf.visible OR cf.scan_status = 'clean')"
 	}
+	rows, err := tx.Query(ctx, `
+		SELECT cf.id, cf.visible
+		FROM course.file cf
+		JOIN course.file copy ON `+identicalCopySQL+`
+		WHERE copy.id = $1 AND `+condition+`
+		ORDER BY cf.id
+		FOR UPDATE OF cf`, decision.FileID)
 	if err != nil {
 		return nil, err
 	}
-	if decision.Visible && scanStatus != scanStatusClean {
-		return nil, ErrCourseFileNotClean
-	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (copy courseFileCopy, err error) {
+		err = row.Scan(&copy.id, &copy.visible)
+		return copy, err
+	})
+}
 
+// decideCourseFile records a decision on one file and returns the logged action.
+func decideCourseFile(ctx context.Context, tx pgx.Tx, decision CourseFileVisibilityDecision) (string, error) {
 	var (
 		previousVisible  bool
 		previousReviewed bool
@@ -114,7 +187,7 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 		nextState        []byte
 	)
 
-	err = tx.QueryRow(ctx, `
+	err := tx.QueryRow(ctx, `
 		WITH current AS (
 			SELECT id, visible, reviewed, reviewed_at, reviewer_user_id, moderation_reason_code, moderation_note
 			FROM course.file
@@ -162,9 +235,9 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 	).Scan(&previousVisible, &previousReviewed, &previousState, &nextState)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
+			return "", ErrNotFound
 		}
-		return nil, err
+		return "", err
 	}
 
 	// Any decision answers the open reports. now() matches reviewed_at, which
@@ -172,11 +245,14 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 	if _, err := tx.Exec(ctx, `
 		UPDATE course.file_report SET resolved_at = now(), resolver_user_id = $2
 		WHERE file_id = $1 AND resolved_at IS NULL`, decision.FileID, decision.ActorUserID); err != nil {
-		return nil, err
+		return "", err
 	}
 
 	action := courseFileVisibilityAction(previousVisible, previousReviewed, decision.Visible)
-	if err := insertActionLog(ctx, tx, actionLogInput{
+	if decision.Duplicate {
+		action = "mark_duplicate"
+	}
+	return action, insertActionLog(ctx, tx, actionLogInput{
 		ActorUserID:   decision.ActorUserID,
 		TargetType:    "course_file",
 		TargetID:      strconv.FormatInt(decision.FileID, 10),
@@ -185,15 +261,7 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 		Note:          decision.Note,
 		PreviousState: previousState,
 		NextState:     nextState,
-	}); err != nil {
-		return nil, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, err
-	}
-
-	return db.courseFileDecisionResult(ctx, decision.FileID, action)
+	})
 }
 
 func (db *AdminDB) SaveCourseFileNote(ctx context.Context, decision CourseFileNoteDecision) (*CourseFileDecisionResult, error) {
@@ -260,19 +328,12 @@ func (db *AdminDB) SaveCourseFileNote(ctx context.Context, decision CourseFileNo
 
 // ReopenCourseFile undoes a review decision: the file returns to the review
 // queue with the visibility it had before. Making it public again follows the
-// same scan rule as approving it.
+// same scan rule as approving it. Copies decided together with the file go back
+// to the state they had before.
 func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible bool, actorUserID *int64) (*v1.AdminCourseFileSummary, error) {
 	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
-		var (
-			scanStatus    string
-			previousState []byte
-			nextState     []byte
-		)
-		err := tx.QueryRow(ctx, `
-			SELECT scan_status, jsonb_build_object(
-				'visible', visible, 'reviewed', reviewed, 'reviewed_at', reviewed_at,
-				'reviewer_user_id', reviewer_user_id, 'moderation_reason_code', moderation_reason_code)
-			FROM course.file WHERE id = $1 FOR UPDATE`, fileID).Scan(&scanStatus, &previousState)
+		var scanStatus string
+		err := tx.QueryRow(ctx, `SELECT scan_status FROM course.file WHERE id = $1 FOR UPDATE`, fileID).Scan(&scanStatus)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -282,33 +343,46 @@ func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible b
 		if visible && scanStatus != scanStatusClean {
 			return ErrCourseFileNotClean
 		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE course.file_report r SET resolved_at = NULL, resolver_user_id = NULL
-			FROM course.file f
-			WHERE f.id = $1 AND r.file_id = f.id AND r.resolved_at = f.reviewed_at
-			  AND NOT EXISTS (
-				SELECT 1 FROM course.file_report newer
-				WHERE newer.file_id = r.file_id AND newer.session_id = r.session_id AND newer.resolved_at IS NULL)`, fileID); err != nil {
+
+		// One decision gives every copy the same reviewed_at, which is also when
+		// their earlier state was logged.
+		rows, err := tx.Query(ctx, `
+			SELECT cf.id, log.previous_state::text
+			FROM course.file cf
+			JOIN course.file copy ON `+identicalCopySQL+` AND copy.reviewed_at = cf.reviewed_at
+			JOIN moderation.action_log log ON log.target_type = 'course_file'
+				AND log.target_id = cf.id::text AND log.created_at = cf.reviewed_at
+			WHERE copy.id = $1
+			ORDER BY cf.id
+			FOR UPDATE OF cf`, fileID)
+		if err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `
-			UPDATE course.file
-			SET visible = $2, reviewed = false, reviewed_at = NULL,
-				reviewer_user_id = NULL, moderation_reason_code = NULL
-			WHERE id = $1
-			RETURNING jsonb_build_object('visible', visible, 'reviewed', reviewed)`, fileID, visible).Scan(&nextState); err != nil {
-			return err
+		type decidedCopy struct {
+			id            int64
+			previousState string
 		}
-		note := "Decision undone; returned to the review queue."
-		return insertActionLog(ctx, tx, actionLogInput{
-			ActorUserID:   actorUserID,
-			TargetType:    "course_file",
-			TargetID:      strconv.FormatInt(fileID, 10),
-			Action:        "edit",
-			Note:          &note,
-			PreviousState: previousState,
-			NextState:     nextState,
+		copies, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (copy decidedCopy, err error) {
+			err = row.Scan(&copy.id, &copy.previousState)
+			return copy, err
 		})
+		if err != nil {
+			return err
+		}
+
+		original, err := json.Marshal(map[string]bool{"visible": visible, "reviewed": false})
+		if err != nil {
+			return err
+		}
+		if err := restoreCourseFile(ctx, tx, fileID, string(original), actorUserID); err != nil {
+			return err
+		}
+		for _, copy := range copies {
+			if err := restoreCourseFile(ctx, tx, copy.id, copy.previousState, actorUserID); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -318,6 +392,52 @@ func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible b
 		err = ErrNotFound
 	}
 	return file, err
+}
+
+// restoreCourseFile puts a file back in the given state and reopens the reports
+// its last decision closed.
+func restoreCourseFile(ctx context.Context, tx pgx.Tx, fileID int64, state string, actorUserID *int64) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE course.file_report r SET resolved_at = NULL, resolver_user_id = NULL
+		FROM course.file f
+		WHERE f.id = $1 AND r.file_id = f.id AND r.resolved_at = f.reviewed_at
+		  AND NOT EXISTS (
+			SELECT 1 FROM course.file_report newer
+			WHERE newer.file_id = r.file_id AND newer.session_id = r.session_id AND newer.resolved_at IS NULL)`, fileID); err != nil {
+		return err
+	}
+
+	var previousState, nextState []byte
+	if err := tx.QueryRow(ctx, `
+		WITH current AS (
+			SELECT id, jsonb_build_object(
+				'visible', visible, 'reviewed', reviewed, 'reviewed_at', reviewed_at,
+				'reviewer_user_id', reviewer_user_id, 'moderation_reason_code', moderation_reason_code) AS state
+			FROM course.file WHERE id = $1
+		)
+		UPDATE course.file cf
+		SET visible = (old.state->>'visible')::boolean AND cf.scan_status = 'clean',
+			reviewed = (old.state->>'reviewed')::boolean,
+			reviewed_at = (old.state->>'reviewed_at')::timestamptz,
+			reviewer_user_id = (old.state->>'reviewer_user_id')::bigint,
+			moderation_reason_code = old.state->>'moderation_reason_code',
+			moderation_note = CASE WHEN old.state ? 'moderation_note' THEN old.state->>'moderation_note' ELSE cf.moderation_note END
+		FROM current, (SELECT $2::jsonb AS state) old
+		WHERE cf.id = current.id
+		RETURNING current.state, jsonb_build_object('visible', cf.visible, 'reviewed', cf.reviewed)`,
+		fileID, state).Scan(&previousState, &nextState); err != nil {
+		return err
+	}
+	note := "Decision undone."
+	return insertActionLog(ctx, tx, actionLogInput{
+		ActorUserID:   actorUserID,
+		TargetType:    "course_file",
+		TargetID:      strconv.FormatInt(fileID, 10),
+		Action:        "edit",
+		Note:          &note,
+		PreviousState: previousState,
+		NextState:     nextState,
+	})
 }
 
 // RescanCourseFile queues a file for the next scan. A public file stays public
@@ -707,6 +827,10 @@ func (db *AdminDB) attachCourseFileActions(ctx context.Context, ids []int64, fil
 
 const scanStatusClean = "clean"
 
+// identicalCopySQL matches course.file cf with an identical upload, copy, in
+// the same course.
+const identicalCopySQL = "copy.sha256 = cf.sha256 AND copy.course_tag = cf.course_tag AND copy.id <> cf.id"
+
 // hasOpenReportSQL expects course.file to be aliased as cf.
 const hasOpenReportSQL = "EXISTS (SELECT 1 FROM course.file_report r WHERE r.file_id = cf.id AND r.resolved_at IS NULL)"
 
@@ -716,7 +840,9 @@ const courseFileScanColumns = `
 			cf.scanned_at,
 			cf.scan_report::text,
 			cf.sha256,
-			(SELECT count(*) FROM course.file other WHERE other.sha256 = cf.sha256 AND other.id <> cf.id)`
+			(SELECT count(*) FROM course.file other WHERE other.sha256 = cf.sha256 AND other.id <> cf.id),
+			(SELECT count(*) FROM course.file copy WHERE ` + identicalCopySQL + ` AND (copy.visible OR NOT copy.reviewed)),
+			(SELECT count(*) FROM course.file copy WHERE ` + identicalCopySQL + ` AND copy.visible)`
 
 // courseFileScanRow holds the courseFileScanColumns of one row.
 type courseFileScanRow struct {
@@ -725,7 +851,7 @@ type courseFileScanRow struct {
 }
 
 func (r *courseFileScanRow) targets() []any {
-	return []any{&r.scan.Status, &r.scan.ScannedAt, &r.report, &r.scan.SHA256, &r.scan.DuplicateCount}
+	return []any{&r.scan.Status, &r.scan.ScannedAt, &r.report, &r.scan.SHA256, &r.scan.DuplicateCount, &r.scan.CopyCount, &r.scan.PublicCopyCount}
 }
 
 func (r *courseFileScanRow) result() (v1.AdminCourseFileScan, error) {

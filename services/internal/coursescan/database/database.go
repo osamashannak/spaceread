@@ -119,7 +119,8 @@ func (db *ScanDB) SaveAnalysis(ctx context.Context, fileID int64, analysisID str
 }
 
 // SaveResult also takes down a public file that turns out to be malicious and
-// puts it back in the review queue.
+// puts it back in the review queue. A clean copy of a file that is already
+// approved in the same course needs no review.
 func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursescan.Result) error {
 	report, err := json.Marshal(result.Report)
 	if err != nil {
@@ -145,6 +146,26 @@ func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursesca
 				scan_attempts = 0,
 				scanned_at = now()
 			WHERE id = $1`, fileID, result.Status, string(report), stats); err != nil {
+			return err
+		}
+		if result.Status == coursescan.StatusClean {
+			_, err := tx.Exec(ctx, `
+				WITH marked AS (
+					UPDATE course.file f
+					SET reviewed = true, reviewed_at = now()
+					WHERE f.id = $1 AND NOT f.reviewed
+					  AND EXISTS (
+						SELECT 1 FROM course.file copy
+						WHERE copy.sha256 = f.sha256 AND copy.course_tag = f.course_tag AND copy.id <> f.id
+						  AND copy.visible AND copy.reviewed)
+					RETURNING f.id, f.visible
+				)
+				INSERT INTO moderation.action_log (target_type, target_id, action, note, previous_state, next_state)
+				SELECT 'course_file', id::text, 'mark_duplicate',
+					'Marked automatically: an identical file is already approved in this course.',
+					jsonb_build_object('visible', visible, 'reviewed', false),
+					jsonb_build_object('visible', visible, 'reviewed', true)
+				FROM marked`, fileID)
 			return err
 		}
 		if result.Status != coursescan.StatusMalicious {

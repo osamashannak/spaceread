@@ -362,9 +362,10 @@ type AdminReviewReplyNoteRequest struct {
 }
 
 type AdminCourseFileVisibilityRequest struct {
-	Visible    *bool   `json:"visible" required:"true"`
-	ReasonCode *string `json:"reason_code"`
-	Note       *string `json:"note"`
+	Visible       *bool   `json:"visible" required:"true"`
+	ReasonCode    *string `json:"reason_code"`
+	Note          *string `json:"note"`
+	IncludeCopies bool    `json:"include_copies"`
 }
 
 type AdminCourseFileReopenRequest struct {
@@ -656,6 +657,10 @@ type AdminCourseFileScan struct {
 	Error          string                       `json:"error,omitempty"`
 	SHA256         *string                      `json:"sha256,omitempty"`
 	DuplicateCount int                          `json:"duplicate_count"`
+	// CopyCount is how many identical uploads in the same course are public or
+	// waiting for review.
+	CopyCount       int `json:"copy_count"`
+	PublicCopyCount int `json:"public_copy_count"`
 }
 
 type AdminCourseFileScanFinding struct {

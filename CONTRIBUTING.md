@@ -122,6 +122,10 @@ Two tests need real services and are skipped unless `TEST_DATABASE_URL` (a migra
 
 Students can report a public file. Reported files move to the top of the admin queue, and a file is hidden automatically once people on three different network addresses have open reports on it. Any decision on the file closes its reports.
 
+### Duplicates
+
+Scanned files with the same contents in the same course are decided together on the fast review page. Approving publishes one copy, rejecting takes down all of them, and undo restores every copy. The scanner marks a new copy of an approved file as a duplicate, so it never needs a review. The full queue still decides one upload at a time.
+
 ### Weekly email
 
 `services/cmd/filedigest` emails a summary of files that need a decision, and sends nothing when there are none. It runs weekly on Cloud Run and needs the `DB_*` variables plus:
