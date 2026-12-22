@@ -130,6 +130,18 @@ Students can report a public file. Reported files move to the top of the admin q
 - `DIGEST_AWS_REGION`: the Amazon SES region.
 - `DIGEST_AWS_ROLE_ARN`: an AWS role that trusts the job's Google service account and may only send email. No AWS keys are stored.
 
+## Class Schedule Sync
+
+`services/cmd/schedulesync` copies UAEU's undergraduate class schedule from the university's public class search into the `schedule` tables. It runs once and exits, so it is meant to run on a schedule, such as every 30 minutes. Try it locally with:
+
+```powershell
+docker compose --profile schedule run --rm --build schedulesync
+```
+
+Each run replaces the sections and seat counts of every upcoming term. Registration rules (restrictions, prerequisites and linked sections) need separate requests, so they are only fetched for new sections and once they are older than `SCHEDULE_DETAILS_MAX_AGE` (default `24h`). The first run therefore takes several minutes and later ones are much shorter. `SCHEDULE_TERMS` limits the sync to certain term codes, like `202720` for Spring 2027, and `SCHEDULE_MAX_DURATION` (default `20m`) limits each run.
+
+A term keeps its last good copy when the class search is down or returns an incomplete list. Set `TEST_DATABASE_URL` (a migrated, disposable database) to run the database test, or `BANNER_LIVE_TEST=1` to test against the real class search.
+
 ## Database Migrations
 
 Database migrations live in `services/migrations/` and are run through the Go helper in `services/cmd/migrate`.
