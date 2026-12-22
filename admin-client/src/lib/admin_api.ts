@@ -647,6 +647,15 @@ export type AdminCourseFileScan = {
     public_copy_count: number;
     /** Missing until the preview job has handled the file. */
     preview?: AdminCourseFilePreview;
+    /** Missing, or version 0, until every page has been checked. */
+    check?: AdminCourseFileCheck;
+};
+
+export type AdminCourseFileCheck = {
+    version: number;
+    pages: number;
+    warnings: { page?: number; category: string; score: number }[] | null;
+    more_warnings?: number;
 };
 
 export type AdminCourseFilePreview = {

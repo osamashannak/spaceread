@@ -663,6 +663,23 @@ type AdminCourseFileScan struct {
 	PublicCopyCount int `json:"public_copy_count"`
 	// Preview is missing until the preview job has handled the file.
 	Preview *AdminCourseFilePreview `json:"preview,omitempty"`
+	// Check is missing until the file's pages have been scored. A version of 0
+	// means the last attempt failed.
+	Check *AdminCourseFileCheck `json:"check,omitempty"`
+}
+
+type AdminCourseFileCheck struct {
+	Version      int                      `json:"version"`
+	Pages        int                      `json:"pages"`
+	Warnings     []AdminCourseFileWarning `json:"warnings"`
+	MoreWarnings int                      `json:"more_warnings,omitempty"`
+}
+
+// AdminCourseFileWarning points the reviewer at a page. Nothing is decided automatically.
+type AdminCourseFileWarning struct {
+	Page     int     `json:"page,omitempty"`
+	Category string  `json:"category"`
+	Score    float64 `json:"score"`
 }
 
 type AdminCourseFilePreview struct {

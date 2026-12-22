@@ -11,6 +11,7 @@ on:
       - 'services/pkg/azure/blobstorage/**'
       - 'services/pkg/database/**'
       - 'services/pkg/logging/**'
+      - 'services/pkg/openai/**'
       - 'services/pkg/utils/**'
       - 'services/Dockerfile.filepreview'
       - 'services/go.mod'

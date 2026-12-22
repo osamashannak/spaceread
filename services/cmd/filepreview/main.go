@@ -15,15 +15,21 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
+	"github.com/osamashannak/uaeu-space/services/pkg/openai/moderation"
 	"github.com/sethvargo/go-envconfig"
 )
 
 type config struct {
 	Database database.Config
 	Azure    blobstorage.Config
+	// Without a key, files are converted but not checked.
+	Moderation moderation.Config
 	// UserID runs LibreOffice and Poppler. It must not be the user running this command.
 	UserID      int           `env:"PREVIEW_USER_ID, default=10001"`
 	MaxDuration time.Duration `env:"PREVIEW_MAX_DURATION, default=50m"`
+	// The daily limit is shared with professor reviews, which matter more.
+	MaxRequests int           `env:"CHECK_MAX_REQUESTS, default=2000"`
+	Interval    time.Duration `env:"CHECK_INTERVAL, default=1s"`
 }
 
 func main() {
@@ -57,5 +63,19 @@ func run(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, cfg.MaxDuration)
 	defer cancel()
-	return filepreview.New(previewdb.New(db), files, previews, filepreview.Programs{UserID: cfg.UserID}).Run(ctx)
+	store, programs := previewdb.New(db), filepreview.Programs{UserID: cfg.UserID}
+	if err := filepreview.New(store, files, previews, programs).Run(ctx); err != nil {
+		return err
+	}
+	if cfg.Moderation.Key == "" {
+		logging.FromContext(ctx).Warn("OPENAI_API_KEY is not set, so files were not checked")
+		return nil
+	}
+	scorer := &filepreview.PacedScorer{
+		Next:        filepreview.OpenAIScorer{Client: moderation.New(cfg.Moderation)},
+		Interval:    cfg.Interval,
+		BusyWait:    time.Minute,
+		MaxRequests: cfg.MaxRequests,
+	}
+	return filepreview.NewChecker(store, files, previews, programs, scorer, filepreview.Thresholds).Run(ctx)
 }

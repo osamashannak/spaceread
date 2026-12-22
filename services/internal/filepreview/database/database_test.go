@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 
@@ -97,6 +98,35 @@ func TestPreviews(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	unchecked := func() string {
+		t.Helper()
+		files, err := previews.UncheckedFiles(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := ""
+		for _, file := range files {
+			if len(file.SHA256) > 5 && file.SHA256[:5] == "prev-" {
+				names += fmt.Sprint(file.SHA256[5:], file.Converted, " ")
+			}
+		}
+		return names
+	}
+	// Office files wait until they are converted.
+	if got, want := unchecked(), "pdffalse docxtrue docxtrue imagefalse "; got != want {
+		t.Errorf("unchecked = %q, want %q", got, want)
+	}
+	if err := previews.CountAttempt(ctx, "prev-pdf", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := previews.SaveCheck(ctx, "prev-docx", filepreview.Check{Version: filepreview.CheckVersion, Pages: 3,
+		Warnings: []filepreview.Warning{{Page: 2, Category: "sexual", Score: 0.7}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := unchecked(), "imagefalse pdffalse "; got != want {
+		t.Errorf("unchecked = %q, want %q", got, want)
+	}
+
 	for _, id := range []int64{980002, 980003} {
 		file, err := admindb.New(&database.DB{Pool: pool}).GetCourseFile(ctx, id)
 		if err != nil {
@@ -105,6 +135,9 @@ func TestPreviews(t *testing.T) {
 		preview := file.Scan.Preview
 		if preview == nil || preview.Status != "ready" || !preview.Converted || len(preview.Hidden) != 1 || preview.Hidden[0].Page != 4 || preview.Hidden[0].Text != `it's "quoted"` {
 			t.Errorf("file %d preview = %+v", id, preview)
+		}
+		if check := file.Scan.Check; check == nil || check.Version != filepreview.CheckVersion || check.Pages != 3 || len(check.Warnings) != 1 || check.Warnings[0].Page != 2 {
+			t.Errorf("file %d check = %+v", id, check)
 		}
 	}
 }

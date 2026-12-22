@@ -43,7 +43,7 @@ We use third-party services to provide, protect, and improve SpaceRead. Dependin
 - KLIPY or other GIF providers when you search for or embed GIFs.
 - Microsoft Azure services for file storage and image safety checks.
 - Amazon Web Services, including email delivery services for verification emails.
-- Security or malware scanning providers when files need safety review.
+- Security and malware scanning providers when files need safety review, and OpenAI to check the pages of uploaded files for harmful or inappropriate content.
 
 These providers may process information under their own privacy policies. We try to share only the information needed for the feature, security check, analytics event, or operational purpose.
 

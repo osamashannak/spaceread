@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+
+	"github.com/osamashannak/uaeu-space/services/pkg/logging"
 )
 
 const (
@@ -338,4 +340,87 @@ func countLetters(text string) int {
 		}
 	}
 	return count
+}
+
+// minPageLetters is how much text a page needs before we trust it isn't a scan.
+const minPageLetters = 20
+
+// Pages draws each page and collects its text, reading scans with Tesseract.
+func (p Programs) Pages(ctx context.Context, pdf []byte, visit func(Page) error) error {
+	directory, err := p.workspace()
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(directory)
+	input, textFile := filepath.Join(directory, "file.pdf"), filepath.Join(directory, "text.txt")
+	if err := os.WriteFile(input, pdf, 0o644); err != nil {
+		return err
+	}
+	if err := p.run(ctx, readTimeout, directory, "pdftotext", "-l", strconv.Itoa(maxPages), input, textFile); err != nil {
+		return err
+	}
+	text, err := p.readOutput(textFile)
+	if err != nil {
+		return err
+	}
+	// Every page ends with a form feed.
+	texts := strings.Split(strings.TrimSuffix(string(text), "\f"), "\f")
+	for first := 1; first <= len(texts); first += pagesPerBatch {
+		last := min(first+pagesPerBatch-1, len(texts))
+		if err := p.run(ctx, readTimeout, directory, "pdftoppm", "-jpeg", "-scale-to", strconv.Itoa(pagePixels),
+			"-f", strconv.Itoa(first), "-l", strconv.Itoa(last), input, filepath.Join(directory, "page")); err != nil {
+			return err
+		}
+		images, err := filepath.Glob(filepath.Join(directory, "page-*.jpg"))
+		if err != nil {
+			return err
+		}
+		sort.Strings(images)
+		if len(images) != last-first+1 {
+			return fmt.Errorf("drew %d of %d pages", len(images), last-first+1)
+		}
+		for i, name := range images {
+			page := Page{Number: first + i, Text: texts[first-1+i], ImageType: "image/jpeg"}
+			if page.Image, err = p.readOutput(name); err != nil {
+				return err
+			}
+			if countLetters(page.Text) < minPageLetters {
+				page.Text += "\n" + p.recognize(ctx, directory, name)
+			}
+			os.Remove(name)
+			if err := visit(page); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (p Programs) ImageText(ctx context.Context, image []byte) (string, error) {
+	directory, err := p.workspace()
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(directory)
+	input := filepath.Join(directory, "image")
+	if err := os.WriteFile(input, image, 0o644); err != nil {
+		return "", err
+	}
+	return p.recognize(ctx, directory, input), nil
+}
+
+// recognize returns the text in a picture. When that fails the picture itself
+// is still checked, so it only logs the problem.
+func (p Programs) recognize(ctx context.Context, directory, image string) string {
+	output := filepath.Join(directory, "recognized")
+	err := p.run(ctx, time.Minute, directory, "tesseract", image, output, "-l", "eng+ara")
+	var text []byte
+	if err == nil {
+		text, err = p.readOutput(output + ".txt")
+	}
+	os.Remove(output + ".txt")
+	if err != nil {
+		logging.FromContext(ctx).Warnw("could not read the text in a picture", "error", err)
+	}
+	return strings.TrimSpace(string(text))
 }

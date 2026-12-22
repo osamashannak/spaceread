@@ -32,8 +32,22 @@ const maxPrefetchBytes = 20 * 1024 * 1024;
 // The reasons that usually apply to files come first, so they get the low number keys.
 const fileReasons = ["copyright_or_file_policy", "irrelevant_or_low_quality", "personal_or_sensitive_info", "spam"];
 
-// Content a reviewer wouldn't notice by scrolling. Kinds come from the server's filepreview package and from PdfNote.
+// Things a reviewer should look at. Kinds come from the server's filepreview
+// package, the content check's categories and PdfNote.
 const noteLabels: Record<string, string> = {
+    "sexual": "Possible sexual content",
+    "sexual/minors": "Possible sexual content about minors",
+    "violence": "Possible violence",
+    "violence/graphic": "Possible graphic violence",
+    "self-harm": "Possible self-harm content",
+    "self-harm/intent": "Possible self-harm content",
+    "self-harm/instructions": "Possible self-harm instructions",
+    "hate": "Possible hate speech",
+    "hate/threatening": "Possible hateful threats",
+    "harassment": "Possible insults or harassment",
+    "harassment/threatening": "Possible threats",
+    "illicit": "Possible advice on illegal activity",
+    "illicit/violent": "Possible advice on violent crime",
     invisible_text: "Text you can't see on the page",
     tiny_text: "Text too small to read",
     hidden_text: "Hidden text",
@@ -111,7 +125,8 @@ export function CourseFileReviewPage() {
         const scan = file?.scan.preview;
         // A converted file's comments are already in the server's list.
         const fromPdf = scan?.converted ? pdfNotes.filter(note => note.kind !== "comment") : pdfNotes;
-        return [...scan?.hidden ?? [], ...fromPdf];
+        const warnings = (file?.scan.check?.warnings ?? []).map(({category, page}) => ({kind: category, page}));
+        return [...warnings, ...scan?.hidden ?? [], ...fromPdf];
     }, [file, pdfNotes]);
 
     const openOverview = useCallback(() => {
@@ -353,6 +368,7 @@ export function CourseFileReviewPage() {
                         {formatBytes(file.size)}{pageCount > 0 && ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`} · Uploaded {dateFormatter.format(new Date(file.created_at))}
                         {file.download_count > 0 && ` · ${file.download_count} downloads`}
                     </p>
+                    {isCheckable(file) && <p className={styles.meta}>{checkSummary(file)}</p>}
                     {file.scan.copy_count > 0 && (
                         <p className={styles.meta}>
                             Your decision also covers {file.scan.copy_count} identical {file.scan.copy_count === 1 ? "copy" : "copies"} in this course
@@ -379,7 +395,7 @@ export function CourseFileReviewPage() {
                 ) : null}
 
                 {!choosingReason && notes.length > 0 && (
-                    <Notes index={noteIndex} more={file.scan.preview?.more_hidden ?? 0} notes={notes} onNext={nextNote}/>
+                    <Notes index={noteIndex} more={(file.scan.preview?.more_hidden ?? 0) + (file.scan.check?.more_warnings ?? 0)} notes={notes} onNext={nextNote}/>
                 )}
 
                 {error && <p className={styles.error} role="alert">{error}</p>}
@@ -428,13 +444,13 @@ export function CourseFileReviewPage() {
     );
 }
 
-/** Shows one easily missed thing at a time, so a long list can't push the buttons away. */
+/** Shows one thing to look at at a time, so a long list can't push the buttons away. */
 function Notes({notes, index, more, onNext}: { notes: Note[]; index: number; more: number; onNext: () => void }) {
     const total = notes.length + more;
     const note = notes[index];
     return (
         <div className={styles.notes}>
-            <p>{total} {total === 1 ? "thing is" : "things are"} easy to miss in this file{more > 0 && ` (first ${notes.length} listed)`}</p>
+            <p>{total} {total === 1 ? "thing" : "things"} to look at in this file{more > 0 && ` (${notes.length} listed)`}</p>
             <div aria-live="polite">
                 {note && (
                     <>
@@ -605,6 +621,18 @@ function previewKind(file: AdminCourseFileSummary): PreviewKind | null {
     if (mediaType === "application/pdf") return "pdf";
     if (mediaType.startsWith("video/")) return "video";
     return mediaType.startsWith("audio/") ? "audio" : "image";
+}
+
+function isCheckable(file: AdminCourseFileSummary) {
+    const kind = previewKind(file);
+    return kind === "pdf" || kind === "image";
+}
+
+function checkSummary({scan: {check}}: AdminCourseFileSummary) {
+    if (!check?.version) return "Content check: not done yet";
+    const warnings = (check.warnings?.length ?? 0) + (check.more_warnings ?? 0);
+    const pages = `${check.pages} ${check.pages === 1 ? "page" : "pages"} checked`;
+    return `Content check: ${pages}, ${warnings === 0 ? "no warnings" : `${warnings} ${warnings === 1 ? "warning" : "warnings"}`}. It can miss things, especially abusive Arabic wording.`;
 }
 
 /** Identical uploads in one course share a decision. */

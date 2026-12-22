@@ -3,6 +3,7 @@ package filepreview
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -86,6 +87,31 @@ func TestConvert(t *testing.T) {
 	}
 	if _, err := officeHiddenContent(converted.OOXML); err != nil {
 		t.Errorf("an old file should be upgraded: %v", err)
+	}
+}
+
+func TestPages(t *testing.T) {
+	programs := testPrograms(t)
+	content := "BT /F 40 Tf 60 600 Td (Photosynthesis notes) Tj ET"
+	var pages []Page
+	collect := func(page Page) error { pages = append(pages, page); return nil }
+	if err := programs.Pages(context.Background(), simplePDF(content), collect); err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 1 || pages[0].Number != 1 || !strings.Contains(pages[0].Text, "Photosynthesis notes") || !bytes.HasPrefix(pages[0].Image, []byte("\xff\xd8")) {
+		t.Fatalf("pages = %d, first text %q", len(pages), pages[0].Text)
+	}
+	// The picture of the page stands in for a scan.
+	text, err := programs.ImageText(context.Background(), pages[0].Image)
+	if err != nil || !strings.Contains(text, "Photosynthesis") {
+		t.Errorf("recognized %q, %v", text, err)
+	}
+	if text, err := programs.ImageText(context.Background(), []byte("not a picture")); err != nil || text != "" {
+		t.Errorf("a broken picture gave %q, %v", text, err)
+	}
+	stop := errors.New("stop")
+	if err := programs.Pages(context.Background(), simplePDF(content), func(Page) error { return stop }); !errors.Is(err, stop) {
+		t.Errorf("err = %v, want the visitor's error", err)
 	}
 }
 
