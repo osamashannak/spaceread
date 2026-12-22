@@ -1,10 +1,7 @@
 import type {ScheduleSectionAPI} from "../../typed/schedule.ts";
 import {average, buildChoices, overlaps, type Choice, type UnavailableReason} from "./choices.ts";
-import type {Student} from "./eligibility.ts";
-import {
-    campusDays, campusGaps, COMFORTABLE_GAP, compatible, countSchedules, earlyClasses, findBest, isAsUsable, prepare,
-    type Found, type Goal, type Preferences,
-} from "./search.ts";
+import {describeYears, type Student} from "./eligibility.ts";
+import {campusDays, compatible, countSchedules, earlyClasses, findBest, prepare, type Preferences} from "./search.ts";
 
 export interface PlanRequest {
     /** Course tags, such as ACCT111. */
@@ -16,8 +13,8 @@ export interface PlanRequest {
 }
 
 export interface Plan {
-    /** The best schedules, starting with the one to recommend. Empty when the courses don't fit together. */
-    schedules: Schedule[];
+    /** The best schedule, or null when the courses don't fit together. */
+    schedule: Schedule | null;
     /** How many schedules work, up to MAX_COUNT. */
     total: number;
     /** Courses that were left out because the student can't take them this term. */
@@ -26,15 +23,10 @@ export interface Plan {
 }
 
 export interface Schedule {
-    /** What this schedule is best at. Empty for another good option. */
-    goals: Goal[];
     choices: Choice[];
     creditHours: number;
     /** Weekdays with a class on campus, where 0 is Sunday. */
     days: number[];
-    earlyClasses: number;
-    /** The longest wait between two classes on campus, in minutes. */
-    longestGap: number;
     /** The average score of the professors with reviews. */
     averageScore: number | null;
     reviewedCourses: number;
@@ -45,11 +37,13 @@ export interface Schedule {
 }
 
 export type Warning =
-    | {type: "full" | "restricted_college" | "restricted_year" | "missing_link" | "no_time"; course: string}
+    | {type: "full" | "restricted_college" | "missing_link" | "no_time"; course: string}
+    /** Who can register, such as "3rd year and up". */
+    | {type: "restricted_year"; course: string; years: string}
     | {type: "exam_clash"; courses: [string, string]};
 
 export type UnmetPreference =
-    | {type: "early" | "day_off" | "gaps"}
+    | {type: "early" | "day_off"}
     | {type: "professor"; course: string};
 
 export interface Conflict {
@@ -60,13 +54,8 @@ export interface Conflict {
 }
 
 export const MAX_COUNT = 10_000;
-const SCHEDULES_SHOWN = 3;
-// Looks further than what is shown, because runners-up often have the same class times.
-const RUNNERS_UP = 20;
-// Below this, a better average isn't worth offering as a different schedule.
-const NOTICEABLE_SCORE = 0.1;
 
-export function planSchedules({courses, sections, student = {}, preferences = {}}: PlanRequest): Plan {
+export function planSchedule({courses, sections, student = {}, preferences = {}}: PlanRequest): Plan {
     const sectionsByCrn = new Map(sections.map((section) => [section.crn, section]));
     const unavailable: Plan["unavailable"] = [];
     const available: Choice[][] = [];
@@ -79,58 +68,27 @@ export function planSchedules({courses, sections, student = {}, preferences = {}
         }
     }
     if (!available.length) {
-        return {schedules: [], total: 0, unavailable, conflict: null};
+        return {schedule: null, total: 0, unavailable, conflict: null};
     }
 
     const problem = prepare(available);
-    const total = countSchedules(problem, MAX_COUNT);
-    if (total === 0) {
-        return {schedules: [], total, unavailable, conflict: explainConflict(available)};
+    const best = findBest(problem, preferences);
+    if (!best) {
+        return {schedule: null, total: 0, unavailable, conflict: explainConflict(available)};
     }
-
-    const picks = pickSchedules(
-        findBest(problem, "best_overall", preferences, RUNNERS_UP),
-        findBest(problem, "fewest_days", preferences, 1)[0].choices,
-        findBest(problem, "best_professors", preferences, 1)[0].choices,
-    );
-    const schedules = picks.map(({goals, choices}) => describe(goals, choices, available, preferences));
-    return {schedules, total, unavailable, conflict: null};
-}
-
-/** Combines the winners, so a schedule that wins twice is only shown once. */
-function pickSchedules(overall: Found[], fewestDays: Choice[], bestProfessors: Choice[]) {
-    const best = overall[0].choices;
-    const picks: {goals: Goal[]; choices: Choice[]}[] = [{goals: ["best_overall"], choices: best}];
-    const add = (goal: Goal, choices: Choice[], better: boolean) => {
-        const same = picks.find((pick) => !better || sameChoices(pick.choices, choices));
-        if (same) {
-            same.goals.push(goal);
-        } else {
-            picks.push({goals: [goal], choices});
-        }
+    return {
+        schedule: describe(best, available, preferences),
+        total: countSchedules(problem, MAX_COUNT),
+        unavailable,
+        conflict: null,
     };
-    add("fewest_days", fewestDays, dayCount(fewestDays) < dayCount(best));
-    if (bestProfessors.some(({score}) => score !== null)) {
-        add("best_professors", bestProfessors, fairAverage(bestProfessors) - fairAverage(best) >= NOTICEABLE_SCORE);
-    }
-    // Fill up with other class times, as long as they are just as usable.
-    for (const found of overall) {
-        if (picks.length < SCHEDULES_SHOWN && isAsUsable(found, overall[0])
-            && !picks.some((pick) => timetable(pick.choices) === timetable(found.choices))) {
-            picks.push({goals: [], choices: found.choices});
-        }
-    }
-    return picks;
 }
 
-function describe(goals: Goal[], choices: Choice[], available: Choice[][], preferences: Preferences): Schedule {
+function describe(choices: Choice[], available: Choice[][], preferences: Preferences): Schedule {
     const ordered = [...choices].sort((a, b) => a.course.localeCompare(b.course));
     const classes = ordered.flatMap((choice) => choice.classes);
     const days = weekdays(campusDays(classes));
-    const gaps = campusGaps(ordered);
     const reviewed = ordered.flatMap(({score}) => score === null ? [] : [score]);
-    const early = earlyClasses(classes);
-    const longestGap = Math.max(0, ...gaps);
 
     const warnings: Warning[] = [];
     const unmetPreferences: UnmetPreference[] = [];
@@ -140,8 +98,12 @@ function describe(goals: Goal[], choices: Choice[], available: Choice[][], prefe
         if (choice.full) {
             warnings.push({type: "full", course});
         }
-        if (choice.restriction) {
-            warnings.push({type: choice.restriction === "college" ? "restricted_college" : "restricted_year", course});
+        if (choice.restriction === "college") {
+            warnings.push({type: "restricted_college", course});
+        }
+        if (choice.restriction === "year") {
+            const restrictions = choice.sections.flatMap((section) => section.restrictions ?? []);
+            warnings.push({type: "restricted_year", course, years: describeYears({restrictions})});
         }
         if (choice.missingLink) {
             warnings.push({type: "missing_link", course});
@@ -163,23 +125,17 @@ function describe(goals: Goal[], choices: Choice[], available: Choice[][], prefe
             backups[course] = backup;
         }
     }
-    if (preferences.avoidEarly && early) {
+    if (preferences.avoidEarly && earlyClasses(classes)) {
         unmetPreferences.push({type: "early"});
     }
     if (preferences.dayOff !== undefined && classes.some(({day}) => day === preferences.dayOff)) {
         unmetPreferences.push({type: "day_off"});
     }
-    if (preferences.shortGaps && longestGap > COMFORTABLE_GAP) {
-        unmetPreferences.push({type: "gaps"});
-    }
 
     return {
-        goals,
         choices: ordered,
         creditHours: ordered.reduce((sum, choice) => sum + choice.creditHours, 0),
         days,
-        earlyClasses: early,
-        longestGap,
         averageScore: average(reviewed),
         reviewedCourses: reviewed.length,
         warnings,
@@ -232,23 +188,6 @@ function combinations<T>(items: T[], size: number): T[][] {
     return items.flatMap((item, i) => combinations(items.slice(i + 1), size - 1).map((rest) => [item, ...rest]));
 }
 
-function sameChoices(a: Choice[], b: Choice[]): boolean {
-    return a.every((choice) => b.includes(choice));
-}
-
-function timetable(choices: Choice[]): string {
-    const times = choices.flatMap((choice) => choice.classes.map(({day, start, end}) => [choice.course, day, start, end].join(" ")));
-    return times.sort().join();
-}
-
 function weekdays(bits: number): number[] {
     return [0, 1, 2, 3, 4, 5, 6].filter((day) => bits & 1 << day);
-}
-
-function dayCount(choices: Choice[]): number {
-    return weekdays(campusDays(choices.flatMap((choice) => choice.classes))).length;
-}
-
-function fairAverage(choices: Choice[]): number {
-    return average(choices.map((choice) => choice.fairScore)) ?? 0;
 }

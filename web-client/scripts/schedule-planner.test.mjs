@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planSchedules } from '../src/lib/schedule/planner.ts';
-import { creditLoadNote, likelyRestriction } from '../src/lib/schedule/eligibility.ts';
+import { planSchedule } from '../src/lib/schedule/planner.ts';
+import { creditLoadNote, describeYears, estimateYear, likelyRestriction } from '../src/lib/schedule/eligibility.ts';
 import { fairScore } from '../src/lib/schedule/choices.ts';
 
 const DAYS = { Su: 0, Mo: 1, Tu: 2, We: 3, Th: 4, Fr: 5 };
@@ -27,13 +27,13 @@ function section(course, times, overrides = {}) {
 }
 
 function plan(sections, options = {}) {
-  return planSchedules({ courses: [...new Set(sections.map((s) => s.course_tag))], sections, ...options });
+  return planSchedule({ courses: [...new Set(sections.map((s) => s.course_tag))], sections, ...options });
 }
 
 const crns = (schedule) => schedule.choices.flatMap((choice) => choice.sections.map((s) => s.crn)).sort();
 const only = (kind, values, allowed = true) => ({ kind, allowed, values });
 
-test('first year with many options gets three different schedules, best first', () => {
+test('first year with many options gets one good schedule', () => {
   const sections = [];
   for (const course of ['MATH105', 'PHYS105', 'GEIS101', 'GEAE101']) {
     for (const [days, score] of [['MoWe', 3], ['TuTh', 4.8]]) {
@@ -42,66 +42,51 @@ test('first year with many options gets three different schedules, best first', 
       }
     }
   }
-  const { schedules, total } = plan(sections);
+  const { schedule, total } = plan(sections);
   assert.ok(total > 1000, `${total} schedules`);
-  assert.equal(schedules.length, 3);
-  assert.equal(new Set(schedules.map((s) => crns(s).join())).size, 3);
-  assert.ok(schedules[0].goals.includes('best_overall'));
-  assert.equal(schedules[0].earlyClasses, 0);
-  assert.equal(schedules[0].averageScore, 4.8);
-  assert.equal(schedules[0].creditHours, 12);
-  assert.deepEqual(schedules[0].warnings, []);
+  assert.ok(schedule.choices.every(({ classes }) => classes.every(({ start }) => start >= 9 * 60)));
+  assert.equal(schedule.averageScore, 4.8);
+  assert.equal(schedule.creditHours, 12);
+  assert.deepEqual(schedule.warnings, []);
 });
 
-test('best overall spreads out a long day, while fewest days packs it', () => {
+test('long days are spread out unless fewer days are asked for', () => {
   const times = ['09:30-10:45', '11:00-12:15', '12:30-13:45', '14:00-15:15', '15:30-16:45'];
   const sections = ['A101', 'B101', 'C101', 'D101', 'E101'].flatMap((course) =>
     times.flatMap((time) => [section(course, `MoWe ${time}`), section(course, `TuTh ${time}`)]));
-  const { schedules } = plan(sections);
-  assert.deepEqual(schedules[0].goals, ['best_overall']);
-  assert.equal(schedules[0].days.length, 4);
-  assert.deepEqual(schedules[1].goals, ['fewest_days']);
-  assert.equal(schedules[1].days.length, 2);
+  assert.equal(plan(sections).schedule.days.length, 4);
+  assert.equal(plan(sections, { preferences: { fewerDays: true } }).schedule.days.length, 2);
 });
 
-test('other options have different times and are just as usable', () => {
-  const best = section('A101', 'MoWe 11:00-12:15', { professor: 'a', score: 5 });
-  const sameTime = section('A101', 'MoWe 11:00-12:15', { professor: 'b' });
-  const full = section('A101', 'TuTh 11:00-12:15', { professor: 'c', score: 4.5, seats_available: 0 });
-  const later = section('A101', 'TuTh 14:00-15:15', { professor: 'd', score: 2 });
-  const { schedules, total } = plan([best, sameTime, full, later]);
-  assert.equal(total, 4);
-  assert.deepEqual(schedules.map(crns), [[best.crn], [later.crn]]);
-  assert.deepEqual(plan([best, later], { preferences: { dayOff: 2 } }).schedules.map(crns), [[best.crn]]);
-});
-
-test('goals that pull apart are shown as separate schedules', () => {
-  const { schedules } = plan([
+test('fewer days and better professors pull the schedule their way', () => {
+  const sections = [
     section('CSBP301', 'MoWe 11:00-12:15', { professor: 'a', score: 3.5 }),
     section('CSBP302', 'MoWe 12:30-13:45', { professor: 'b', score: 1.2 }),
     section('CSBP302', 'TuTh 12:30-13:45', { professor: 'c', score: 3.9 }),
     section('CSBP302', 'TuThFr 08:00-08:50', { professor: 'd', score: 4.6 }),
-  ]);
-  const byGoal = Object.fromEntries(schedules.flatMap((s) => s.goals.map((goal) => [goal, s])));
-  assert.equal(byGoal.best_overall.choices[1].professor, 'c@uaeu.ac.ae');
-  assert.deepEqual(byGoal.fewest_days.days, [1, 3]);
-  assert.equal(byGoal.best_professors.choices[1].professor, 'd@uaeu.ac.ae');
+  ];
+  const professor = (preferences) => plan(sections, { preferences }).schedule.choices[1].professor;
+  assert.equal(professor({}), 'c@uaeu.ac.ae');
+  assert.equal(professor({ fewerDays: true }), 'b@uaeu.ac.ae');
+  assert.equal(professor({ bestProfessors: true }), 'd@uaeu.ac.ae');
+  // Avoiding something always beats improving something else.
+  assert.equal(professor({ bestProfessors: true, avoidEarly: true }), 'c@uaeu.ac.ae');
+  assert.equal(professor({ bestProfessors: true, dayOff: 2 }), 'b@uaeu.ac.ae');
 });
 
 test('final year with one section per course gets the only schedule that works', () => {
-  const { schedules, total } = plan([
+  const { schedule, total } = plan([
     section('ITBP480', '', { title: 'Senior Project' }),
     section('CSBP461', 'MoWe 11:00-12:15'),
     section('CSBP476', 'TuTh 11:00-12:15'),
   ]);
   assert.equal(total, 1);
-  assert.equal(schedules.length, 1);
-  assert.deepEqual(schedules[0].warnings, [{ type: 'no_time', course: 'ITBP480' }]);
-  assert.deepEqual(schedules[0].backups, {});
+  assert.deepEqual(schedule.warnings, [{ type: 'no_time', course: 'ITBP480' }]);
+  assert.deepEqual(schedule.backups, {});
 });
 
 test('courses that never fit are named, with the smallest fix', () => {
-  const { schedules, total, conflict } = plan([
+  const { schedule, total, conflict } = plan([
     section('HIS310', 'MoWe 11:00-12:15'),
     section('SOC320', 'MoWe 11:30-12:45'),
     section('PSYC100', 'TuTh 11:00-12:15'),
@@ -109,7 +94,7 @@ test('courses that never fit are named, with the smallest fix', () => {
     section('ENG220', 'TuTh 09:30-10:45'),
   ]);
   assert.equal(total, 0);
-  assert.deepEqual(schedules, []);
+  assert.equal(schedule, null);
   assert.deepEqual(conflict.courses.sort(), ['HIS310', 'SOC320']);
   assert.deepEqual(conflict.fixes.map(({ drop, total }) => [drop[0], total]).sort(), [['HIS310', 2], ['SOC320', 2]]);
 });
@@ -140,24 +125,26 @@ test('a lecture is always taken with one of its own labs', () => {
   const others = lab('Tu 14:00-15:15', other);
   lecture.links = [[clashing.crn], [good.crn]];
   other.links = [[others.crn]];
-  const { schedules, total } = plan([lecture, other, clashing, good, others]);
+  const { schedule, total } = plan([lecture, other, clashing, good, others]);
   assert.equal(total, 2);
-  assert.deepEqual(schedules.map(crns).sort(), [[lecture.crn, good.crn].sort(), [other.crn, others.crn].sort()].sort());
-  assert.ok(schedules.every((s) => s.creditHours === 3));
+  assert.deepEqual(crns(schedule), [lecture.crn, good.crn].sort());
+  assert.equal(schedule.creditHours, 3);
+  const { schedule: mondayOff } = plan([lecture, other, clashing, good, others], { preferences: { dayOff: 1 } });
+  assert.equal(mondayOff.choices[0].sections.length, 2);
 });
 
 test('a linked section without a known lab is a last resort', () => {
   const unknown = section('ARCH326', 'TuTh 11:00-12:15', { linked: true, links: null, professor: 'a', score: 5 });
   const known = section('ARCH326', 'MoWe 08:00-09:15');
-  assert.deepEqual(crns(plan([unknown, known]).schedules[0]), [known.crn]);
-  assert.deepEqual(plan([unknown]).schedules[0].warnings, [{ type: 'missing_link', course: 'ARCH326' }]);
+  assert.deepEqual(crns(plan([unknown, known]).schedule), [known.crn]);
+  assert.deepEqual(plan([unknown]).schedule.warnings, [{ type: 'missing_link', course: 'ARCH326' }]);
 });
 
 test('sections on the other campus are never offered', () => {
   const female = section('LAW115', 'MoWe 11:00-12:15', { campus: 'Female_Campus' });
   const male = section('LAW115', 'MoWe 11:00-12:15', { campus: 'Male_Campus' });
   const femaleOnly = section('PUBL114', 'TuTh 11:00-12:15', { restrictions: [only('campus', [{ code: 'B', name: 'Male_Campus' }], false)] });
-  assert.deepEqual(crns(plan([female, male], { student: { campus: 'male' } }).schedules[0]), [male.crn]);
+  assert.deepEqual(crns(plan([female, male], { student: { campus: 'male' } }).schedule), [male.crn]);
   assert.deepEqual(plan([male, femaleOnly], { student: { campus: 'male' } }).unavailable, [{ course: 'PUBL114', reason: 'other_campus' }]);
   // Without a campus, both are possible but never together.
   assert.equal(plan([female, male]).total, 2);
@@ -167,9 +154,9 @@ test('sections on the other campus are never offered', () => {
 test('a course that is not offered does not stop the rest', () => {
   const result = plan([section('SWK320', 'MoWe 11:00-12:15')], { courses: ['SWK320', 'SWK999', 'SWK320'] });
   assert.deepEqual(result.unavailable, [{ course: 'SWK999', reason: 'not_offered' }]);
-  assert.equal(result.schedules[0].choices.length, 1);
-  assert.deepEqual(plan([], { courses: ['SWK999'] }).schedules, []);
-  assert.deepEqual(plan([]), { schedules: [], total: 0, unavailable: [], conflict: null });
+  assert.equal(result.schedule.choices.length, 1);
+  assert.equal(plan([], { courses: ['SWK999'] }).schedule, null);
+  assert.deepEqual(plan([]), { schedule: null, total: 0, unavailable: [], conflict: null });
 });
 
 test('full and restricted sections come last but are still shown when nothing else works', () => {
@@ -178,19 +165,19 @@ test('full and restricted sections come last but are still shown when nothing el
   const restricted = section('PRVT214', 'TuTh 14:00-15:15', { restrictions: [law], professor: 'b', score: 5 });
   const open = section('PRVT214', 'MoWe 08:00-09:15', { professor: 'c', score: 1 });
   const student = { college: 'science' };
-  assert.deepEqual(crns(plan([full, restricted, open], { student }).schedules[0]), [open.crn]);
-  assert.deepEqual(plan([full], { student }).schedules[0].warnings, [{ type: 'full', course: 'PRVT214' }]);
-  assert.deepEqual(plan([restricted], { student }).schedules[0].warnings, [{ type: 'restricted_college', course: 'PRVT214' }]);
-  assert.deepEqual(plan([restricted], { student: { college: 'law' } }).schedules[0].warnings, []);
-  assert.deepEqual(plan([restricted]).schedules[0].warnings, []);
+  assert.deepEqual(crns(plan([full, restricted, open], { student }).schedule), [open.crn]);
+  assert.deepEqual(plan([full], { student }).schedule.warnings, [{ type: 'full', course: 'PRVT214' }]);
+  assert.deepEqual(plan([restricted], { student }).schedule.warnings, [{ type: 'restricted_college', course: 'PRVT214' }]);
+  assert.deepEqual(plan([restricted], { student: { college: 'law' } }).schedule.warnings, []);
+  assert.deepEqual(plan([restricted]).schedule.warnings, []);
 });
 
 test('exam clashes are avoided, and flagged when they cannot be', () => {
   const law = section('PUBL306', 'MoWe 11:00-12:15', { exam: ['2027-05-04', 'Tu 09:00-11:00'] });
   const clash = section('PRVT406', 'TuTh 11:00-12:15', { exam: ['2027-05-04', 'Tu 10:00-12:00'], professor: 'a', score: 5 });
   const fine = section('PRVT406', 'TuTh 08:00-09:15', { exam: ['2027-05-05', 'We 10:00-12:00'], professor: 'b', score: 2 });
-  assert.deepEqual(crns(plan([law, clash, fine]).schedules[0]), [law.crn, fine.crn].sort());
-  assert.deepEqual(plan([law, clash]).schedules[0].warnings, [{ type: 'exam_clash', courses: ['PRVT406', 'PUBL306'] }]);
+  assert.deepEqual(crns(plan([law, clash, fine]).schedule), [law.crn, fine.crn].sort());
+  assert.deepEqual(plan([law, clash]).schedule.warnings, [{ type: 'exam_clash', courses: ['PRVT406', 'PUBL306'] }]);
 });
 
 test('classes in different parts of the term do not clash, and back-to-back is fine', () => {
@@ -203,7 +190,7 @@ test('classes in different parts of the term do not clash, and back-to-back is f
 test('preferences are met when possible and reported when not', () => {
   const early = section('ECON105', 'MoWe 08:00-09:15', { professor: 'good', score: 5 });
   const late = section('ECON105', 'TuTh 11:00-12:15', { professor: 'bad', score: 2 });
-  const first = (preferences, sections = [early, late]) => plan(sections, { preferences }).schedules[0];
+  const first = (preferences, sections = [early, late]) => plan(sections, { preferences }).schedule;
   assert.deepEqual(crns(first({})), [early.crn]);
   assert.deepEqual(crns(first({ avoidEarly: true })), [late.crn]);
   assert.deepEqual(crns(first({ dayOff: 1 })), [late.crn]);
@@ -213,33 +200,30 @@ test('preferences are met when possible and reported when not', () => {
   assert.deepEqual(first({ keepProfessors: { ECON105: 'gone' } }).unmetPreferences, [{ type: 'professor', course: 'ECON105' }]);
 });
 
-test('short gaps are preferred when asked for', () => {
+test('a long wait between classes is avoided', () => {
   const morning = section('GEO211', 'MoWe 09:30-10:45');
-  const near = section('GEO212', 'MoWe 11:00-12:15', { professor: 'a', score: 2.5 });
-  const far = section('GEO212', 'MoWe 13:30-14:45', { professor: 'b', score: 5 });
-  const best = (preferences) => plan([morning, near, far], { preferences }).schedules[0];
-  assert.equal(best({}).longestGap, 165);
-  assert.equal(best({ shortGaps: true }).longestGap, 15);
-  assert.deepEqual(plan([morning, far], { preferences: { shortGaps: true } }).schedules[0].unmetPreferences, [{ type: 'gaps' }]);
+  const near = section('GEO212', 'MoWe 11:00-12:15');
+  const far = section('GEO212', 'MoWe 15:30-16:45');
+  assert.deepEqual(crns(plan([morning, far, near]).schedule), [morning.crn, near.crn].sort());
 });
 
 test('online classes take up time but not a day on campus', () => {
   const online = section('GEEM110', 'Fr 11:00-12:15', { campus: 'Online' });
-  const { schedules } = plan([online, section('GEIS101', 'MoWe 11:00-12:15')]);
-  assert.deepEqual(schedules[0].days, [1, 3]);
+  const { schedule } = plan([online, section('GEIS101', 'MoWe 11:00-12:15')]);
+  assert.deepEqual(schedule.days, [1, 3]);
   assert.equal(plan([online, section('GEIS101', 'Fr 11:30-12:45')]).total, 0);
 });
 
 test('a few reviews do not beat many, and no reviews is not a low score', () => {
   assert.ok(fairScore(5, 1) < fairScore(4.5, 40));
   assert.ok(fairScore(null, 0) > fairScore(2, 20));
-  const { schedules } = plan([
+  const { schedule } = plan([
     section('MKTG200', 'MoWe 11:00-12:15', { professor: 'one', score: 5, reviews: 1 }),
     section('MKTG200', 'MoWe 11:00-12:15', { professor: 'many', score: 4.5, reviews: 40 }),
   ]);
-  assert.equal(schedules[0].choices[0].professor, 'many@uaeu.ac.ae');
-  assert.equal(schedules[0].averageScore, 4.5);
-  assert.deepEqual(plan([section('MKTG200', 'MoWe 11:00-12:15', { professor: 'new' })]).schedules[0].goals, ['best_overall', 'fewest_days']);
+  assert.equal(schedule.choices[0].professor, 'many@uaeu.ac.ae');
+  assert.equal(schedule.averageScore, 4.5);
+  assert.equal(plan([section('MKTG200', 'MoWe 11:00-12:15', { professor: 'new' })]).schedule.averageScore, null);
 });
 
 test('each course has an open backup that fits the rest', () => {
@@ -248,9 +232,9 @@ test('each course has an open backup that fits the rest', () => {
   const clashing = section('MATH120', 'TuTh 11:00-12:15', { professor: 'b', score: 4.9 });
   const full = section('MATH120', 'MoWe 14:00-15:15', { professor: 'c', score: 4.8, seats_available: 0 });
   const backup = section('MATH120', 'MoWe 15:30-16:45', { professor: 'd', score: 4 });
-  const { schedules } = plan([fixed, chosen, clashing, full, backup]);
-  assert.equal(schedules[0].backups.MATH120.main.crn, backup.crn);
-  assert.equal(schedules[0].backups.STAT210, undefined);
+  const { schedule } = plan([fixed, chosen, clashing, full, backup]);
+  assert.equal(schedule.backups.MATH120.main.crn, backup.crn);
+  assert.equal(schedule.backups.STAT210, undefined);
 });
 
 test('college and year rules follow renamed colleges and shared year names', () => {
@@ -265,6 +249,22 @@ test('college and year rules follow renamed colleges and shared year names', () 
   assert.equal(likelyRestriction(graduating, { year: 4 }), null);
   assert.equal(likelyRestriction(graduating, { year: 2 }), 'year');
   assert.equal(likelyRestriction({ campus: 'x', restrictions: null }, { college: 'law', year: 1 }), null);
+  assert.equal(describeYears(notFirst), '2nd year and up');
+  assert.equal(describeYears(graduating), '4th year and up');
+  assert.equal(describeYears(rules(only('class_year', [{ code: 'B1', name: 'First Year' }]))), '1st year only');
+  assert.deepEqual([0, 29, 30, 75, 160].map(estimateYear), [1, 1, 2, 3, 4]);
+});
+
+test('co-ed and open online sections are for everyone', () => {
+  for (const campus of ['female', 'male']) {
+    for (const open of ['Co-Education Classes', 'Online']) {
+      assert.equal(plan([section('GEIS101', 'MoWe 11:00-12:15', { campus: open })], { student: { campus } }).total, 1);
+    }
+  }
+  // A few are reserved by a rule instead of by campus.
+  const onlineForMen = section('GEEM110', 'Fr 11:00-12:15', { campus: 'Online', restrictions: [only('campus', [{ code: 'F', name: 'Female_Campus' }], false)] });
+  assert.equal(plan([onlineForMen], { student: { campus: 'male' } }).total, 1);
+  assert.equal(plan([onlineForMen], { student: { campus: 'female' } }).schedule, null);
 });
 
 test('credit hours outside the normal load are noted, never blocked', () => {
@@ -272,5 +272,5 @@ test('credit hours outside the normal load are noted, never blocked', () => {
   assert.equal(creditLoadNote(12), null);
   assert.equal(creditLoadNote(19), null);
   assert.equal(creditLoadNote(21), 'above_normal');
-  assert.equal(plan([section('LAW401', 'MoWe 11:00-12:15')]).schedules.length, 1);
+  assert.equal(plan([section('LAW401', 'MoWe 11:00-12:15')]).schedule.creditHours, 3);
 });

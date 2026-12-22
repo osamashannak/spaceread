@@ -1,0 +1,151 @@
+@use "sass:list";
+
+// Each course keeps one color in the week and in the list below it.
+$colors: (
+  0: (#e0f3fd, #0579b5),
+  1: (#fdeedb, #a85b00),
+  2: (#e3f6e8, #1d7a3e),
+  3: (#f3e8fd, #7a3bb0),
+  4: (#fde6ec, #b3264e),
+  5: (#e2f5f4, #0f7571),
+  6: (#fbf4cf, #7d6300),
+  7: (#e9ebfd, #4450b8),
+);
+
+// Overshoots a little, so classes feel like they snap into place.
+$spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+$hours-width: 38px;
+$gap: 4px;
+
+.grid {
+  margin: 14px 0 18px;
+}
+
+.days {
+  color: rgb(83, 100, 113);
+  display: flex;
+  font-size: 11px;
+  font-weight: 700;
+  height: 22px;
+  padding-left: $hours-width;
+  text-align: center;
+
+  span {
+    flex: 1;
+  }
+}
+
+.body {
+  background-image: linear-gradient(rgb(239, 243, 244) 1px, transparent 1px);
+  background-origin: content-box;
+  background-repeat: repeat-y;
+  padding-left: $hours-width;
+  position: relative;
+  transition: height 0.5s ease;
+}
+
+.hour {
+  animation: fade 0.4s ease backwards;
+  color: rgb(83, 100, 113);
+  font-size: 10px;
+  font-weight: 600;
+  left: 0;
+  line-height: 1;
+  position: absolute;
+  text-align: right;
+  top: -5px;
+  transform: translateY(var(--top));
+  transition: transform 0.5s ease;
+  white-space: nowrap;
+  width: $hours-width - 6px;
+}
+
+// Only this wrapper moves, one column per day, so sliding stays smooth.
+.block {
+  left: $hours-width;
+  padding-right: $gap;
+  position: absolute;
+  top: 0;
+  transform: translate(calc(var(--column) * 100%), var(--top));
+  transition: transform 0.65s $spring, height 0.4s ease;
+  transition-delay: calc(var(--order) * 45ms);
+  width: calc((100% - #{$hours-width}) / var(--days));
+}
+
+.card {
+  border-left: 3px solid;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  font-size: 10px;
+  gap: 1px;
+  height: 100%;
+  line-height: 1.2;
+  overflow: hidden;
+  padding: 4px 3px;
+
+  strong {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  @media (min-width: 769px) {
+    font-size: 12px;
+    padding: 5px 6px;
+  }
+}
+
+.appear {
+  animation: appear 0.5s $spring calc(var(--order) * 80ms) backwards;
+}
+
+.land {
+  animation: land 0.75s ease calc(var(--order) * 45ms) backwards;
+}
+
+.searching {
+  animation: search 2.4s $spring calc(var(--order) * -600ms) infinite;
+  opacity: 0.75;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+// Lifts a class off the week while it travels.
+@keyframes land {
+  40% {
+    box-shadow: 0 10px 22px rgba(21, 32, 43, 0.22);
+    transform: scale(1.09);
+  }
+}
+
+@keyframes search {
+  0%, 100% { transform: translate(0, 46px); }
+  25% { transform: translate(200%, 184px); }
+  50% { transform: translate(400%, 92px); }
+  75% { transform: translate(100%, 276px); }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+.colored {
+  border-left: 4px solid;
+}
+
+@each $index, $pair in $colors {
+  .card[data-color="#{$index}"] {
+    background-color: list.nth($pair, 1);
+    border-color: list.nth($pair, 2);
+    color: list.nth($pair, 2);
+  }
+
+  .colored[data-color="#{$index}"] {
+    border-left-color: list.nth($pair, 2);
+  }
+}

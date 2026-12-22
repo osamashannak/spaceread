@@ -1,0 +1,77 @@
+import type {DegreeCatalog} from "../typed/degree.ts";
+import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../typed/schedule.ts";
+import {RESTRICTED_PROFESSOR_EMAILS} from "../lib/restricted_professors.ts";
+
+const HOST = import.meta.env.VITE_COURSE_ENDPOINT;
+// Seats change during registration, so sections are fetched again after this.
+const SECTIONS_TTL_MS = 5 * 60 * 1000;
+
+interface CachedCourse {
+    sections: ScheduleSectionAPI[];
+    expiresAt: number;
+}
+
+const sectionCache = new Map<string, CachedCourse>();
+
+async function getJSON<T>(path: string): Promise<T | undefined> {
+    try {
+        const response = await fetch(HOST + path);
+        return response.ok ? await response.json() as T : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Lists the courses offered in a term, the next one by default. */
+export const getScheduleCatalog = async (term?: string): Promise<ScheduleCatalogAPI | undefined> => {
+    return getJSON(`/schedule/courses${term ? `?term=${encodeURIComponent(term)}` : ""}`);
+}
+
+/** Gets every section of the courses, and the ones that must be taken with them. */
+export const getScheduleSections = async (term: string, courses: string[]): Promise<ScheduleSectionAPI[] | undefined> => {
+    const key = (course: string) => `${term}:${course}`;
+    const missing = courses.filter((course) => (sectionCache.get(key(course))?.expiresAt ?? 0) <= Date.now());
+
+    if (missing.length) {
+        const query = new URLSearchParams({term, courses: missing.join(",")});
+        const response = await getJSON<{sections: ScheduleSectionAPI[]}>(`/schedule/sections?${query}`);
+        if (!response) {
+            return undefined;
+        }
+        const byCrn = new Map(response.sections.map((section) => [section.crn, hideRestrictedScores(section)]));
+        for (const course of missing) {
+            const own = Array.from(byCrn.values()).filter((section) => section.course_tag === course);
+            const linked = own.flatMap((section) => (section.links ?? []).flat()).flatMap((crn) => byCrn.get(crn) ?? []);
+            sectionCache.set(key(course), {
+                sections: Array.from(new Set([...own, ...linked])),
+                expiresAt: Date.now() + SECTIONS_TTL_MS,
+            });
+        }
+    }
+
+    const sections = courses.flatMap((course) => sectionCache.get(key(course))?.sections ?? []);
+    return Array.from(new Map(sections.map((section) => [section.crn, section])).values());
+}
+
+let degreeCatalog: Promise<DegreeCatalog> | undefined;
+
+/** Loads the degree requirements, which are too large for the main bundle. */
+export const getDegreeCatalog = async (): Promise<DegreeCatalog | undefined> => {
+    degreeCatalog ??= import("../generated/degrees.json").then((module) => module.default as unknown as DegreeCatalog);
+    try {
+        return await degreeCatalog;
+    } catch {
+        degreeCatalog = undefined;
+        return undefined;
+    }
+}
+
+function hideRestrictedScores(section: ScheduleSectionAPI): ScheduleSectionAPI {
+    return {
+        ...section,
+        instructors: section.instructors.map((instructor) =>
+            instructor.professor_email && RESTRICTED_PROFESSOR_EMAILS.includes(instructor.professor_email.toLowerCase())
+                ? {...instructor, score: null, review_count: 0}
+                : instructor),
+    };
+}

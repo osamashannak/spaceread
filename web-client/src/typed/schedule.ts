@@ -44,3 +44,22 @@ export interface ScheduleSectionAPI {
     /** Null when unknown. */
     restrictions: ScheduleRestrictionAPI[] | null;
 }
+
+export interface ScheduleCatalogAPI {
+    /** Terms that can be planned. The first is the default. */
+    terms: {code: string; name: string}[];
+    term: string;
+    updated_at: string;
+    rules: ScheduleRestrictionAPI[][];
+    courses: ScheduleCourseAPI[];
+}
+
+export interface ScheduleCourseAPI {
+    tag: string;
+    title: string;
+    credit_hours: number;
+    /** Such as "(MATH105|MATH115)&PHYS105". "?" is a requirement that isn't a course. */
+    prerequisites?: string;
+    /** The kinds of sections there are. Rules is an index into the catalog's rules. */
+    options: {campus: string; open: boolean; rules: number}[];
+}

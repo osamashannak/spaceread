@@ -2,33 +2,29 @@ import {overlaps, type Choice, type Slot} from "./choices.ts";
 
 export interface Preferences {
     avoidEarly?: boolean;
+    fewerDays?: boolean;
+    bestProfessors?: boolean;
     /** A weekday to keep free, where 0 is Sunday. */
     dayOff?: number;
-    shortGaps?: boolean;
     /** Professors to keep, by course. Use the `professor` of a choice. */
     keepProfessors?: Record<string, string>;
 }
 
-export type Goal = "best_overall" | "fewest_days" | "best_professors";
-
 export const EARLY_BEFORE = 9 * 60;
 // An hour between classes is a break. Anything longer is waiting around.
-export const COMFORTABLE_GAP = 60;
+const COMFORTABLE_GAP = 60;
 // More classes than this makes for a long day on campus.
 const COMFORTABLE_CLASSES = 3;
 
-// Schedules are compared by problems first, then by the student's preferences,
-// then by the goal. Each level outweighs everything below it.
+// Schedules are compared by problems first, then by what the student asked to
+// avoid, then by how good they are. Each level outweighs everything below it.
 const PROBLEM = 1e6;
 const PREFERENCE = 1e4;
 const UNREGISTRABLE = 10; // full, restricted, or missing its lab
 const EXAM_CLASH = 4;
 
-const GOAL_WEIGHTS: Record<Goal, {day: number; star: number}> = {
-    best_overall: {day: 4, star: 10},
-    fewest_days: {day: 100, star: 10},
-    best_professors: {day: 4, star: 200},
-};
+const DAY = {normal: 4, preferred: 100};
+const STAR = {normal: 10, preferred: 200};
 const EARLY_CLASS = 1.5;
 const GAP_HOUR = 1.5;
 const EXTRA_CLASS = 4;
@@ -104,23 +100,12 @@ function seats(choice: Choice): number {
     return Math.min(...choice.sections.map((section) => section.seats_available));
 }
 
-export interface Found {
-    choices: Choice[];
-    /** Lower is better. Only comparable between schedules found for the same goal. */
-    cost: number;
-}
-
-/** Whether a schedule has no more problems or unmet preferences than the best one. */
-export function isAsUsable(schedule: Found, best: Found): boolean {
-    return schedule.cost - best.cost < PREFERENCE;
-}
-
-/** Finds the best schedules for a goal, best first. */
-export function findBest(problem: Problem, goal: Goal, preferences: Preferences, limit: number): Found[] {
-    const {courses, clashes, examClashes, size} = problem;
-    const weights = GOAL_WEIGHTS[goal];
+/** Finds the best schedule, or null when the courses don't fit together. */
+export function findBest({courses, clashes, examClashes, size}: Problem, preferences: Preferences): Choice[] | null {
+    const dayCost = preferences.fewerDays ? DAY.preferred : DAY.normal;
+    const starCost = preferences.bestProfessors ? STAR.preferred : STAR.normal;
     const ranked = courses.map((candidates) => candidates
-        .map((candidate) => ({...candidate, cost: choiceCost(candidate.choice, preferences, weights.star / courses.length)}))
+        .map((candidate) => ({...candidate, cost: choiceCost(candidate.choice, preferences, starCost / courses.length)}))
         .sort((a, b) => a.cost - b.cost));
     // The least the remaining courses can add, used to abandon hopeless schedules.
     const remaining = new Array<number>(courses.length + 1).fill(0);
@@ -128,25 +113,24 @@ export function findBest(problem: Problem, goal: Goal, preferences: Preferences,
         remaining[i] = remaining[i + 1] + (ranked[i][0]?.cost ?? 0);
     }
 
-    const best: Found[] = [];
+    let best: Choice[] | null = null;
+    let lowest = Infinity;
     const picked: (typeof ranked)[number] = [];
     let steps = 0;
-    const cutoff = () => best.length < limit ? Infinity : best[best.length - 1].cost;
 
     const visit = (depth: number, cost: number, days: number) => {
         if (depth === ranked.length) {
             const choices = picked.map(({choice}) => choice);
-            const total = cost + weights.day * bitCount(days) + gapCost(choices, preferences) + longDayCost(choices);
-            if (total < cutoff()) {
-                best.push({cost: total, choices});
-                best.sort((a, b) => a.cost - b.cost);
-                best.length = Math.min(best.length, limit);
+            const total = cost + dayCost * bitCount(days) + gapCost(choices) + longDayCost(choices);
+            if (total < lowest) {
+                lowest = total;
+                best = choices;
             }
             return;
         }
         for (const candidate of ranked[depth]) {
             const minimum = cost + candidate.cost + remaining[depth + 1];
-            if (minimum + weights.day * bitCount(days) >= cutoff() || (++steps > MAX_STEPS && best.length)) {
+            if (minimum + dayCost * bitCount(days) >= lowest || (++steps > MAX_STEPS && best)) {
                 break;
             }
             let exams = 0;
@@ -158,7 +142,7 @@ export function findBest(problem: Problem, goal: Goal, preferences: Preferences,
             }
             const nextDays = days | candidate.days;
             const examCost = exams * EXAM_CLASH * PROBLEM;
-            if (clashing || minimum + examCost + weights.day * bitCount(nextDays) >= cutoff()) {
+            if (clashing || minimum + examCost + dayCost * bitCount(nextDays) >= lowest) {
                 continue;
             }
             picked.push(candidate);
@@ -207,10 +191,8 @@ function choiceCost(choice: Choice, preferences: Preferences, star: number): num
     return unregistrable * UNREGISTRABLE * PROBLEM + unmet * PREFERENCE + (5 - choice.fairScore) * star + early * EARLY_CLASS;
 }
 
-function gapCost(choices: Choice[], preferences: Preferences): number {
-    const long = campusGaps(choices).filter((gap) => gap > COMFORTABLE_GAP);
-    const hours = long.reduce((total, gap) => total + (gap - COMFORTABLE_GAP) / 60, 0);
-    return hours * GAP_HOUR + (preferences.shortGaps ? hours * PREFERENCE : 0);
+function gapCost(choices: Choice[]): number {
+    return campusGaps(choices).reduce((total, gap) => total + Math.max(0, gap - COMFORTABLE_GAP) / 60, 0) * GAP_HOUR;
 }
 
 function longDayCost(choices: Choice[]): number {
@@ -226,7 +208,7 @@ export function earlyClasses(classes: Slot[]): number {
 }
 
 /** Minutes between consecutive classes on campus, across the week. */
-export function campusGaps(choices: Choice[]): number[] {
+function campusGaps(choices: Choice[]): number[] {
     const gaps: number[] = [];
     const classes = choices.flatMap((choice) => choice.classes).filter(({onCampus}) => onCampus);
     for (let day = 0; day < 7; day++) {

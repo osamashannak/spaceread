@@ -142,6 +142,18 @@ Each run replaces the sections and seat counts of every upcoming term. Registrat
 
 A term keeps its last good copy when the class search is down or returns an incomplete list. Set `TEST_DATABASE_URL` (a migrated, disposable database) to run the database test, or `BANNER_LIVE_TEST=1` to test against the real class search.
 
+### Schedule planner
+
+The planner at `/schedule` builds schedules in the browser, from the course service's `/schedule/courses` and `/schedule/sections` endpoints. Degree requirements come from `web-client/src/generated/degrees.json`. When UAEU publishes a new catalog, update them and review the difference:
+
+```powershell
+cd web-client
+npm run sync-degrees
+npm run test:planner
+```
+
+The import lists any degree whose courses don't add up to its published credit hours.
+
 ## Database Migrations
 
 Database migrations live in `services/migrations/` and are run through the Go helper in `services/cmd/migrate`.
