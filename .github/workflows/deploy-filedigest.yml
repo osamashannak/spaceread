@@ -1,0 +1,67 @@
+name: 'Build and Deploy Course File Digest Job to Cloud Run'
+
+on:
+  push:
+    branches:
+      - 'main'
+    paths:
+      - '.github/workflows/deploy-filedigest.yml'
+      - 'services/cmd/filedigest/**'
+      - 'services/internal/filedigest/**'
+      - 'services/pkg/database/**'
+      - 'services/pkg/googleaws/**'
+      - 'services/pkg/logging/**'
+      - 'services/pkg/ses/**'
+      - 'services/Dockerfile'
+      - 'services/go.mod'
+      - 'services/go.sum'
+
+env:
+  PROJECT_ID: 'uaeu-space'
+  REGION: 'europe-west1'
+  JOB: 'spaceread-filedigest'
+  IMAGE_REPOSITORY: 'spaceread-course'
+  WORKLOAD_IDENTITY_PROVIDER: 'projects/503811163032/locations/global/workloadIdentityPools/github-actions-pool/providers/spaceread'
+
+jobs:
+  deploy:
+    runs-on: 'ubuntu-latest'
+
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332' # actions/checkout@v4
+
+      - id: 'auth'
+        name: 'Authenticate to Google Cloud'
+        uses: 'google-github-actions/auth@f112390a2df9932162083945e46d439060d66ec2' # google-github-actions/auth@v2
+        with:
+          workload_identity_provider: '${{ env.WORKLOAD_IDENTITY_PROVIDER }}'
+
+      - name: 'Set up gcloud'
+        uses: 'google-github-actions/setup-gcloud@v2'
+
+      - name: 'Docker Auth'
+        uses: 'docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567' # docker/login-action@v3
+        with:
+          username: 'oauth2accesstoken'
+          password: '${{ steps.auth.outputs.auth_token }}'
+          registry: '${{ env.REGION }}-docker.pkg.dev'
+
+      - name: 'Build and Push Container'
+        run: |-
+          DOCKER_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.IMAGE_REPOSITORY }}/filedigest:${{ github.sha }}"
+          docker build --file services/Dockerfile --build-arg SERVICE=filedigest --tag "${DOCKER_TAG}" services
+          docker push "${DOCKER_TAG}"
+
+      - name: 'Deploy Cloud Run Job'
+        uses: 'google-github-actions/deploy-cloudrun@33553064113a37d688aa6937bacbdc481580be17' # google-github-actions/deploy-cloudrun@v2
+        with:
+          job: '${{ env.JOB }}'
+          region: '${{ env.REGION }}'
+          project_id: '${{ env.PROJECT_ID }}'
+          image: '${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.IMAGE_REPOSITORY }}/filedigest:${{ github.sha }}'
+          flags: '--tasks=1 --max-retries=1 --task-timeout=300s'

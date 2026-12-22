@@ -22,6 +22,24 @@ export function canPreviewCourseFile(type: string) {
 
 type Mode = "preview" | "download";
 
+/** Call this directly from a click or key press, or the browser may block the new tab. */
+export async function openCourseFile(fileId: string, mode: Mode) {
+    // Open the tab first so popup blockers allow it, then point it at the signed link.
+    const tab = mode === "preview" ? window.open("about:blank", "_blank") : null;
+    try {
+        const {url} = await getAdminCourseFileLink(fileId, mode);
+        if (mode === "preview" && tab) {
+            tab.opener = null;
+            tab.location.replace(url);
+        } else {
+            window.location.assign(url);
+        }
+    } catch (err) {
+        tab?.close();
+        throw err;
+    }
+}
+
 /**
  * Preview opens PDFs, images, audio and video in a new tab, where the browser
  * renders them in its sandbox. Download always saves the file instead of opening it.
@@ -34,18 +52,9 @@ export function CourseFileLinks({file}: { file: { id: string | number; type: str
     const open = async (mode: Mode) => {
         setError(null);
         setPending(mode);
-        // Open the tab during the click so popup blockers allow it, then point it at the signed link.
-        const tab = mode === "preview" ? window.open("about:blank", "_blank") : null;
         try {
-            const {url} = await getAdminCourseFileLink(String(file.id), mode);
-            if (mode === "preview" && tab) {
-                tab.opener = null;
-                tab.location.replace(url);
-            } else {
-                window.location.assign(url);
-            }
+            await openCourseFile(String(file.id), mode);
         } catch (err) {
-            tab?.close();
             setError(err instanceof Error ? err.message : "Could not create file link");
         } finally {
             setPending(null);

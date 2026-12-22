@@ -1,0 +1,43 @@
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.page {
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+  flex: none;
+  margin: 0 auto;
+  position: relative;
+
+  canvas {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+}
+
+.number,
+.failed {
+  font-size: 12px;
+  font-weight: 700;
+  position: absolute;
+}
+
+.number {
+  background: rgb(255 255 255 / 90%);
+  border-radius: 4px;
+  bottom: 8px;
+  color: hsl(var(--muted-foreground));
+  padding: 3px 6px;
+  right: 8px;
+}
+
+.failed {
+  color: hsl(0 70% 42%);
+  left: 16px;
+  right: 16px;
+  top: 16px;
+}

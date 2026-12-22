@@ -32,6 +32,7 @@ import {
     saveCourseFileNote,
     setCourseFileVisibility,
 } from "@/lib/admin_api";
+import {fileReportReasonLabel} from "@/lib/file_reports";
 import {cn} from "@/lib/utils";
 import {useUrlFilters} from "@/lib/url_state";
 import styles from "./moderation.module.scss";
@@ -214,7 +215,11 @@ export function CourseFilesPage() {
         return () => window.removeEventListener("admin-course-file-updated", onFileUpdated);
     }, [filters]);
 
-    const orderedFiles = useMemo(() => sortCourseFiles(files, filters.sort), [files, filters.sort]);
+    const orderedFiles = useMemo(() => {
+        const sorted = sortCourseFiles(files, filters.sort);
+        if (!filters.needs_attention) return sorted;
+        return [...sorted.filter(file => file.open_reports?.length), ...sorted.filter(file => !file.open_reports?.length)];
+    }, [files, filters.needs_attention, filters.sort]);
     const fileGroups = useMemo(() => groupCourseFiles(orderedFiles), [orderedFiles]);
     const visibleFileIds = useMemo(() => orderedFiles.map(file => file.id), [orderedFiles]);
     const selectedVisibleCount = visibleFileIds.filter(id => selectedFileIds.has(id)).length;
@@ -808,6 +813,9 @@ function CourseFileQueueItem({
                         >
                             {file.reviewed ? <CheckCircle2 size={13}/> : <StickyNote size={13}/>}
                         </Badge>
+                        {file.open_reports?.length ? (
+                            <Badge className={styles.compactBadge} variant="danger">{file.open_reports.length} {file.open_reports.length === 1 ? "report" : "reports"}</Badge>
+                        ) : null}
                         <Badge className={styles.compactBadge} title={file.scan.findings.map(finding => finding.message).join("\n") || undefined} variant={scanLabels[file.scan.status].tone}>
                             {scanLabels[file.scan.status].label}
                         </Badge>
@@ -900,6 +908,25 @@ function CourseFilePanel({
                         <Field label="Reviewer" value={file.reviewer_user_id ? `User ${file.reviewer_user_id}` : "None"}/>
                         <Field label="Blob" value={file.blob_name || "None"}/>
                     </div>
+                    {file.open_reports?.length ? (
+                        <div className={styles.relatedPanel}>
+                            <div className={styles.boxHead}>
+                                <span>Student reports</span>
+                                <Badge className={styles.compactBadge} variant="danger">{file.open_reports.length}</Badge>
+                            </div>
+                            <div className={styles.reportList}>
+                                {file.open_reports.map((report, index) => (
+                                    <div className={styles.reportItem} key={report.created_at + index}>
+                                        <div>
+                                            <strong>{fileReportReasonLabel(report.reason)}</strong>
+                                            <span>{formatDateTime(report.created_at)}</span>
+                                        </div>
+                                        {report.details && <div className={styles.sideNote}><span dir="auto">{report.details}</span></div>}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : null}
                     <div className={styles.relatedPanel}>
                         <div className={styles.boxHead}>
                             <span>Malware scan</span>
@@ -1127,7 +1154,7 @@ function courseFileMatchesFilters(file: AdminCourseFileSummary, filters: AdminCo
 }
 
 function isCourseFileInDefaultQueue(file: AdminCourseFileSummary) {
-    return !file.reviewed;
+    return !file.reviewed || Boolean(file.open_reports?.length);
 }
 
 function filtersEqual(a: AdminCourseFileFilters, b: AdminCourseFileFilters) {

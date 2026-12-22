@@ -156,7 +156,7 @@ const statsBacklogQuery = `
 		(SELECT count(*) FROM professor.review WHERE NOT reviewed AND deleted_at IS NULL
 			AND created_at >= (now() AT TIME ZONE 'UTC') - interval '30 days'),
 		(SELECT count(*) FROM professor.review_reply WHERE NOT reviewed AND deleted_at IS NULL),
-		(SELECT count(*) FROM course.file WHERE NOT reviewed),
+		(SELECT count(*) FROM course.file cf WHERE NOT cf.reviewed OR ` + hasOpenReportSQL + `),
 		(SELECT count(*) FROM professor.review_report WHERE NOT resolved),
 		(SELECT count(*) FROM professor.professor_request WHERE status = 'pending')`
 

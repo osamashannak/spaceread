@@ -40,6 +40,8 @@ export default defineConfig(({mode}) => {
       rollupOptions: {
         output: {
           manualChunks(id: string) {
+            // Only the file review screen loads PDF.js.
+            if (id.includes("pdfjs-dist")) return "pdf";
             if (id.includes("node_modules")) return "vendor";
           },
           assetFileNames: "assets/[name].[hash].[ext]",
@@ -49,6 +51,7 @@ export default defineConfig(({mode}) => {
         },
       },
     },
+    worker: {format: "es"},
     base: mode === "production" ? productionBase : "/",
   };
 });
