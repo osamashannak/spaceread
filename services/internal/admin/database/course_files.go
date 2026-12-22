@@ -167,6 +167,14 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 		return nil, err
 	}
 
+	// Any decision answers the open reports. now() matches reviewed_at, which
+	// lets ReopenCourseFile find the reports this decision closed.
+	if _, err := tx.Exec(ctx, `
+		UPDATE course.file_report SET resolved_at = now(), resolver_user_id = $2
+		WHERE file_id = $1 AND resolved_at IS NULL`, decision.FileID, decision.ActorUserID); err != nil {
+		return nil, err
+	}
+
 	action := courseFileVisibilityAction(previousVisible, previousReviewed, decision.Visible)
 	if err := insertActionLog(ctx, tx, actionLogInput{
 		ActorUserID:   decision.ActorUserID,
@@ -273,6 +281,15 @@ func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible b
 		}
 		if visible && scanStatus != scanStatusClean {
 			return ErrCourseFileNotClean
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE course.file_report r SET resolved_at = NULL, resolver_user_id = NULL
+			FROM course.file f
+			WHERE f.id = $1 AND r.file_id = f.id AND r.resolved_at = f.reviewed_at
+			  AND NOT EXISTS (
+				SELECT 1 FROM course.file_report newer
+				WHERE newer.file_id = r.file_id AND newer.session_id = r.session_id AND newer.resolved_at IS NULL)`, fileID); err != nil {
+			return err
 		}
 		if err := tx.QueryRow(ctx, `
 			UPDATE course.file
@@ -405,7 +422,7 @@ func buildCourseFileIDsQuery(opts ListCourseFileOptions) (string, []any) {
 	}
 
 	if opts.NeedsAttention {
-		add("cf.reviewed = false")
+		add("(cf.reviewed = false OR " + hasOpenReportSQL + ")")
 	}
 	if opts.Visible != nil {
 		add(fmt.Sprintf("cf.visible = %s", nextArg(*opts.Visible)))
@@ -471,6 +488,11 @@ func buildCourseFileIDsQuery(opts ListCourseFileOptions) (string, []any) {
 	addTimeMin("cf.reviewed_at", opts.ReviewedFrom)
 	addTimeMax("cf.reviewed_at", opts.ReviewedTo)
 
+	orderBy := courseFileListOrderBy(opts.Sort)
+	if opts.NeedsAttention {
+		orderBy = hasOpenReportSQL + " DESC, " + orderBy
+	}
+
 	where := "TRUE"
 	if len(conditions) > 0 {
 		where = strings.Join(conditions, "\n\t\t\tAND ")
@@ -497,7 +519,7 @@ func buildCourseFileIDsQuery(opts ListCourseFileOptions) (string, []any) {
 		SELECT files.id
 		FROM matching_files files
 		JOIN selected_groups groups ON groups.group_id = files.group_id
-		ORDER BY groups.first_position, files.queue_position`, courseFileListOrderBy(opts.Sort), where)
+		ORDER BY groups.first_position, files.queue_position`, orderBy, where)
 
 	// Paginate metadata groups rather than uploads so a duplicate set cannot be
 	// split at the page boundary. Filters still apply to individual uploads.
@@ -592,6 +614,9 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 	if err := db.attachCourseFileActions(ctx, ids, filesByID); err != nil {
 		return nil, err
 	}
+	if err := db.attachCourseFileReports(ctx, ids, filesByID); err != nil {
+		return nil, err
+	}
 
 	files := make([]v1.AdminCourseFileSummary, 0, len(ids))
 	for _, id := range ids {
@@ -600,6 +625,32 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 		}
 	}
 	return files, nil
+}
+
+func (db *AdminDB) attachCourseFileReports(ctx context.Context, ids []int64, filesByID map[int64]*v1.AdminCourseFileSummary) error {
+	rows, err := db.db.Pool.Query(ctx, `
+		SELECT file_id, reason, details, created_at
+		FROM course.file_report
+		WHERE file_id = ANY($1::bigint[]) AND resolved_at IS NULL
+		ORDER BY created_at DESC`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			fileID int64
+			report v1.AdminCourseFileReport
+		)
+		if err := rows.Scan(&fileID, &report.Reason, &report.Details, &report.CreatedAt); err != nil {
+			return err
+		}
+		if file, ok := filesByID[fileID]; ok {
+			file.OpenReports = append(file.OpenReports, report)
+		}
+	}
+	return rows.Err()
 }
 
 func (db *AdminDB) attachCourseFileActions(ctx context.Context, ids []int64, filesByID map[int64]*v1.AdminCourseFileSummary) error {
@@ -655,6 +706,9 @@ func (db *AdminDB) attachCourseFileActions(ctx context.Context, ids []int64, fil
 }
 
 const scanStatusClean = "clean"
+
+// hasOpenReportSQL expects course.file to be aliased as cf.
+const hasOpenReportSQL = "EXISTS (SELECT 1 FROM course.file_report r WHERE r.file_id = cf.id AND r.resolved_at IS NULL)"
 
 // courseFileScanColumns expects course.file to be aliased as cf.
 const courseFileScanColumns = `

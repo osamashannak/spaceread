@@ -101,6 +101,26 @@ export const uploadFile = async (fileName: string, file: File, courseTag: string
     return apiSuccess(undefined);
 }
 
+export const reportFile = async (fileId: number, reason: string, details: string): Promise<ApiResult> => {
+    let response;
+
+    try {
+        response = await fetch(HOST + "/course/report", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                ...csrfHeader()
+            },
+            body: JSON.stringify({file_id: String(fileId), reason, details}),
+            credentials: "include"
+        });
+    } catch {
+        return apiFailure(undefined, "default");
+    }
+
+    return response.ok ? apiSuccess(undefined) : apiFailure(response, "default");
+}
+
 export const getDownloadLink = (fileId: number) => {
     return HOST + "/course/download?fileId=" + fileId;
 }

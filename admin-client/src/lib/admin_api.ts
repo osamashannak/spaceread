@@ -644,6 +644,12 @@ export type AdminCourseFileScan = {
     duplicate_count: number;
 };
 
+export type AdminCourseFileReport = {
+    reason: string;
+    details?: string;
+    created_at: string;
+};
+
 export type AdminCourseFileSummary = {
     id: string;
     name: string;
@@ -664,6 +670,7 @@ export type AdminCourseFileSummary = {
     blob_name: string;
     url?: string;
     scan: AdminCourseFileScan;
+    open_reports?: AdminCourseFileReport[];
     action_history?: AdminModerationAction[];
 };
 
@@ -1048,6 +1055,11 @@ export async function getAdminCourseFileLink(fileId: string, mode: "preview" | "
     return adminFetch<{ url: string; expires_at: string }>(`/course-files/${encodeURIComponent(fileId)}/link?mode=${mode}`);
 }
 
+export async function getAdminCourseFileContent(fileId: string) {
+    const response = await adminRequest(`/course-files/${encodeURIComponent(fileId)}/content`);
+    return response.arrayBuffer();
+}
+
 export async function getAdminReviewReply(replyId: string, signal?: AbortSignal) {
     return adminFetch<AdminReviewReplyResponse>(`/review-replies/${encodeURIComponent(replyId)}`, {signal});
 }
@@ -1176,6 +1188,16 @@ export async function setReviewAttachmentVisibility(
 }
 
 async function adminFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await adminRequest(path, init);
+
+    if (response.status === 204) {
+        return undefined as T;
+    }
+
+    return response.json() as Promise<T>;
+}
+
+async function adminRequest(path: string, init: RequestInit = {}) {
     const method = init.method || "GET";
     const headers = new Headers(init.headers);
 
@@ -1204,11 +1226,7 @@ async function adminFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
         throw await apiError(response);
     }
 
-    if (response.status === 204) {
-        return undefined as T;
-    }
-
-    return response.json() as Promise<T>;
+    return response;
 }
 
 async function apiError(response: Response) {

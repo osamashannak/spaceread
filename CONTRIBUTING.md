@@ -118,6 +118,18 @@ It needs about 4 GB of memory, the usual `DB_*`, `AZURE_STORAGE_*` and `MATERIAL
 
 Two tests need real services and are skipped unless `TEST_DATABASE_URL` (a migrated, disposable database) or `TEST_CLAMD_ADDRESS` is set.
 
+### Reports
+
+Students can report a public file. Reported files move to the top of the admin queue, and a file is hidden automatically once people on three different network addresses have open reports on it. Any decision on the file closes its reports.
+
+### Weekly email
+
+`services/cmd/filedigest` emails a summary of files that need a decision, and sends nothing when there are none. It runs weekly on Cloud Run and needs the `DB_*` variables plus:
+
+- `DIGEST_EMAIL_TO`: who gets the email.
+- `DIGEST_AWS_REGION`: the Amazon SES region.
+- `DIGEST_AWS_ROLE_ARN`: an AWS role that trusts the job's Google service account and may only send email. No AWS keys are stored.
+
 ## Database Migrations
 
 Database migrations live in `services/migrations/` and are run through the Go helper in `services/cmd/migrate`.

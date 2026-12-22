@@ -28,7 +28,11 @@ func New(ctx context.Context, cfg *aws.Config, fromEmail string) (*Client, error
 	if err != nil {
 		return nil, err
 	}
+	return NewFromConfig(awsCfg, fromEmail)
+}
 
+// NewFromConfig uses the region and credentials in awsCfg as they are.
+func NewFromConfig(awsCfg aws.Config, fromEmail string) (*Client, error) {
 	t, err := template.ParseFS(templateFS, "templates/verification.html")
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse email template: %w", err)
@@ -39,6 +43,22 @@ func New(ctx context.Context, cfg *aws.Config, fromEmail string) (*Client, error
 		fromEmail: fromEmail,
 		tmpl:      t,
 	}, nil
+}
+
+// Send sends one email. html must already be escaped.
+func (c *Client) Send(ctx context.Context, toEmail, subject, html, text string) error {
+	_, err := c.sesClient.SendEmail(ctx, &sesv2.SendEmailInput{
+		FromEmailAddress: aws.String(c.fromEmail),
+		Destination:      &types.Destination{ToAddresses: []string{toEmail}},
+		Content: &types.EmailContent{Simple: &types.Message{
+			Subject: &types.Content{Data: aws.String(subject), Charset: aws.String("UTF-8")},
+			Body: &types.Body{
+				Html: &types.Content{Data: aws.String(html), Charset: aws.String("UTF-8")},
+				Text: &types.Content{Data: aws.String(text), Charset: aws.String("UTF-8")},
+			},
+		}},
+	})
+	return err
 }
 
 func (c *Client) GenerateOTP() (string, error) {

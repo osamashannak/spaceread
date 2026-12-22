@@ -29,3 +29,9 @@ type File struct {
 	DownloadCount int    `json:"download_count"`
 	CreatedAt     string `json:"created_at"`
 }
+
+type CourseFileReportRequest struct {
+	FileID  string `json:"file_id" required:"true"`
+	Reason  string `json:"reason" required:"true"`
+	Details string `json:"details"`
+}

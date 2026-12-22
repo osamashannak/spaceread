@@ -20,14 +20,16 @@ func New(db *database.DB) *ScanDB {
 	return &ScanDB{db: db}
 }
 
-// UnscannedFiles puts public files first, then the review queue, then files
-// that were already rejected. Files that failed before go last.
+// UnscannedFiles puts reported files first, then other public files, then the
+// review queue, then files that were already rejected. Files that failed before go last.
 func (db *ScanDB) UnscannedFiles(ctx context.Context) ([]coursescan.File, error) {
 	return db.listFiles(ctx, `
 		SELECT id, name, blob_name, '', NULL::text
-		FROM course.file
+		FROM course.file f
 		WHERE scan_status = 'pending' AND vt_analysis_id IS NULL
-		ORDER BY scan_attempts, visible DESC, reviewed, created_at DESC`)
+		ORDER BY scan_attempts,
+			EXISTS (SELECT 1 FROM course.file_report r WHERE r.file_id = f.id AND r.resolved_at IS NULL) DESC,
+			visible DESC, reviewed, created_at DESC`)
 }
 
 func (db *ScanDB) AwaitingAnalysis(ctx context.Context) ([]coursescan.File, error) {

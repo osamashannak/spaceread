@@ -87,9 +87,9 @@ func (s *BlobStorage) CreateObject(ctx context.Context, name string, contentType
 	return err
 }
 
-// ReadObject returns a blob as a browser would save it: gzip content encoding
-// is removed. maxBytes applies to the decompressed size.
-func (s *BlobStorage) ReadObject(ctx context.Context, name string, maxBytes int64) ([]byte, error) {
+// OpenObject streams a blob as a browser would save it: gzip content encoding
+// is removed. The caller must close it.
+func (s *BlobStorage) OpenObject(ctx context.Context, name string) (io.ReadCloser, error) {
 	response, err := s.accountClient.DownloadStream(ctx, s.containerName, name, nil)
 	if err != nil {
 		if bloberror.HasCode(err, bloberror.BlobNotFound) {
@@ -97,19 +97,30 @@ func (s *BlobStorage) ReadObject(ctx context.Context, name string, maxBytes int6
 		}
 		return nil, fmt.Errorf("download blob: %w", err)
 	}
-	defer response.Body.Close()
 
 	// Go's HTTP transport may already have decompressed the body, in which case
 	// it also removes the Content-Encoding header.
-	var body io.Reader = response.Body
-	if response.ContentEncoding != nil && strings.EqualFold(*response.ContentEncoding, "gzip") {
-		decompressed, err := gzip.NewReader(response.Body)
-		if err != nil {
-			return nil, fmt.Errorf("decompress blob: %w", err)
-		}
-		defer decompressed.Close()
-		body = decompressed
+	if response.ContentEncoding == nil || !strings.EqualFold(*response.ContentEncoding, "gzip") {
+		return response.Body, nil
 	}
+	decompressed, err := gzip.NewReader(response.Body)
+	if err != nil {
+		response.Body.Close()
+		return nil, fmt.Errorf("decompress blob: %w", err)
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{decompressed, response.Body}, nil
+}
+
+// ReadObject reads a whole blob. maxBytes applies to the decompressed size.
+func (s *BlobStorage) ReadObject(ctx context.Context, name string, maxBytes int64) ([]byte, error) {
+	body, err := s.OpenObject(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
 
 	contents, err := io.ReadAll(io.LimitReader(body, maxBytes+1))
 	if err != nil {

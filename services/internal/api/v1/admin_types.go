@@ -637,7 +637,14 @@ type AdminCourseFileSummary struct {
 	BlobName             string                  `json:"blob_name"`
 	URL                  string                  `json:"url,omitempty"`
 	Scan                 AdminCourseFileScan     `json:"scan"`
+	OpenReports          []AdminCourseFileReport `json:"open_reports,omitempty"`
 	ActionHistory        []AdminModerationAction `json:"action_history,omitempty"`
+}
+
+type AdminCourseFileReport struct {
+	Reason    string    `json:"reason"`
+	Details   *string   `json:"details,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // AdminCourseFileScan is the result of the malware scan. Only files with

@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"context"
+	"io"
 	"net"
 	"net/http"
 	"time"
@@ -13,11 +15,58 @@ import (
 
 const courseFileLinkDuration = 15 * time.Minute
 
-// CourseFileLinkSigner creates short-lived signed links to stored course files.
-type CourseFileLinkSigner interface {
+// CourseFileStorage reads stored course files and creates short-lived signed
+// links to them.
+type CourseFileStorage interface {
 	GenerateInlineSASToken(blobName, fileName, contentType string, ipAddress net.IP, expiresOn time.Time) (string, error)
 	GenerateAttachmentSASToken(blobName, fileName string, ipAddress net.IP, expiresOn time.Time) (string, error)
 	FormatSASURL(blobName, queryParams string) string
+	OpenObject(ctx context.Context, name string) (io.ReadCloser, error)
+}
+
+// GetCourseFileContent streams a file's bytes for the review screen, which
+// draws PDF pages itself. Browsers can't scroll their own PDF viewer from a page.
+func (s *Server) GetCourseFileContent() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fileID, ok := parsePathID(w, r, "fileID")
+		if !ok {
+			return
+		}
+		if s.courseFileStorage == nil {
+			writeError(w, http.StatusServiceUnavailable, "file storage is not configured")
+			return
+		}
+		logger := logging.FromContext(r.Context())
+		file, err := s.db.GetCourseFile(r.Context(), fileID)
+		if err != nil {
+			logger.Errorf("failed to get course file %d for content: %v", fileID, err)
+			writeError(w, http.StatusInternalServerError, "failed to get course file")
+			return
+		}
+		if file == nil || file.BlobName == "" {
+			writeError(w, http.StatusNotFound, "course file not found")
+			return
+		}
+		body, err := s.courseFileStorage.OpenObject(r.Context(), file.BlobName)
+		if err != nil {
+			logger.Errorf("failed to open course file %d: %v", fileID, err)
+			writeError(w, http.StatusBadGateway, "failed to read course file")
+			return
+		}
+		defer body.Close()
+
+		// Never let a browser display an upload as part of this site.
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", "attachment")
+		w.Header().Set("Cache-Control", "no-store")
+		if _, err := io.Copy(w, body); err != nil {
+			if r.Context().Err() == nil {
+				logger.Errorf("failed to send course file %d: %v", fileID, err)
+			}
+			// Break the connection so a partial file isn't taken as complete.
+			panic(http.ErrAbortHandler)
+		}
+	})
 }
 
 // GetCourseFileLink returns a signed link for any course file, including hidden
@@ -35,7 +84,7 @@ func (s *Server) GetCourseFileLink() http.Handler {
 			writeError(w, http.StatusBadRequest, "mode must be preview or download")
 			return
 		}
-		if s.courseFileLinks == nil {
+		if s.courseFileStorage == nil {
 			writeError(w, http.StatusServiceUnavailable, "file storage is not configured")
 			return
 		}
@@ -61,9 +110,9 @@ func (s *Server) GetCourseFileLink() http.Handler {
 				writeError(w, http.StatusUnsupportedMediaType, "preview is only available for PDF, image, audio and video files")
 				return
 			}
-			query, err = s.courseFileLinks.GenerateInlineSASToken(file.BlobName, file.Name, contentType, ip, expiresOn)
+			query, err = s.courseFileStorage.GenerateInlineSASToken(file.BlobName, file.Name, contentType, ip, expiresOn)
 		} else {
-			query, err = s.courseFileLinks.GenerateAttachmentSASToken(file.BlobName, file.Name, ip, expiresOn)
+			query, err = s.courseFileStorage.GenerateAttachmentSASToken(file.BlobName, file.Name, ip, expiresOn)
 		}
 		if err != nil || query == "" {
 			logger.Errorf("failed to sign %s link for course file %d: %v", mode, fileID, err)
@@ -74,6 +123,6 @@ func (s *Server) GetCourseFileLink() http.Handler {
 		jsonutil.MarshalResponse(w, http.StatusOK, struct {
 			URL       string    `json:"url"`
 			ExpiresAt time.Time `json:"expires_at"`
-		}{URL: s.courseFileLinks.FormatSASURL(file.BlobName, query), ExpiresAt: expiresOn})
+		}{URL: s.courseFileStorage.FormatSASURL(file.BlobName, query), ExpiresAt: expiresOn})
 	})
 }

@@ -6,6 +6,7 @@ import styles from "../../styles/components/course/file.module.scss";
 import {getDownloadLink, getPreviewLink} from "../../api/course.ts";
 import {useModal} from "../provider/modal.tsx";
 import PdfPreviewModal from "../modal/pdf_preview_modal.tsx";
+import ReportFileModal from "../modal/report_file_modal.tsx";
 import ImagePreviewModal, {type PreviewKind} from "../modal/image_preview_modal.tsx";
 
 dayjs.extend(relativeTime);
@@ -101,6 +102,19 @@ export default function File(props: CourseFileAPI) {
                     {content}
                 </a>
             )}
+            <button
+                className={styles.reportButton}
+                type="button"
+                aria-label={`Report ${props.name}`}
+                aria-haspopup="dialog"
+                title="Report file"
+                onClick={() => modal.openModal(ReportFileModal, {fileId: props.id, fileName: props.name})}
+            >
+                <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
+                          d="M5 21V4h13l-2.5 4.5L18 13H5"/>
+                </svg>
+            </button>
         </article>
     );
 }
