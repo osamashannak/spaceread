@@ -44,7 +44,10 @@ export default function CoursePicker(props: CoursePickerProps) {
     const chips = useRef<HTMLUListElement>(null);
 
     // The newest course is at the end, which can be out of sight on phones.
-    useEffect(() => chips.current?.scrollTo?.({left: chips.current.scrollWidth, behavior: "smooth"}), [selected.length]);
+    useEffect(() => {
+        // Newer browsers return a promise here, which React would mistake for a cleanup function.
+        chips.current?.scrollTo?.({left: chips.current.scrollWidth, behavior: "smooth"});
+    }, [selected.length]);
 
     const searchIndex = useMemo(
         () => createSearchIndex(offered.courses.map(({tag, title}) => ({tag, name: title})), "course"),
