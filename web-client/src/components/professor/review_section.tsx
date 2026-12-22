@@ -7,6 +7,8 @@ import ReviewFilters from "./review_filters.tsx";
 import SortReviews from "./sort_reviews.tsx";
 import RelatedReviews from "./related_reviews.tsx";
 import {useListRefresh} from "../../lib/list_refresh.ts";
+import {useAppDispatch, useAppSelector} from "../../redux/hooks.ts";
+import {setFilter} from "../../redux/slice/professor_slice.ts";
 import {averageScore, countByStars, courseChoices, filterReviews, NO_FILTER, type ReviewFilter} from "../../lib/review_filters.ts";
 
 // Rendering hundreds of reviews at once makes every later tap slow on phones, so
@@ -31,7 +33,8 @@ export default function ReviewSection(props: {
     const totalCount = professorReviews.length;
     const relatedReviews = props.relatedReviews || [];
 
-    const [filter, setFilter] = useState<ReviewFilter>(NO_FILTER);
+    const dispatch = useAppDispatch();
+    const filter = useAppSelector((state) => state.professor.filter);
     const courses = useMemo(() => courseChoices(professorReviews), [professorReviews]);
     const starCounts = useMemo(() => countByStars(professorReviews), [professorReviews]);
     const reviews = useMemo(() => filterReviews(professorReviews, filter), [professorReviews, filter]);
@@ -52,14 +55,14 @@ export default function ReviewSection(props: {
 
     function changeFilter(next: ReviewFilter) {
         refresh();
-        setFilter(next);
+        dispatch(setFilter(next));
         setVisibleCount(REVIEWS_PAGE_SIZE);
     }
 
     // A review just posted must never be hidden by a filter.
     useEffect(() => {
-        if (postedReviewId) setFilter(NO_FILTER);
-    }, [postedReviewId]);
+        if (postedReviewId) dispatch(setFilter(NO_FILTER));
+    }, [dispatch, postedReviewId]);
 
     useEffect(() => {
         const marker = loadMoreRef.current;

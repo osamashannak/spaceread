@@ -1,13 +1,30 @@
-import {useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import styles from "../../styles/components/global/rating.module.scss";
 import {addRating, removeRating} from "../../api/professor.ts";
 import {collectReviewClientFingerprint} from "../../lib/browser_fingerprint.ts";
+import {useAppDispatch} from "../../redux/hooks.ts";
+import {rateReview} from "../../redux/slice/professor_slice.ts";
+
+const likedFrom = (self: string | null) => self === "like" ? true : self === "dislike" ? false : null;
 
 export default function ReviewRating(props: { id: string, likes: number, dislikes: number, self: string | null, restricted?: boolean }) {
 
-    const [liked, setLiked] = useState<boolean | null>(props.self === "like" ? true : props.self === "dislike" ? false : null);
+    const [liked, setLiked] = useState<boolean | null>(likedFrom(props.self));
+    const dispatch = useAppDispatch();
 
     const running = useRef(false);
+    const clicked = useRef(false);
+
+    // Fresh data can know about a vote from another device, but never about one given a moment ago.
+    useEffect(() => {
+        if (!clicked.current) setLiked(likedFrom(props.self));
+    }, [props.self]);
+
+    const vote = (next: boolean | null) => {
+        clicked.current = true;
+        setLiked(next);
+        dispatch(rateReview({reviewId: props.id, rated: next === null ? null : next ? "like" : "dislike"}));
+    };
 
     const onLikeClick = async () => {
         if (running.current) return;
@@ -16,7 +33,7 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
 
         // Remove Like
         if (liked) {
-            setLiked(null);
+            vote(null);
             await removeRating(props.id);
             running.current = false;
             return;
@@ -29,7 +46,7 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
             await removeRating(props.id);
         }
 
-        setLiked(true);
+        vote(true);
 
         const clientFingerprint = await fingerprintPromise.catch(() => undefined);
         await addRating(props.id, "like", clientFingerprint);
@@ -44,7 +61,7 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
 
         // Remove dislike
         if (liked === false) {
-            setLiked(null);
+            vote(null);
             await removeRating(props.id);
             running.current = false;
             return;
@@ -57,7 +74,7 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
             await removeRating(props.id);
         }
 
-        setLiked(false);
+        vote(false);
 
         const clientFingerprint = await fingerprintPromise.catch(() => undefined);
         await addRating(props.id, "dislike", clientFingerprint);

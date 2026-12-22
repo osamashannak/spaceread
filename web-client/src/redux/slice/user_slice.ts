@@ -1,4 +1,5 @@
 import {createSlice} from '@reduxjs/toolkit'
+import {savedPart} from "../../lib/saved_page.ts";
 
 interface UserState {
     id: string,
@@ -9,7 +10,8 @@ interface UserState {
 
 const initialState: UserState = {
     id: "",
-    username: "",
+    // Only so the name stays in place during a refresh. Whether they are still logged in is always asked again.
+    username: savedPart<string>("username") ?? "",
     role: "",
     status: "loading"
 }

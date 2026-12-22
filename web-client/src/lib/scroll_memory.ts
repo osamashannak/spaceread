@@ -45,6 +45,10 @@ export function useScrollMemory() {
     const {key} = useLocation();
 
     useLayoutEffect(() => {
+        // The router scrolls back one frame late, so the top of the page would flash by first.
+        const scrolled = positions[key];
+        if (!currentKey && scrolled) window.scrollTo(0, scrolled);
+
         currentKey = key;
     }, [key]);
 }

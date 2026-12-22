@@ -110,6 +110,11 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
         }
     }, [props.canReview]);
 
+    // Fresh data can say otherwise than the copy a refresh starts from.
+    useEffect(() => {
+        if (!reviewRef.current) setSubmitting((current) => current ? current : props.canReview ? false : null);
+    }, [props.canReview]);
+
     const professorCourseTags = useMemo(
         () => Array.from(new Set((props.courses || []).map(normalizeCourseTag).filter(Boolean))),
         [props.courses]

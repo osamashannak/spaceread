@@ -1,11 +1,12 @@
 import {createSlice} from "@reduxjs/toolkit";
+import {savedPart} from "../../lib/saved_page.ts";
 
 interface NotificationState {
     unreadCount: number;
 }
 
 const initialState: NotificationState = {
-    unreadCount: 0
+    unreadCount: savedPart<number>("unreadCount") ?? 0
 }
 
 export const notificationSlice = createSlice({

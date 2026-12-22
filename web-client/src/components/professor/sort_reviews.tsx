@@ -1,5 +1,4 @@
-import {useState} from "react";
-import {useDispatch} from "react-redux";
+import {useAppDispatch, useAppSelector} from "../../redux/hooks.ts";
 import styles from "../../styles/components/professor/review_list.module.scss";
 import {SORT_BY, sortReviews} from "../../redux/slice/professor_slice.ts";
 import Dropdown from "../dropdown.tsx";
@@ -10,14 +9,13 @@ const SORT_OPTIONS = [
 ];
 
 export default function SortReviews(props: { onSort?: () => void }) {
-    const [sort, setSort] = useState(SORT_BY.relevant);
-    const dispatch = useDispatch();
+    const sort = useAppSelector((state) => state.professor.sort);
+    const dispatch = useAppDispatch();
 
     return (
         <Dropdown label="Sort by" options={SORT_OPTIONS} value={sort} align="right"
                   buttonClassName={`${styles.chip} ${styles.sort}`}
                   onChange={(next) => {
-                      setSort(next);
                       props.onSort?.();
                       dispatch(sortReviews(next));
                   }}>

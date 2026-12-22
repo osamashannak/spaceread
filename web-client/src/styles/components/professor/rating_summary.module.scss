@@ -63,6 +63,10 @@
   }
 }
 
+.still .bar {
+  animation: none;
+}
+
 @keyframes grow {
   from {
     transform: scaleX(0);

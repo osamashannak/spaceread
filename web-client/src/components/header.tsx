@@ -12,7 +12,7 @@ export default function Header() {
     const [selected, setSelected] = useState<string>((window.location.pathname || "").toString().split('/')[1] || "");
     const dispatch = useAppDispatch();
     const username = useAppSelector(state => state.user.username);
-    const isAuthenticated = useAppSelector(state => state.user.status === "authenticated");
+    const isGuest = useAppSelector(state => state.user.status === "guest");
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
     const [loggingOut, setLoggingOut] = useState(false);
 
@@ -52,7 +52,7 @@ export default function Header() {
                         </svg>
                         <span className={styles.titleText}>SpaceRead</span>
                     </h1>
-                    {isAuthenticated && username && (
+                    {!isGuest && username && (
                         <div className={styles.accountStatus} title={`Logged in as ${username}`}>
                             <span>Logged in as</span>
                             <strong>{username}</strong>

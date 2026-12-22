@@ -3,11 +3,12 @@ import {useEffect, useRef, useState} from "react";
 import styles from "../styles/pages/professor.module.scss";
 import listStyles from "../styles/components/professor/review_list.module.scss";
 import {getProfessor} from "../api/professor.ts";
-import {useLocation, useParams} from "react-router-dom";
+import {useLocation, useNavigationType, useParams} from "react-router-dom";
 import Skeleton from "react-loading-skeleton";
 import 'react-loading-skeleton/dist/skeleton.css'
-import {useDispatch, useSelector} from "react-redux";
-import {clearProfessor, selectProfessor, setProfessor} from "../redux/slice/professor_slice.ts";
+import {useDispatch, useSelector, useStore} from "react-redux";
+import {clearProfessor, refreshProfessor, selectProfessor, setProfessor} from "../redux/slice/professor_slice.ts";
+import type {RootState} from "../redux/store.ts";
 import {ProfessorAPI, ProfessorHistory} from "../typed/professor.ts";
 import ReviewSkeleton from "../components/skeletons/review.tsx";
 import DisabledReviewForm from "../components/professor/disabled_review_form.tsx";
@@ -62,6 +63,12 @@ export default function Professor() {
     // The route email the API confirmed does not exist (404), so the page can be kept out of search results.
     const [missingEmail, setMissingEmail] = useState<string | null>(null);
 
+    const store = useStore<RootState>();
+    // A refresh, or the back button.
+    const isReturning = useNavigationType() === "POP";
+    // The professor whose page was complete from the start, so nothing on it should play its entrance.
+    const completeAtOnce = useRef(professorState.professor?.email.toLowerCase());
+
     const professor = professorState.professor as ProfessorAPI | undefined | null;
     const focusedReviewId = reviewIdFromHash(location.hash);
     const professorEmail = professor?.email ?? "";
@@ -75,7 +82,10 @@ export default function Professor() {
         }
 
         const ac = new AbortController();
-        dispatch(clearProfessor());
+        // Returning to the page that is still in memory: leave it up, and update it once fresh data is here.
+        const isShowing = isReturning
+            && store.getState().professor.professor?.email.toLowerCase() === email.toLowerCase();
+        if (!isShowing) dispatch(clearProfessor());
 
         const reqToken = Symbol("professor");
         latestReq.current = reqToken;
@@ -85,10 +95,12 @@ export default function Professor() {
                 const data = await getProfessor(email.toLowerCase(), ac);
                 if (ac.signal.aborted || latestReq.current !== reqToken) return;
                 setMissingEmail(data === null ? email : null);
-                dispatch(setProfessor(data));
+                dispatch(isShowing && data ? refreshProfessor(data) : setProfessor(data));
             } catch (err: any) {
                 if (err?.name === "AbortError" || ac.signal.aborted || latestReq.current !== reqToken) return;
                 setMissingEmail(null);
+                // Better the page as it was than none, when the connection is gone.
+                if (isShowing) return;
                 dispatch(setProfessor(null));
             }
         })();
@@ -96,6 +108,8 @@ export default function Professor() {
         return () => {
             ac.abort();
         }
+        // How the reader got here only matters at the moment they arrive.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dispatch, email]);
 
 
@@ -229,7 +243,8 @@ export default function Professor() {
                     <p className={styles.collegeName}>{professor.college}</p>
                 </div>
 
-                {reviews.length > 0 && <RatingSummary score={score} reviews={reviews}/>}
+                {reviews.length > 0 && <RatingSummary score={score} reviews={reviews}
+                                                      still={completeAtOnce.current === email?.toLowerCase()}/>}
             </section>
 
             <ReviewForm courses={professor.courses} courseOptions={professor.course_options}

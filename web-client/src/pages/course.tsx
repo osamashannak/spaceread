@@ -10,6 +10,7 @@ import PageMetadata from "../components/page_metadata.tsx";
 import {headingFromState} from "../lib/view_transition.ts";
 import {coursePageText} from "../lib/page_metadata_text.ts";
 import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
+import {savedPart, savePart} from "../lib/saved_page.ts";
 import FileSkeleton from "../components/skeletons/file.tsx";
 import FileUpload from "../components/course/file_upload.tsx";
 import File from "../components/course/file.tsx";
@@ -18,19 +19,24 @@ import File from "../components/course/file.tsx";
 // The least height a row of files takes up.
 const FILE_HEIGHT = 75;
 
+interface CourseResult {
+    tag: string | undefined;
+    course?: CourseAPI | null;
+}
+
 export default function Course() {
-    const [result, setResult] = useState<{
-        tag: string | undefined;
-        course: CourseAPI | undefined | null;
-    }>();
+    const [result, setResult] = useState(() => savedPart<CourseResult>("course"));
     const {tag} = useParams();
     const heading = headingFromState(useLocation().state);
     const rowsToKeepPlace = useRowsToKeepPlace(FILE_HEIGHT);
     const course = result && result.tag === tag ? result.course : undefined;
 
+    // A refresh starts from the files that were showing.
+    useEffect(() => savePart("course", () => course ? result : undefined), [course, result]);
+
     useEffect(() => {
         let active = true;
-        setResult({tag, course: undefined});
+        setResult((current) => current?.tag === tag ? current : {tag});
 
         if (!tag) {
             setResult({tag, course: null});
@@ -39,7 +45,8 @@ export default function Course() {
 
         getCourse(tag.toLowerCase()).then((course) => {
             if (active) {
-                setResult({tag, course});
+                // Without a connection, better the files as they were than none.
+                setResult((current) => course === undefined && current?.tag === tag ? current : {tag, course});
             }
         });
 

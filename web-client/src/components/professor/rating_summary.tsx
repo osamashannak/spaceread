@@ -3,7 +3,8 @@ import {countByStars, STAR_LEVELS} from "../../lib/review_filters.ts";
 import type {ReviewAPI} from "../../typed/professor.ts";
 import {pluralize} from "../../utils.tsx";
 
-export default function RatingSummary(props: { score: number, reviews: ReviewAPI[] }) {
+// The bars grow in, unless the summary was already on the screen before a refresh (`still`).
+export default function RatingSummary(props: { score: number, reviews: ReviewAPI[], still?: boolean }) {
     const total = props.reviews.length;
     const counts = countByStars(props.reviews);
     const recommend = Math.round((props.reviews.filter((review) => review.positive).length / total) * 100);
@@ -20,7 +21,7 @@ export default function RatingSummary(props: { score: number, reviews: ReviewAPI
                 <p className={styles.recommend}>{recommend}% recommend</p>
             </div>
 
-            <div className={styles.chart} role="img" aria-label={spread}>
+            <div className={`${styles.chart} ${props.still ? styles.still : ""}`} role="img" aria-label={spread}>
                 {STAR_LEVELS.map((stars) => (
                     <div key={stars} className={styles.row}>
                         <span>{stars}</span>

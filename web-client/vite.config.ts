@@ -4,6 +4,24 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 
 // https://vitejs.dev/config/
+
+// On a refresh, keeps the old page on the screen until the new one is complete, instead of an empty page for
+// a moment. Asking for the entry script a second time doesn't run it twice, it only makes drawing wait for it.
+// First visits don't wait, so a slow connection still shows the top bar early.
+const HOLD_ON_REFRESH = `<script>
+(function () {
+    try {
+        if (performance.getEntriesByType("navigation")[0].type === "navigate") return;
+        var script = document.createElement("script");
+        script.type = "module";
+        script.crossOrigin = "";
+        script.setAttribute("blocking", "render");
+        script.src = document.querySelector("script[type=module][src]").src;
+        document.head.appendChild(script);
+    } catch (e) {}
+})();
+</script>`;
+
 export default defineConfig(({ mode}) => {
   const env = loadEnv(mode, process.cwd());
   const professorProxyTarget = env.VITE_PROFESSOR_PROXY_TARGET || 'https://professor.api.spaceread.net';
@@ -35,6 +53,7 @@ export default defineConfig(({ mode}) => {
         transformIndexHtml(html) {
           return html
               .replace(/<link rel="modulepreload" crossorigin href="(.*)">/g, '<link rel="preload" as="script" crossorigin href="$1">')
+              .replace(/<script type="module" crossorigin src="[^"]*"><\/script>/, (entry) => entry + HOLD_ON_REFRESH)
         }
       },
 
