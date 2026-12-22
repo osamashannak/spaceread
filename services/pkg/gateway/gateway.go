@@ -249,9 +249,16 @@ func (g *Gateway) recoverDevelopmentSession(ctx context.Context, sessionId int64
 	return nil
 }
 
+// isBot reports whether a request comes from a crawler. Crawlers don't keep
+// cookies, so giving them sessions would save a new one on every request.
 func isBot(ua string) bool {
 	ua = strings.ToLower(ua)
-	return strings.Contains(ua, "googlebot") ||
+	// Most crawlers link to a page about themselves, like "+https://example.com/bot".
+	// Matching just "bot" would also catch students using Cubot phones.
+	return strings.Contains(ua, "+http") ||
+		strings.Contains(ua, "meta-external") ||
+		strings.Contains(ua, "bytespider") ||
+		strings.Contains(ua, "googlebot") ||
 		strings.Contains(ua, "bingbot") ||
 		strings.Contains(ua, "yandex") ||
 		strings.Contains(ua, "baiduspider") ||
