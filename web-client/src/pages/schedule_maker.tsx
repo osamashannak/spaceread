@@ -10,15 +10,11 @@ import PageMetadata from "../components/page_metadata.tsx";
 import PageTitle from "../components/page_title.tsx";
 import {estimateYear, type College, type Student} from "../lib/schedule/eligibility.ts";
 import {loadPlanner, savePlanner, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
+import {withFullTitles} from "../lib/schedule/titles.ts";
 import type {DegreeCatalog} from "../typed/degree.ts";
 import type {ScheduleCatalogAPI} from "../typed/schedule.ts";
 
-const STEPS: {step: PlannerStep; label: string}[] = [
-    {step: "setup", label: "About you"},
-    {step: "passed", label: "Passed"},
-    {step: "courses", label: "Courses"},
-    {step: "schedules", label: "Schedule"},
-];
+const STEPS: PlannerStep[] = ["setup", "passed", "courses", "schedules"];
 
 export default function ScheduleMaker() {
     const [state, setState] = useState(loadPlanner);
@@ -38,7 +34,7 @@ export default function ScheduleMaker() {
         Promise.all([getDegreeCatalog(), getScheduleCatalog()]).then(([degreeCatalog, catalog]) => {
             if (cancelled) return;
             setDegrees(degreeCatalog);
-            setOffered(catalog);
+            setOffered(catalog && degreeCatalog && withFullTitles(catalog, degreeCatalog));
             setFailed(!degreeCatalog || !catalog);
             if (catalog) {
                 // Courses picked for an earlier semester don't carry over.
@@ -69,10 +65,10 @@ export default function ScheduleMaker() {
         topRef.current?.scrollIntoView();
     };
 
-    // The passed courses step needs a degree to list courses from.
-    const steps = STEPS.filter(({step}) => step !== "passed" || degree);
     const step = !state.campus ? "setup" : state.step === "passed" && !degree ? "courses" : state.step;
-    const current = steps.findIndex((item) => item.step === step);
+    const current = STEPS.indexOf(step);
+    // The passed courses step needs a degree to list courses from.
+    const previous = STEPS[current - (step === "courses" && !degree ? 2 : 1)];
     const term = offered?.terms.find(({code}) => code === offered.term)?.name ?? "";
 
     return (
@@ -83,7 +79,7 @@ export default function ScheduleMaker() {
                 noIndex
             />
             <div className={styles.planner} ref={topRef}>
-                <PageTitle text="Schedule planner"/>
+                <div className={styles.pageTitle}><PageTitle text="Schedule planner"/></div>
 
                 {!degrees || !offered ? (
                     failed ? (
@@ -95,17 +91,14 @@ export default function ScheduleMaker() {
                     ) : <LoadingSuspense height={"400px"}/>
                 ) : (
                     <>
-                        <nav className={styles.steps} aria-label="Planner steps">
-                            {steps.map(({step: target, label}, index) => (
-                                <button key={target} type="button"
-                                        className={`${styles.step} ${index <= current ? styles.stepDone : ""}`}
-                                        aria-current={index === current ? "step" : undefined}
-                                        disabled={target !== "setup" && !state.campus || target === "schedules" && !state.selected.length}
-                                        onClick={() => goTo(target)}>
-                                    {label}
-                                </button>
-                            ))}
-                        </nav>
+                        <div className={styles.progress}>
+                            <button type="button" className={styles.back} aria-label="Back" disabled={!previous}
+                                    onClick={() => goTo(previous)}>←</button>
+                            <div className={styles.track} role="progressbar" aria-label="Progress" aria-valuemin={1}
+                                 aria-valuemax={STEPS.length} aria-valuenow={current + 1}>
+                                <span style={{width: `${(current + 1) / STEPS.length * 100}%`}}/>
+                            </div>
+                        </div>
 
                         <div key={step} className={styles.stepContent}>
                             {step === "setup" && (
@@ -120,8 +113,9 @@ export default function ScheduleMaker() {
                             )}
                             {step === "courses" && (
                                 <CoursesStep term={term} degree={degree} catalog={degrees} offered={offered} student={student}
-                                             passed={state.passed} selected={state.selected}
+                                             passed={state.passed} selected={state.selected} credits={state.credits}
                                              onChange={(selected) => update({selected})}
+                                             onCredits={(credits) => update({credits})}
                                              onNext={() => goTo("schedules")}/>
                             )}
                             {step === "schedules" && (

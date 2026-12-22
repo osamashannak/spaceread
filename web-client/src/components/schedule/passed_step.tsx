@@ -1,7 +1,7 @@
 import {useMemo} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
+import AnimatedNumber from "./animated_number.tsx";
 import {courseLevel} from "../../lib/schedule/needs.ts";
-import {plural} from "../../lib/schedule/format.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 
 type PassedStepProps = {
@@ -30,45 +30,41 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
         onChange(Array.from(next));
     };
 
+    const creditHours = listed.reduce((sum, tag) => sum + catalog.courses[tag][1], 0);
+
     return (
         <section className={styles.panel}>
-            <h2 className={styles.heading}>Which courses are done?</h2>
-            <p className={styles.intro}>
-                Tick what you've passed or are taking now. An older plan may differ a little.
-            </p>
+            <h2 className={styles.heading}>What's done already?</h2>
+            <p className={styles.intro}>Tap what you passed or are taking now.</p>
 
             {groups.map(({title, open, courses}) => {
                 const count = courses.filter((tag) => done.has(tag)).length;
                 const all = count === courses.length;
                 return (
                     <details key={title} className={styles.group} open={open}>
-                        <summary>
-                            <span>{title}</span>
-                            <span className={styles.count}>{count} of {courses.length}</span>
-                        </summary>
-                        <button type="button" className={styles.linkButton} onClick={() => toggle(courses, !all)}>
-                            {all ? "Untick all" : "Tick all"}
-                        </button>
-                        <ul className={styles.checkList}>
+                        <summary>{title}<span className={styles.count} data-active={count > 0}>{count}/{courses.length}</span></summary>
+                        <div className={styles.pills}>
+                            {courses.length > 1 && (
+                                <button type="button" className={styles.allPill} onClick={() => toggle(courses, !all)}>
+                                    {all ? "Clear" : "All of these"}
+                                </button>
+                            )}
                             {courses.map((tag) => (
-                                <li key={tag}>
-                                    <label className={styles.checkRow}>
-                                        <input type="checkbox" checked={done.has(tag)}
-                                               onChange={(event) => toggle([tag], event.target.checked)}/>
-                                        <span><strong>{tag}</strong> {catalog.courses[tag][0]}</span>
-                                    </label>
-                                </li>
+                                <button key={tag} type="button" className={styles.donePill} aria-pressed={done.has(tag)}
+                                        onClick={() => toggle([tag], !done.has(tag))}>
+                                    {catalog.courses[tag][0] || tag} <small>{tag}</small>
+                                </button>
                             ))}
-                        </ul>
+                        </div>
                     </details>
                 );
             })}
 
             <div className={styles.tray}>
-                <button type="button" className={styles.linkButton} onClick={onSkip}>Skip this</button>
                 <button type="button" className={styles.primaryButton} onClick={onNext}>
-                    {listed.length ? `Continue with ${plural(listed.length, "course")}` : "None yet, continue"}
+                    {listed.length ? <><AnimatedNumber value={creditHours}/> credits done, next</> : "Nothing yet, next"}
                 </button>
+                <button type="button" className={styles.linkButton} onClick={onSkip}>Skip this</button>
             </div>
         </section>
     );
@@ -98,7 +94,7 @@ function groupCourses(degree: Degree): CourseGroup[] {
 
     const requiredOnce = unseen(required);
     const yearOf = (tag: string) => Math.max(1, Math.min(4, courseLevel(tag)));
-    const names = ["", "First-year courses", "Second-year courses", "Third-year courses", "Fourth-year courses and up"];
+    const names = ["", "First year", "Second year", "Third year", "Fourth year and up"];
     const groups = [1, 2, 3, 4].map((level) => ({title: names[level], open: level <= 2, courses: requiredOnce.filter((tag) => yearOf(tag) === level)}));
     groups.splice(1, 0, {title: "General education", open: false, courses: unseen(general)});
     groups.push({title: "Electives", open: false, courses: unseen(electives)}, {title: "Concentrations", open: false, courses: unseen(tracks)});

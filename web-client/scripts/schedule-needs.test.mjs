@@ -68,7 +68,7 @@ const listed = (section) => section.courses.map(({ tag }) => tag);
 test('a new student sees everything, with what they can take first', () => {
   const sections = needs([]);
   assert.deepEqual(sections.map(({ kind }) => kind), ['required', 'general', 'general', 'choice', 'choice', 'track', 'free']);
-  const required = find(sections, 'Required for your major');
+  const required = find(sections, 'For your major');
   assert.deepEqual(listed(required), ['PRVT113', 'PRVT495', 'PRVT214', 'PRVT302']);
   assert.deepEqual(required.courses[2].missing, [['PRVT113']]);
   assert.equal(required.hoursLeft, 15);
@@ -78,7 +78,7 @@ test('a new student sees everything, with what they can take first', () => {
 
 test('passed courses are removed and lists that are done disappear', () => {
   const sections = needs(['PRVT113', 'PHI101', 'PUBL402', 'PUBL411', 'GEEM110', 'GEIT113']);
-  const required = find(sections, 'Required for your major');
+  const required = find(sections, 'For your major');
   assert.deepEqual(required.courses.filter(({ missing }) => !missing.length).map(({ tag }) => tag), ['PRVT214', 'PRVT495']);
   const choices = find(sections, 'General education choices');
   assert.equal(choices.hoursLeft, 3);
@@ -121,7 +121,7 @@ test('suggestions are ready to take, mixed, and leave out internships', () => {
 test('required lists with a few alternatives still count as required', () => {
   const engineering = { ...degree, groups: [{ title: 'College Requirements', blocks: [block('', 9, 'PRVT113', 'PRVT214', 'PRVT302', 'PUBL401')] }] };
   const list = (passed) => remainingNeeds({ degree: engineering, catalog, offered, student: {}, passed: new Set(passed) });
-  assert.deepEqual(list([]).map(({ title, hoursLeft }) => [title, hoursLeft]), [['Required for your major', 9]]);
+  assert.deepEqual(list([]).map(({ title, hoursLeft }) => [title, hoursLeft]), [['For your major', 9]]);
   assert.deepEqual(list(['PRVT113', 'PRVT214', 'PUBL401']), []);
 });
 

@@ -1,0 +1,21 @@
+@use "sass:list";
+
+// Each course keeps one color wherever it shows up: the solid one, its darker edge, and a light tint.
+$colors: (
+  0: (#0a74bd, #075a94, #e3f3fd),
+  1: (#c74a0a, #943505, #ffefe2),
+  2: (#16803c, #0f5f2c, #e4f7ea),
+  3: (#8038e0, #5f23ae, #f2e9fe),
+  4: (#d61f69, #a3144f, #fde8f0),
+  5: (#0f7c7c, #0a5c5c, #e0f5f4),
+  6: (#8f6a00, #6b4f00, #fbf2cf),
+  7: (#4655d6, #3340a8, #e9ebfe),
+);
+
+@each $index, $color in $colors {
+  .course[data-color="#{$index}"] {
+    --solid: #{list.nth($color, 1)};
+    --edge: #{list.nth($color, 2)};
+    --tint: #{list.nth($color, 3)};
+  }
+}

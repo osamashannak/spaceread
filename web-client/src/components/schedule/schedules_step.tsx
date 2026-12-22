@@ -1,16 +1,15 @@
-import {useEffect, useMemo, useState, type CSSProperties} from "react";
-import {Link} from "react-router-dom";
+import {useEffect, useMemo, useState} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
-import blockStyles from "../../styles/components/schedule/week_grid.module.scss";
 import {getScheduleSections} from "../../api/schedule.ts";
 import AnimatedNumber from "./animated_number.tsx";
+import ClassList from "./class_list.tsx";
+import Emoji from "./emoji.tsx";
+import RegisterList from "./register_list.tsx";
 import WeekGrid, {WeekGridLoading} from "./week_grid.tsx";
 import {describeChange} from "../../lib/schedule/changes.ts";
 import type {Choice} from "../../lib/schedule/choices.ts";
 import {creditLoadNote, type Student} from "../../lib/schedule/eligibility.ts";
-import {
-    DAY_NAMES, describeExam, describeMeetings, describeWeek, formatProfessor, listNames, plural, shortDay,
-} from "../../lib/schedule/format.ts";
+import {classId, DAY_NAMES, listNames, plural, shortDay} from "../../lib/schedule/format.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type UnmetPreference, type Warning} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
 import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../../typed/schedule.ts";
@@ -33,6 +32,8 @@ export default function SchedulesStep(props: SchedulesStepProps) {
     const [attempt, setAttempt] = useState(0);
     // What the last adjustment replaced, to show what it did.
     const [change, setChange] = useState<{before: Schedule; note?: string}>();
+
+    const titles = useMemo(() => new Map(offered.courses.map(({tag, title}) => [tag, title])), [offered]);
 
     useEffect(() => {
         let cancelled = false;
@@ -63,7 +64,7 @@ export default function SchedulesStep(props: SchedulesStepProps) {
     if (!plan) {
         return (
             <section className={styles.panel} aria-busy="true">
-                <h2 className={styles.heading}>Building your schedule…</h2>
+                <h2 className={styles.heading}>Building your week…</h2>
                 <WeekGridLoading/>
             </section>
         );
@@ -90,31 +91,32 @@ export default function SchedulesStep(props: SchedulesStepProps) {
                 </div>
             ))}
 
-            {conflict && <ConflictMessage conflict={conflict} onDrop={drop} onEdit={onEdit}/>}
+            {conflict && <ConflictMessage conflict={conflict} onDrop={drop}/>}
 
             {schedule && (
                 <>
-                    <h2 className={styles.heading}>{total === 1 ? "The only schedule that works" : "Your best schedule"}</h2>
+                    <h2 className={styles.heading}>{total === 1 ? "The only week that works" : "Here's your week"}</h2>
                     <p className={styles.result} aria-live={change ? "polite" : "off"}>
                         {change ? <span key={JSON.stringify(preferences)}>{change.note ?? describeChange(change.before, schedule)}</span>
-                            : total > 1 && <>Picked from <AnimatedNumber value={total} from={0}/>{total >= MAX_COUNT && "+"} that work</>}
+                            : total > 1 && <>The best of <AnimatedNumber value={total} from={0}/>{total >= MAX_COUNT && "+"} that fit</>}
                     </p>
                     <Adjustments preferences={preferences} onChange={adjust}/>
 
-                    <ScheduleDetails schedule={schedule} previous={change?.before} preferences={preferences} onPreferences={adjust}
-                                     updatedAt={offered.updated_at}/>
+                    <ScheduleDetails schedule={schedule} previous={change?.before} titles={titles} preferences={preferences}
+                                     onPreferences={adjust}/>
+                    <RegisterList schedule={schedule} updatedAt={offered.updated_at}/>
                 </>
             )}
 
-            <button type="button" className={styles.secondaryButton} onClick={onEdit}>Change courses</button>
+            <button type="button" className={styles.secondaryButton} onClick={onEdit}>Change my courses</button>
         </section>
     );
 }
 
-function ConflictMessage({conflict, onDrop, onEdit}: {conflict: Conflict; onDrop: (courses: string[]) => void; onEdit: () => void}) {
+function ConflictMessage({conflict, onDrop}: {conflict: Conflict; onDrop: (courses: string[]) => void}) {
     const {courses, fixes} = conflict;
     return (
-        <div className={styles.conflict}>
+        <div>
             <h2 className={styles.heading}>These courses don't fit together</h2>
             <p className={styles.intro}>
                 {courses.length === 2
@@ -124,33 +126,34 @@ function ConflictMessage({conflict, onDrop, onEdit}: {conflict: Conflict; onDrop
             </p>
             {fixes.slice(0, 4).map(({drop, total}) => (
                 <button key={drop.join()} type="button" className={styles.fixButton} onClick={() => onDrop(drop)}>
-                    <strong>Drop {listNames(drop)}</strong>
-                    <span>{total >= MAX_COUNT ? `${MAX_COUNT.toLocaleString("en")}+ schedules` : plural(total, "schedule")}</span>
+                    Drop {listNames(drop)}
+                    <small>{total >= MAX_COUNT ? `${MAX_COUNT.toLocaleString("en")}+ ways` : plural(total, "way")} to fit the rest</small>
                 </button>
             ))}
-            <p className={styles.note}>Or <button type="button" className={styles.linkButton} onClick={onEdit}>swap it for another course</button></p>
         </div>
     );
 }
 
 function Adjustments({preferences, onChange}: {preferences: Preferences; onChange: (preferences: Preferences) => void}) {
     const toggles = [
-        {name: "avoidEarly", label: "No early starts"},
-        {name: "bestProfessors", label: "Best professors"},
-        {name: "fewerDays", label: "Fewer days"},
+        {name: "avoidEarly", label: "No early starts", emoji: "1f634"},
+        {name: "bestProfessors", label: "Best professors", emoji: "2b50"},
+        {name: "fewerDays", label: "Fewer days", emoji: "1f3d6"},
     ] as const;
     return (
         <div className={styles.adjustments} role="group" aria-label="Adjust">
-            {toggles.map(({name, label}) => (
+            {toggles.map(({name, label, emoji}) => (
                 <button key={name} type="button" className={styles.adjustment} aria-pressed={Boolean(preferences[name])}
-                        onClick={() => onChange({...preferences, [name]: !preferences[name]})}>{label}</button>
+                        onClick={() => onChange({...preferences, [name]: !preferences[name]})}><Emoji code={emoji}/>{label}</button>
             ))}
-            <select className={styles.adjustment} aria-label="Day off" data-active={preferences.dayOff !== undefined}
-                    value={preferences.dayOff ?? ""}
-                    onChange={(event) => onChange({...preferences, dayOff: event.target.value ? Number(event.target.value) : undefined})}>
-                <option value="">Day off ▾</option>
-                {[1, 2, 3, 4, 5].map((day) => <option key={day} value={day}>{shortDay(day)} off</option>)}
-            </select>
+            <label className={styles.adjustment} data-active={preferences.dayOff !== undefined}>
+                <Emoji code="1f6cb"/>
+                <select aria-label="Day off" value={preferences.dayOff ?? ""}
+                        onChange={(event) => onChange({...preferences, dayOff: event.target.value ? Number(event.target.value) : undefined})}>
+                    <option value="">Day off</option>
+                    {[1, 2, 3, 4, 5].map((day) => <option key={day} value={day}>{shortDay(day)} off</option>)}
+                </select>
+            </label>
         </div>
     );
 }
@@ -158,17 +161,15 @@ function Adjustments({preferences, onChange}: {preferences: Preferences; onChang
 type ScheduleDetailsProps = {
     schedule: Schedule;
     previous: Schedule | undefined;
+    titles: Map<string, string>;
     preferences: Preferences;
     onPreferences: (preferences: Preferences, note?: string) => void;
-    updatedAt: string;
 };
 
-function ScheduleDetails({schedule, previous, preferences, onPreferences, updatedAt}: ScheduleDetailsProps) {
-    const {choices, creditHours, averageScore, reviewedCourses, warnings, unmetPreferences, backups} = schedule;
+function ScheduleDetails({schedule, previous, titles, preferences, onPreferences}: ScheduleDetailsProps) {
+    const {choices, creditHours, days, averageScore, warnings, unmetPreferences} = schedule;
     const load = creditLoadNote(creditHours);
     const kept = preferences.keepProfessors ?? {};
-
-    const before = new Map(previous?.choices.map((choice) => [choice.course, choice.main.crn]));
 
     const keep = (choice: Choice) => {
         const {[choice.course]: current, ...others} = kept;
@@ -179,16 +180,20 @@ function ScheduleDetails({schedule, previous, preferences, onPreferences, update
         );
     };
 
+    const showClass = (course: string) => {
+        const element = document.getElementById(classId(course));
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        element?.scrollIntoView({behavior: still ? "auto" : "smooth", block: "center"});
+        element?.animate([{backgroundColor: "#e0f3fd"}, {backgroundColor: "#e0f3fd", offset: 0.5}, {}], 1600);
+    };
+
     return (
         <>
-            <div className={styles.summary}>
-                <strong>{describeWeek(schedule)}</strong>
-                <span>
-                    {plural(creditHours, "credit")}
-                    {averageScore !== null && <> · Professors average <AnimatedNumber value={averageScore} decimals={1}/>/5</>}
-                    {averageScore !== null && reviewedCourses < choices.length && ` (${reviewedCourses} of ${choices.length} rated)`}
-                </span>
-            </div>
+            <dl className={styles.stats}>
+                <div><dd><AnimatedNumber value={days.length}/></dd><dt>{days.length === 1 ? "day" : "days"} on campus</dt></div>
+                <div><dd><AnimatedNumber value={creditHours}/></dd><dt>{creditHours === 1 ? "credit" : "credits"}</dt></div>
+                {averageScore !== null && <div><dd><AnimatedNumber value={averageScore} decimals={1}/> ★</dd><dt>professors</dt></div>}
+            </dl>
 
             {unmetPreferences.length > 0 && (
                 <p className={styles.warningBox}>This is the closest we could get. {unmetPreferences.map((unmet) => describeUnmet(unmet, choices, preferences)).join(" ")}</p>
@@ -197,19 +202,9 @@ function ScheduleDetails({schedule, previous, preferences, onPreferences, update
                 <p key={describeWarning(warning)} className={styles.warningBox}>{describeWarning(warning)}</p>
             ))}
 
-            <WeekGrid schedule={schedule} previous={previous}/>
-
-            <ul className={styles.sections}>
-                {choices.map((choice, index) => (
-                    // A new key replays the animation when the section changes.
-                    <li key={`${choice.course} ${choice.main.crn}`} data-color={index % 8} style={{"--order": index} as CSSProperties}
-                        className={`${styles.section} ${blockStyles.colored} ${previous && before.get(choice.course) !== choice.main.crn ? styles.changed : ""}`}>
-                        <ChoiceDetails choice={choice} kept={kept[choice.course] === choice.professor} onKeep={() => keep(choice)}
-                                       warnings={warnings.filter((warning) => "course" in warning && warning.course === choice.course)}/>
-                        {backups[choice.course] && <Backup choice={backups[choice.course]}/>}
-                    </li>
-                ))}
-            </ul>
+            <WeekGrid schedule={schedule} titles={titles} previous={previous} onSelect={showClass}/>
+            <ClassList schedule={schedule} titles={titles} previous={previous} kept={kept} onKeep={keep}
+                       notes={(course) => warnings.filter((warning) => "course" in warning && warning.course === course).map(describeWarning)}/>
 
             {load && (
                 <p className={styles.note}>
@@ -218,70 +213,7 @@ function ScheduleDetails({schedule, previous, preferences, onPreferences, update
                         : "More than 19 credits usually needs approval."}
                 </p>
             )}
-            <div className={styles.register}>
-                <h3>When registration opens for you</h3>
-                <p>Open <strong>Plans</strong> in UAEU registration, press <strong>View Sections</strong> on each course, add the section above, then <strong>Submit</strong>. If it's full, use the backup.</p>
-                <p className={styles.note}>
-                    Seats and times were copied from UAEU {describeAge(updatedAt)}. Check your degree plan and prerequisites before you register.
-                </p>
-            </div>
         </>
-    );
-}
-
-function ChoiceDetails({choice, kept, onKeep, warnings}: {choice: Choice; kept: boolean; onKeep: () => void; warnings: Warning[]}) {
-    const {main, sections, score} = choice;
-    const exam = describeExam(main);
-    const teacher = main.instructors.find(({is_primary}) => is_primary) ?? main.instructors[0];
-
-    return (
-        <>
-            <h3 className={styles.sectionTitle}><strong>{choice.course}</strong> {main.title}</h3>
-            {sections.map((section) => (
-                <div key={section.crn} className={styles.sectionLine}>
-                    {describeMeetings(section).map(({days, times, room}) => (
-                        <span key={days + times}>{days} · {times}{room && ` · ${room}`}</span>
-                    ))}
-                    <span className={styles.note}>
-                        {section === main ? "Section" : "Lab"} {section.sequence}
-                        {section.campus === "Co-Education Classes" && !choice.campus && " · Co-ed"} · CRN {section.crn}
-                        {section.seats_available > 0 && ` · ${plural(section.seats_available, "seat")} left`}
-                    </span>
-                </div>
-            ))}
-            <div className={styles.professor}>
-                {teacher ? (
-                    <>
-                        {teacher.professor_email
-                            ? <Link to={`/professor/${teacher.professor_email}`}>{formatProfessor(teacher.name)}</Link>
-                            : <span>{formatProfessor(teacher.name)}</span>}
-                        <span className={styles.note}>
-                            {score !== null ? `${score.toFixed(1)}/5 from ${plural(teacher.review_count, "review")}` : "No reviews yet"}
-                        </span>
-                        <button type="button" className={styles.linkButton} aria-pressed={kept} onClick={onKeep}>{kept ? "Keeping ✓" : "Keep professor"}</button>
-                    </>
-                ) : <span className={styles.note}>Professor not announced</span>}
-            </div>
-            {exam && <span className={styles.note}>Final exam: {exam}</span>}
-            {warnings.map((warning) => <span key={warning.type} className={styles.warningText}>{describeWarning(warning)}</span>)}
-        </>
-    );
-}
-
-function Backup({choice}: {choice: Choice}) {
-    const {main, sections, score} = choice;
-    const teacher = main.instructors.find(({is_primary}) => is_primary) ?? main.instructors[0];
-    const times = sections.flatMap(describeMeetings).map(({days, times: hours}) => `${days} ${hours}`).join(" and ");
-    return (
-        <details className={styles.backup}>
-            <summary>Backup if it's full: section {main.sequence}</summary>
-            <span>{times || "No set time"}</span>
-            <span className={styles.note}>
-                CRN {sections.map(({crn}) => crn).join(" + ")}
-                {teacher && ` · ${formatProfessor(teacher.name)}`}
-                {score !== null && ` · ${score.toFixed(1)}/5`}
-            </span>
-        </details>
     );
 }
 
@@ -313,13 +245,4 @@ function describeUnmet(preference: UnmetPreference, choices: Choice[], {dayOff}:
         case "professor":
             return `The ${preference.course} professor you kept doesn't fit.`;
     }
-}
-
-function describeAge(updatedAt: string): string {
-    const minutes = Math.max(0, Math.round((Date.now() - new Date(updatedAt).getTime()) / 60_000));
-    if (minutes < 60) {
-        return minutes < 2 ? "just now" : `${minutes} minutes ago`;
-    }
-    const hours = Math.round(minutes / 60);
-    return hours < 48 ? `${plural(hours, "hour")} ago` : `${Math.round(hours / 24)} days ago`;
 }

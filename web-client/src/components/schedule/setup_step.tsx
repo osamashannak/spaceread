@@ -1,20 +1,25 @@
+import {useState} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
+import Emoji from "./emoji.tsx";
 import type {PlannerState} from "../../lib/schedule/storage.ts";
 import type {Degree} from "../../typed/degree.ts";
 
-const COLLEGE_NAMES: Record<string, string> = {
-    agriculture: "Agriculture and Veterinary Medicine",
-    business: "Business and Economics",
-    computing: "Computing and Information Technology",
-    education: "Education",
-    engineering: "Engineering",
-    humanities: "Humanities and Social Sciences",
-    law: "Law",
-    medicine: "Medicine and Health Sciences",
-    science: "Science",
-};
+const STUDENTS = [
+    {campus: "female", label: "Female student", emoji: "1f469-200d-1f393"},
+    {campus: "male", label: "Male student", emoji: "1f468-200d-1f393"},
+] as const;
 
-const STUDENTS = [{campus: "female", label: "Female student"}, {campus: "male", label: "Male student"}] as const;
+const COLLEGES = [
+    {college: "business", name: "Business", emoji: "1f4bc"},
+    {college: "computing", name: "IT", emoji: "1f4bb"},
+    {college: "engineering", name: "Engineering", emoji: "2699"},
+    {college: "science", name: "Science", emoji: "1f52c"},
+    {college: "medicine", name: "Health", emoji: "1fa7a"},
+    {college: "law", name: "Law", emoji: "2696"},
+    {college: "humanities", name: "Humanities", emoji: "1f4da"},
+    {college: "education", name: "Education", emoji: "1f34e"},
+    {college: "agriculture", name: "Agriculture", emoji: "1f331"},
+];
 
 type SetupStepProps = {
     term: string;
@@ -26,36 +31,61 @@ type SetupStepProps = {
 };
 
 export default function SetupStep({term, degrees, state, onChange, onNext, onSkip}: SetupStepProps) {
-    const colleges = Object.entries(COLLEGE_NAMES)
-        .map(([college, name]) => ({name, degrees: degrees.filter((degree) => degree.college === college)}))
-        .filter((group) => group.degrees.length);
+    const [college, setCollege] = useState(() => degrees.find(({id}) => id === state.degree)?.college);
+    const chosen = COLLEGES.find((option) => option.college === college);
+    const majors = degrees.filter((degree) => degree.college === college);
+
+    const pickCollege = (next: string | undefined) => {
+        setCollege(next);
+        const options = degrees.filter((degree) => degree.college === next);
+        // Some colleges only have one degree, so there is nothing left to pick.
+        onChange({degree: options.length === 1 ? options[0].id : null});
+    };
 
     return (
         <section className={styles.panel}>
-            <h2 className={styles.heading}>Plan your {term} schedule</h2>
-            <fieldset className={styles.fieldset}>
-                <legend className={styles.label}>I'm a</legend>
-                <div className={styles.segments}>
-                    {STUDENTS.map(({campus, label}) => (
-                        <button key={campus} type="button" className={styles.segment} aria-pressed={state.campus === campus}
-                                onClick={() => onChange({campus})}>{label}</button>
-                    ))}
-                </div>
-            </fieldset>
+            <h2 className={styles.heading}>Let's build your {term}</h2>
 
-            <label className={styles.label} htmlFor="planner-degree">Your major</label>
-            <select id="planner-degree" className={styles.select} value={state.degree ?? ""}
-                    onChange={(event) => onChange({degree: event.target.value || null})}>
-                <option value="">Choose your major</option>
-                {colleges.map((college) => (
-                    <optgroup key={college.name} label={college.name}>
-                        {college.degrees.map(({id, name}) => <option key={id} value={id}>{shortDegreeName(name)}</option>)}
-                    </optgroup>
+            <div className={styles.pair} role="group" aria-label="I'm a">
+                {STUDENTS.map(({campus, label, emoji}) => (
+                    <button key={campus} type="button" className={styles.bigTile} aria-pressed={state.campus === campus}
+                            onClick={() => onChange({campus})}>
+                        <Emoji code={emoji} size={48}/>{label}
+                    </button>
                 ))}
-            </select>
+            </div>
 
-            <button type="button" className={styles.primaryButton} disabled={!state.campus || !state.degree} onClick={onNext}>Continue</button>
-            <button type="button" className={styles.skipButton} disabled={!state.campus} onClick={onSkip}>I already know my courses</button>
+            {state.campus && (
+                <div className={styles.reveal}>
+                    <h3 className={styles.question}>What do you study?</h3>
+                    {chosen ? (
+                        <button type="button" className={styles.chosen} data-active="true" onClick={() => pickCollege(undefined)}>
+                            <Emoji code={chosen.emoji} size={28}/>{chosen.name}<span>Change</span>
+                        </button>
+                    ) : (
+                        <div className={styles.colleges}>
+                            {COLLEGES.map(({college: value, name, emoji}) => (
+                                <button key={value} type="button" className={styles.bigTile} onClick={() => pickCollege(value)}>
+                                    <Emoji code={emoji} size={32}/>{name}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    {chosen && (
+                        <div className={styles.pills} role="group" aria-label="Major">
+                            {majors.map(({id, name}) => (
+                                <button key={id} type="button" className={styles.pill} aria-pressed={state.degree === id}
+                                        onClick={() => onChange({degree: id})}>{shortDegreeName(name)}</button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <div className={styles.tray}>
+                <button type="button" className={styles.primaryButton} disabled={!state.campus || !state.degree} onClick={onNext}>Let's go</button>
+                <button type="button" className={styles.linkButton} disabled={!state.campus} onClick={onSkip}>I already know my courses</button>
+            </div>
         </section>
     );
 }

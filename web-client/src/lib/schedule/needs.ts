@@ -75,7 +75,7 @@ export function remainingNeeds({degree, catalog, offered, student, passed}: Need
             const all = block.all && !group.shared;
             const kind = free ? "free" : group.track ? "track" : general ? "general" : all ? "required" : "choice";
             const title = free ? "Free electives"
-                : kind === "required" ? "Required for your major"
+                : kind === "required" ? "For your major"
                     : kind === "general" ? (all ? "General education" : "General education choices")
                         : [group.title, group.shared ? "" : block.title].filter(Boolean).join(": ");
             let section = sections.get(title);

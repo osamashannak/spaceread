@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planSchedule } from '../src/lib/schedule/planner.ts';
 import { creditLoadNote, describeYears, estimateYear, likelyRestriction } from '../src/lib/schedule/eligibility.ts';
+import { pickFittingCourses } from '../src/lib/schedule/suggest.ts';
 import { fairScore } from '../src/lib/schedule/choices.ts';
+import { describeChange } from '../src/lib/schedule/changes.ts';
+import { courseColors, describeMeetings, inWeekOrder } from '../src/lib/schedule/format.ts';
+import { fullTitle } from '../src/lib/schedule/titles.ts';
 
 const DAYS = { Su: 0, Mo: 1, Tu: 2, We: 3, Th: 4, Fr: 5 };
 let nextCrn = 1;
@@ -273,4 +277,48 @@ test('credit hours outside the normal load are noted, never blocked', () => {
   assert.equal(creditLoadNote(19), null);
   assert.equal(creditLoadNote(21), 'above_normal');
   assert.equal(plan([section('LAW401', 'MoWe 11:00-12:15')]).schedule.creditHours, 3);
+});
+
+test('an adjustment says what it moved', () => {
+  const sections = [
+    section('GEIS101', 'MoWe 08:00-09:15', { professor: 'a', score: 5 }),
+    section('GEIS101', 'MoWe 11:00-12:15', { professor: 'b', score: 2 }),
+    section('MATH105', 'TuTh 11:00-12:15', { professor: 'c', score: 5 }),
+    section('MATH105', 'TuTh 11:00-12:15', { professor: 'd', score: 4 }),
+  ];
+  const adjusted = (preferences) => describeChange(plan(sections).schedule, plan(sections, { preferences }).schedule);
+  assert.equal(adjusted({ avoidEarly: true }), 'Moved GEIS101');
+  assert.equal(adjusted({ keepProfessors: { MATH105: 'd@uaeu.ac.ae' } }), 'New section for MATH105, same times');
+  assert.equal(adjusted({ dayOff: 5 }), 'Already the best for that, nothing had to move');
+});
+
+test('shortened names are filled in, unless the code belongs to another course', () => {
+  assert.equal(fullTitle('Voluntary Src. of Obligation', 'Voluntary Sources of Obligation'), 'Voluntary Sources of Obligation');
+  assert.equal(fullTitle('Teaching Children with Severe', 'Assistive Technology Applications'), 'Teaching Children with Severe');
+  assert.equal(fullTitle('Internship II', ''), 'Internship II');
+  assert.equal(fullTitle('Internship II'), 'Internship II');
+});
+
+test('days with the same time and room are listed together', () => {
+  const split = section('MATH105', '', { meetings: [meeting('Th 10:00-11:50'), meeting('Tu 10:00-11:50'), meeting('Fr 08:00-08:50')] });
+  assert.deepEqual(describeMeetings(split).map(({ days, times }) => `${days} ${times}`), ['Tue, Thu 10:00 AM – 11:50 AM', 'Fri 8:00 AM – 8:50 AM']);
+});
+
+test('courses are listed in the order of the week, with those without a time last', () => {
+  const { schedule } = plan([section('A101', ''), section('B101', 'TuTh 08:00-09:15'), section('C101', 'MoWe 11:00-12:15'), section('D101', 'MoWe 09:30-10:45'), section('E101', '')]);
+  assert.deepEqual(inWeekOrder(schedule.choices).map(({ course }) => course), ['D101', 'C101', 'B101', 'A101', 'E101']);
+  assert.deepEqual([...courseColors(['C101', 'A101'])], [['A101', 0], ['C101', 1]]);
+});
+
+test('suggestions aim for the credits a student wants', () => {
+  const times = ['MoWe 09:30-10:45', 'MoWe 11:00-12:15', 'MoWe 14:00-15:15', 'TuTh 09:30-10:45', 'TuTh 11:00-12:15', 'TuTh 14:00-15:15', 'TuTh 15:30-16:45'];
+  const sections = times.map((time, i) => section(`C10${i}`, time, { credit_hours: i === 3 ? 4 : 3 }));
+  const courses = sections.map((s) => s.course_tag);
+  const pick = (target, selected = []) => pickFittingCourses(courses, sections, {}, selected, target);
+  assert.deepEqual(pick(9), ['C100', 'C101', 'C102']);
+  // The 4-credit course is skipped while something else fits exactly.
+  assert.deepEqual(pick(12), ['C100', 'C101', 'C102', 'C104']);
+  assert.deepEqual(pick(12, ['C103']), ['C103', 'C100', 'C101', 'C102']);
+  assert.equal(pick(18).length, 6);
+  assert.deepEqual(pick(3, ['C100', 'C101']), ['C100', 'C101']);
 });

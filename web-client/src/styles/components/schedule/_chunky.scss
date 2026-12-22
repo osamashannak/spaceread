@@ -1,0 +1,52 @@
+// Buttons with a visible edge that sink when pressed.
+@mixin press($depth) {
+  transition: transform 0.08s, box-shadow 0.08s, background-color 0.2s, border-color 0.2s, color 0.2s;
+
+  &:active:not(:disabled) {
+    box-shadow: 0 0 0 transparent;
+    transform: translateY($depth);
+  }
+}
+
+@mixin button($fill, $edge, $text: #fff) {
+  background-color: $fill;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 $edge;
+  color: $text;
+  font-size: 17px;
+  font-weight: 800;
+  min-height: 52px;
+  padding: 0 22px;
+  @include press(4px);
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      filter: brightness(1.07);
+    }
+  }
+
+  &:disabled {
+    background-color: #e4ebf0;
+    box-shadow: 0 4px 0 #d0dae2;
+    color: #627684;
+  }
+}
+
+// Something to pick. It fills with color once picked.
+@mixin tile($fill: #e3f3fd, $edge: #0a74bd, $text: #075a94) {
+  background-color: #fff;
+  border: 2px solid #dde7ee;
+  border-radius: 16px;
+  box-shadow: 0 3px 0 #dde7ee;
+  font-weight: 700;
+  @include press(3px);
+
+  &[aria-pressed="true"],
+  &[data-active="true"] {
+    background-color: $fill;
+    border-color: $edge;
+    box-shadow: 0 3px 0 $edge;
+    color: $text;
+  }
+}

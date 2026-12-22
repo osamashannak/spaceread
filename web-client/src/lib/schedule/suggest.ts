@@ -2,29 +2,36 @@ import type {ScheduleSectionAPI} from "../../typed/schedule.ts";
 import type {Student} from "./eligibility.ts";
 import {planSchedule} from "./planner.ts";
 
-// UAEU's usual minimum. Students add more themselves if they want a fuller semester.
-const TARGET_CREDIT_HOURS = 12;
+// Courses come in different sizes, so the target can't always be met exactly.
+const OVERSHOOT = 2;
+const NORMAL_MAXIMUM = 19;
 
-/** Adds courses in order while they still fit together in open sections. */
+/**
+ * Adds courses in order while they still fit together in open sections, up to
+ * the credit hours the student wants. It only goes over when it would fall short.
+ */
 export function pickFittingCourses(
     candidates: string[],
     sections: ScheduleSectionAPI[],
     student: Student,
-    selected: string[] = [],
+    selected: string[],
+    target: number,
 ): string[] {
     const picked = [...selected];
     let creditHours = selected.length ? planSchedule({courses: selected, sections, student}).schedule?.creditHours ?? 0 : 0;
-    for (const course of candidates) {
-        if (creditHours >= TARGET_CREDIT_HOURS) {
-            break;
-        }
-        if (picked.includes(course)) {
-            continue;
-        }
-        const {schedule, unavailable} = planSchedule({courses: [...picked, course], sections, student});
-        if (schedule && !unavailable.length && !schedule.warnings.some(({type}) => type !== "no_time")) {
-            picked.push(course);
-            creditHours = schedule.creditHours;
+    for (const limit of [target, Math.max(target, Math.min(target + OVERSHOOT, NORMAL_MAXIMUM))]) {
+        for (const course of candidates) {
+            if (creditHours >= target) {
+                return picked;
+            }
+            if (picked.includes(course)) {
+                continue;
+            }
+            const {schedule, unavailable} = planSchedule({courses: [...picked, course], sections, student});
+            if (schedule && !unavailable.length && schedule.creditHours <= limit && !schedule.warnings.some(({type}) => type !== "no_time")) {
+                picked.push(course);
+                creditHours = schedule.creditHours;
+            }
         }
     }
     return picked;

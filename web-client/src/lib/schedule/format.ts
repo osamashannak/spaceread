@@ -1,6 +1,5 @@
 import type {ScheduleSectionAPI} from "../../typed/schedule.ts";
-import type {Schedule} from "./planner.ts";
-import type {Slot} from "./choices.ts";
+import type {Choice} from "./choices.ts";
 
 export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -20,17 +19,21 @@ export function formatProfessor(name: string): string {
 
 /** Sums up when a section meets, such as "Mon, Wed · 9:30 AM – 10:45 AM". */
 export function describeMeetings(section: ScheduleSectionAPI): {days: string; times: string; room: string}[] {
-    return section.meetings.filter(({kind}) => kind === "class").flatMap((meeting) => {
-        const {days, start, end} = meeting;
-        if (start === null || end === null || !days.length) {
-            return [];
+    // Some sections list every day on its own, even when nothing else differs.
+    const merged = new Map<string, {days: Set<number>; times: string; room: string}>();
+    for (const {kind, days, start, end, ...meeting} of section.meetings) {
+        if (kind !== "class" || start === null || end === null) {
+            continue;
         }
-        return [{
-            days: days.map(shortDay).join(", "),
-            times: `${formatTime(start)} – ${formatTime(end)}`,
-            room: section.campus === "Online" ? "Online" : [meeting.building, meeting.room].filter(Boolean).join(" "),
-        }];
-    });
+        const times = `${formatTime(start)} – ${formatTime(end)}`;
+        const room = section.campus === "Online" ? "Online" : [meeting.building, meeting.room].filter(Boolean).join(" ");
+        const same = merged.get(times + room) ?? {days: new Set<number>(), times, room};
+        days.forEach((day) => same.days.add(day));
+        merged.set(times + room, same);
+    }
+    return Array.from(merged.values())
+        .filter(({days}) => days.size)
+        .map(({days, times, room}) => ({days: Array.from(days).sort().map(shortDay).join(", "), times, room}));
 }
 
 /** The final exam, such as "Sat 8 May, 2:30 PM". */
@@ -44,15 +47,16 @@ export function describeExam(section: ScheduleSectionAPI): string | null {
     return `${day}, ${formatTime(exam.start!)}`;
 }
 
-/** Sums up a schedule's week, such as "On campus Mon, Wed · 9:30 AM to 3:15 PM". */
-export function describeWeek(schedule: Schedule): string {
-    const classes = schedule.choices.flatMap((choice) => choice.classes).filter(({onCampus}: Slot) => onCampus);
-    if (!classes.length) {
-        return "No classes on campus";
-    }
-    const start = Math.min(...classes.map((slot) => slot.start));
-    const end = Math.max(...classes.map((slot) => slot.end));
-    return `On campus ${schedule.days.map(shortDay).join(", ")} · ${formatTime(start)} to ${formatTime(end)}`;
+/** Gives each course its own color, the same one on every screen. */
+export function courseColors(courses: string[]): Map<string, number> {
+    return new Map([...courses].sort((a, b) => a.localeCompare(b)).map((course, index) => [course, index % 8]));
+}
+
+/** Sorts choices by when a student first goes to them. */
+export function inWeekOrder(choices: Choice[]): Choice[] {
+    const firstClass = ({classes}: Choice) => Math.min(...classes.map(({day, start}) => day * 1440 + start));
+    // Courses without a time come last, and stay in order.
+    return [...choices].sort((a, b) => firstClass(a) - firstClass(b) || 0);
 }
 
 /** Joins names, such as "A, B and C". */
@@ -61,3 +65,6 @@ export function listNames(names: string[], word = "and"): string {
 }
 
 export const plural = (count: number, word: string) => `${count.toLocaleString("en")} ${word}${count === 1 ? "" : "s"}`;
+
+/** The element with a course's details, so the week can scroll to it. */
+export const classId = (course: string) => `class-${course}`;

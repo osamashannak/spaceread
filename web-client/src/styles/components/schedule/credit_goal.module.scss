@@ -1,0 +1,115 @@
+@use "chunky";
+
+$spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+
+.card {
+  background-color: var(--color-action);
+  border-radius: 24px;
+  color: #fff;
+  margin: 14px 0 18px;
+  padding: 18px 16px 22px;
+  text-align: center;
+}
+
+.picker {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+
+  p {
+    font-size: 15px;
+    font-weight: 700;
+    width: 104px;
+  }
+
+  strong {
+    animation: bump 0.35s $spring;
+    display: block;
+    font-size: 60px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  button {
+    @include chunky.button(#fff, #a9d3ec, var(--color-action));
+    border-radius: 50%;
+    font-size: 30px;
+    height: 56px;
+    line-height: 1;
+    padding: 0;
+    width: 56px;
+  }
+}
+
+.load {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.meter {
+  background-color: rgba(0, 0, 0, 0.22);
+  border-radius: 9999px;
+  height: 14px;
+  margin: 16px 0;
+  overflow: hidden;
+
+  span {
+    background-color: #ffcb2e;
+    border-radius: inherit;
+    display: block;
+    height: 100%;
+    transition: width 0.7s $spring;
+  }
+}
+
+.fill {
+  @include chunky.button(#ffcb2e, #cf9500, #15202b);
+  align-items: center;
+  display: flex;
+  font-size: 18px;
+  gap: 10px;
+  justify-content: center;
+  min-height: 58px;
+  width: 100%;
+
+  img {
+    transition: transform 0.4s $spring;
+  }
+
+  &:hover img {
+    transform: rotate(-15deg) scale(1.2);
+  }
+
+  // Keeps its color while it works, so it doesn't look switched off.
+  &[data-busy="true"] {
+    background-color: #ffcb2e;
+    box-shadow: 0 4px 0 #cf9500;
+    color: #15202b;
+
+    img {
+      animation: spin 0.9s linear infinite;
+    }
+  }
+}
+
+.done {
+  align-items: center;
+  animation: bump 0.45s $spring;
+  display: flex;
+  font-size: 18px;
+  font-weight: 800;
+  gap: 10px;
+  justify-content: center;
+  min-height: 58px;
+}
+
+@keyframes bump {
+  from { transform: scale(0.7); }
+}
+
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}

@@ -1,42 +1,48 @@
-@use "sass:list";
-
-// Each course keeps one color in the week and in the list below it.
-$colors: (
-  0: (#e0f3fd, #0579b5),
-  1: (#fdeedb, #a85b00),
-  2: (#e3f6e8, #1d7a3e),
-  3: (#f3e8fd, #7a3bb0),
-  4: (#fde6ec, #b3264e),
-  5: (#e2f5f4, #0f7571),
-  6: (#fbf4cf, #7d6300),
-  7: (#e9ebfd, #4450b8),
-);
-
 // Overshoots a little, so classes feel like they snap into place.
 $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+$muted: rgb(83, 100, 113);
 $hours-width: 38px;
 $gap: 4px;
 
 .grid {
-  margin: 14px 0 18px;
+  margin: 18px 0 26px;
 }
 
 .days {
-  color: rgb(83, 100, 113);
   display: flex;
-  font-size: 11px;
-  font-weight: 700;
-  height: 22px;
+  height: 44px;
   padding-left: $hours-width;
   text-align: center;
 
-  span {
+  div {
     flex: 1;
+  }
+
+  strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  span {
+    animation: appear 0.45s $spring backwards;
+    color: #075a94;
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  [data-state="Online"] {
+    color: $muted;
+  }
+
+  [data-state="Free"] {
+    color: #0f5f2c;
   }
 }
 
 .body {
-  background-image: linear-gradient(rgb(239, 243, 244) 1px, transparent 1px);
+  background-image: linear-gradient(rgb(232, 238, 242) 1px, transparent 1px);
   background-origin: content-box;
   background-repeat: repeat-y;
   padding-left: $hours-width;
@@ -45,67 +51,167 @@ $gap: 4px;
 }
 
 .hour {
-  animation: fade 0.4s ease backwards;
-  color: rgb(83, 100, 113);
+  color: $muted;
   font-size: 10px;
   font-weight: 600;
   left: 0;
   line-height: 1;
+  margin-top: -5px;
   position: absolute;
   text-align: right;
-  top: -5px;
-  transform: translateY(var(--top));
-  transition: transform 0.5s ease;
   white-space: nowrap;
   width: $hours-width - 6px;
 }
 
-// Only this wrapper moves, one column per day, so sliding stays smooth.
-.block {
+.block,
+.free {
   left: $hours-width;
   padding-right: $gap;
   position: absolute;
   top: 0;
-  transform: translate(calc(var(--column) * 100%), var(--top));
-  transition: transform 0.65s $spring, height 0.4s ease;
-  transition-delay: calc(var(--order) * 45ms);
+  transform: translate(calc(var(--column) * 100%), var(--top, 0));
   width: calc((100% - #{$hours-width}) / var(--days));
 }
 
+.free {
+  align-items: center;
+  animation: fade 0.6s ease backwards;
+  display: flex;
+  height: 100%;
+  justify-content: center;
+  pointer-events: none;
+
+  &::before {
+    background-color: #e4f7ea;
+    border-radius: 14px;
+    content: "";
+    inset: 0 $gap 0 0;
+    position: absolute;
+  }
+
+  img {
+    animation: appear 0.6s $spring 0.4s backwards;
+    position: relative;
+  }
+}
+
+// Only this wrapper moves, one column per day, so sliding stays smooth.
+.block {
+  transition: transform 0.7s $spring var(--delay), height 0.4s ease var(--delay);
+}
+
 .card {
-  border-left: 3px solid;
-  border-radius: 6px;
+  background-color: var(--solid);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 -4px 0 var(--edge);
+  color: #fff;
   display: flex;
   flex-direction: column;
   font-size: 10px;
-  gap: 1px;
+  font-weight: 600;
   height: 100%;
-  line-height: 1.2;
+  line-height: 1.25;
   overflow: hidden;
-  padding: 4px 3px;
+  padding: 6px 5px 4px;
+  text-align: left;
+  width: 100%;
 
   strong {
     font-weight: 800;
     letter-spacing: -0.02em;
   }
 
+  @media (max-width: 360px) {
+    font-size: 8.5px;
+    padding: 6px 3px 4px;
+  }
+
   @media (min-width: 769px) {
-    font-size: 12px;
-    padding: 5px 6px;
+    font-size: 11.5px;
+    padding: 5px 6px 4px;
+  }
+}
+
+// Nothing to travel to, so these are outlines.
+.online {
+  background-color: #fff;
+  box-shadow: inset 0 0 0 2px var(--solid), inset 0 -4px 0 var(--solid);
+  color: var(--edge);
+}
+
+// Phones only have room for the code.
+.title {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  .code {
+    display: none;
+  }
+
+  .title {
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--title-lines);
+    display: -webkit-box;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+}
+
+.end {
+  display: inline-block;
+
+  @media (max-width: 768px) {
+    &[data-short="true"] {
+      display: none;
+    }
+  }
+}
+
+.legend {
+  align-items: center;
+  color: $muted;
+  display: flex;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 8px;
+
+  &::before {
+    border: 2px solid;
+    border-radius: 4px;
+    content: "";
+    height: 12px;
+    width: 18px;
+  }
+}
+
+// Where a class was, fading out while it travels.
+.trace {
+  animation: trace 1.8s ease-out var(--delay);
+  opacity: 0;
+  pointer-events: none;
+
+  .card {
+    background-color: var(--tint);
+    box-shadow: none;
+    outline: 2px dashed var(--solid);
+    outline-offset: -2px;
   }
 }
 
 .appear {
-  animation: appear 0.5s $spring calc(var(--order) * 80ms) backwards;
+  animation: appear 0.5s $spring var(--delay) backwards;
 }
 
 .land {
-  animation: land 0.75s ease calc(var(--order) * 45ms) backwards;
+  animation: land 0.8s ease var(--delay) backwards;
 }
 
 .searching {
-  animation: search 2.4s $spring calc(var(--order) * -600ms) infinite;
-  opacity: 0.75;
+  animation: search 2.4s $spring var(--delay) infinite;
 }
 
 @keyframes appear {
@@ -118,9 +224,13 @@ $gap: 4px;
 // Lifts a class off the week while it travels.
 @keyframes land {
   40% {
-    box-shadow: 0 10px 22px rgba(21, 32, 43, 0.22);
-    transform: scale(1.09);
+    filter: drop-shadow(0 10px 12px rgba(21, 32, 43, 0.3));
+    transform: scale(1.1) rotate(-2deg);
   }
+}
+
+@keyframes trace {
+  0%, 50% { opacity: 1; }
 }
 
 @keyframes search {
@@ -132,20 +242,4 @@ $gap: 4px;
 
 @keyframes fade {
   from { opacity: 0; }
-}
-
-.colored {
-  border-left: 4px solid;
-}
-
-@each $index, $pair in $colors {
-  .card[data-color="#{$index}"] {
-    background-color: list.nth($pair, 1);
-    border-color: list.nth($pair, 2);
-    color: list.nth($pair, 2);
-  }
-
-  .colored[data-color="#{$index}"] {
-    border-left-color: list.nth($pair, 2);
-  }
 }

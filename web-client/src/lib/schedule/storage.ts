@@ -13,6 +13,8 @@ export interface PlannerState {
     /** The term the selected courses are for. */
     term: string | null;
     selected: string[];
+    /** How many credit hours the student wants to take. */
+    credits: number;
     preferences: Preferences;
 }
 
@@ -25,6 +27,7 @@ export const EMPTY_PLANNER: PlannerState = {
     passed: null,
     term: null,
     selected: [],
+    credits: 12,
     preferences: {},
 };
 
