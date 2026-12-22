@@ -136,29 +136,69 @@ test('a lab goes with its lecture instead of after it', () => {
   assert.deepEqual(lab(['PHYS105']).together, []);
 });
 
+const describeWith = (prerequisites, corequisites = {}) => {
+  const tags = new Set([...Object.keys(prerequisites), ...Object.keys(corequisites)]);
+  const courses = [...tags].map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }], prerequisites: prerequisites[tag], corequisites: corequisites[tag] }));
+  return (tag, ...passed) => {
+    const { missing, together } = describeOffered(courses.find((course) => course.tag === tag), { ...offered, courses }, {}, new Set(passed));
+    return missing.length ? { needs: missing.map((options) => options.join(' or ')) } : { with: together };
+  };
+};
+
 test('a lab waits until its lecture can be taken', () => {
-  const prerequisites = {
-    PHYS140: 'PHYS110&PHYS135', PHYS110: 'PHYS105', PHYS135: 'PHYS105', PETE520: 'PETE315&PETE519', BIOL114: '(BIOC205|BIOL105)',
-    ISEC322: 'ISEC312&ISEC324', ISEC324: 'ISEC322', CSBP221: 'CSBP121&CSBP219', CSBP319: 'CSBP219',
-  };
-  const tags = [...Object.keys(prerequisites), 'PHYS105', 'BIOL105'];
-  const courses = tags.map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }], prerequisites: prerequisites[tag] }));
-  const describe = (tag, ...passed) => {
-    const { missing, together, labs } = describeOffered(courses.find((course) => course.tag === tag), { ...offered, courses }, {}, new Set(passed));
-    return { missing, together, labs };
-  };
-  assert.deepEqual(describe('PHYS140', 'PHYS135'), { missing: [['PHYS105']], together: [], labs: [] });
-  assert.deepEqual(describe('PHYS140', 'PHYS105', 'PHYS135'), { missing: [], together: ['PHYS110'], labs: [] });
+  const describe = describeWith({
+    PHYS105: undefined, PHYS110: 'PHYS105', PHYS135: 'PHYS105', PHYS140: 'PHYS110&PHYS135', PETE520: 'PETE315&PETE519',
+    CSBP219: undefined, CSBP319: 'CSBP219', CSBP221: 'CSBP121&CSBP219', ELEC370: undefined, ELEC375: 'ELEC310&ELEC370', ELEC395: 'ELEC375',
+  });
+  assert.deepEqual(describe('PHYS140', 'PHYS135'), { needs: ['PHYS105'] });
+  assert.deepEqual(describe('PHYS140', 'PHYS105', 'PHYS135'), { with: ['PHYS110'] });
   // The lecture isn't offered, so it can't be taken in the same semester.
-  assert.deepEqual(describe('PETE520', 'PETE315'), { missing: [['PETE519']], together: [], labs: [] });
-  // Another course counts instead of the lecture.
-  assert.deepEqual(describe('BIOL114', 'BIOC205'), { missing: [], together: [], labs: [] });
-  // These list each other as prerequisites.
-  assert.deepEqual(describe('ISEC322', 'ISEC312'), { missing: [], together: [], labs: ['ISEC324'] });
-  assert.deepEqual(describe('ISEC324', 'ISEC312'), { missing: [], together: ['ISEC322'], labs: [] });
-  assert.deepEqual(describe('ISEC324'), { missing: [['ISEC312']], together: [], labs: [] });
+  assert.deepEqual(describe('PETE520', 'PETE315'), { needs: ['PETE519'] });
   // The class schedule doesn't mention this lecture.
-  assert.deepEqual(describe('CSBP221', 'CSBP121', 'CSBP219'), { missing: [], together: ['CSBP319'], labs: [] });
+  assert.deepEqual(describe('CSBP221', 'CSBP121', 'CSBP219'), { with: ['CSBP319'] });
+  // A lab that goes with another lab also goes with that one's lecture.
+  assert.deepEqual(describe('ELEC395', 'ELEC310'), { with: ['ELEC375', 'ELEC370'] });
+});
+
+test('courses can list each other as prerequisites or corequisites', () => {
+  const describe = describeWith({ ISEC322: 'ISEC312&ISEC324', ISEC324: 'ISEC322' }, { NUTR320: ['CHEM283', 'NUTR321'], NUTR321: ['CHEM283', 'NUTR320'], CHEM283: [] });
+  assert.deepEqual(describe('ISEC322', 'ISEC312'), { with: ['ISEC324'] });
+  assert.deepEqual(describe('ISEC324', 'ISEC312'), { with: ['ISEC322'] });
+  assert.deepEqual(describe('ISEC324'), { needs: ['ISEC312'] });
+  assert.deepEqual(describe('NUTR320'), { with: ['CHEM283', 'NUTR321'] });
+  assert.deepEqual(describe('NUTR320', 'CHEM283', 'NUTR321'), { with: [] });
+});
+
+test('only as many corequisites as needed are asked for', () => {
+  const describe = describeWith({ BIOL105: undefined, BIOL114: '(BIOC205|BIOL105)', CHME300: undefined, PETE290: undefined, CHME330: 'PHYS105&(CHME300|PETE290)' });
+  assert.deepEqual(describe('BIOL114', 'BIOC205'), { with: [] });
+  assert.deepEqual(describe('BIOL114'), { with: ['BIOL105'] });
+  assert.deepEqual(describe('CHME330', 'PHYS105'), { with: ['CHME300'] });
+  assert.deepEqual(describe('CHME330', 'PHYS105', 'PETE290'), { with: [] });
+  assert.deepEqual(describe('CHME330'), { needs: ['PHYS105'] });
+  const listed = describeWith({ NUTR375: undefined, NUTR378: undefined }, { NUTR443: ['NUTR375', 'NUTR378'] });
+  assert.deepEqual([listed('NUTR443'), listed('NUTR443', 'NUTR378')], [{ with: ['NUTR375'] }, { with: [] }]);
+});
+
+test('courses that need each other are suggested side by side', () => {
+  const course = (tag, creditHours, ...together) => ({ tag, title: tag, creditHours, open: true, restriction: null, missing: [], together, either: [] });
+  const order = (...courses) => suggestionOrder([{ kind: 'required', title: '', hoursLeft: 30, all: true, courses, notOffered: [] }], new Set(['A300'])).map(({ tag }) => tag);
+  assert.deepEqual(order(course('LAB101', 1, 'LEC102'), course('LEC102', 3), course('ONE103', 3, 'TWO104'), course('SIX104', 3), course('TWO104', 1, 'ONE103')), ['LEC102', 'LAB101', 'ONE103', 'TWO104', 'SIX104']);
+  // Without its partner, a course can't be registered.
+  assert.deepEqual(order(course('ONE103', 3, 'TWO104'), course('SIX104', 3)), ['SIX104']);
+});
+
+test('either of two sciences is enough', () => {
+  const courses = { BIOC100: ['Biology', 3], CHEM111: ['Chemistry', 3], MATH105: ['Calculus', 3] };
+  const list = Object.keys(courses);
+  const computing = { ...degree, groups: [{ title: 'College Requirements', blocks: [{ title: '', hours: 6, courses: list }] }], either: [['CHEM111', 'BIOC100']] };
+  const needs = (...passed) => remainingNeeds({
+    degree: computing, catalog: { courses, degrees: [computing] }, student: {}, passed: new Set(passed),
+    offered: { ...offered, courses: list.map((tag) => ({ tag, title: courses[tag][0], credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }] })) },
+  }).flatMap(({ courses }) => courses.map(({ tag, either }) => [tag, ...either].join(' or ')));
+  assert.deepEqual(needs().sort(), ['BIOC100 or CHEM111', 'CHEM111 or BIOC100', 'MATH105']);
+  assert.deepEqual(needs('CHEM111'), ['MATH105']);
+  assert.deepEqual(needs('MATH105').sort(), ['BIOC100 or CHEM111', 'CHEM111 or BIOC100']);
 });
 
 test('required lists with a few alternatives still count as required', () => {

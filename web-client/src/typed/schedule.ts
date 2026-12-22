@@ -60,6 +60,8 @@ export interface ScheduleCourseAPI {
     credit_hours: number;
     /** Such as "(MATH105|MATH115)&PHYS105". "?" is a requirement that isn't a course. */
     prerequisites?: string;
+    /** Courses to take in the same semester, unless they were passed before. */
+    corequisites?: string[];
     /** The kinds of sections there are. Rules is an index into the catalog's rules. */
     options: {campus: string; open: boolean; rules: number}[];
 }

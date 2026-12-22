@@ -36,6 +36,16 @@ test('required lists, choices and shared general education hours', () => {
   ]);
 });
 
+test('notes about either of a few courses are kept', () => {
+  const note = (text) => `<tr><td colspan="3"><div class="exception">1 : ${text}</div></td></tr>`;
+  const { either } = parseDegree(page(
+    '<h4>College Requirements</h4>', table('Required Courses (3 hours)', row('CHEM111', 'Chemistry'), row('BIOC100', 'Biology'), note('Either CHEM 111 or BIOC 100 or PHYS 105 should be taken')),
+    '<h4>Internship</h4>', table('Internship', row('ENTR415', 'Startup'), row('GBUS460', 'Internship'), note('Student should either take ENTR 415 or GBUS 460')),
+    note('ELEC 485 and ELEC 490 are required in two different summers OR both in any of the regular semesters'),
+  ));
+  assert.deepEqual(either, [['CHEM111', 'BIOC100', 'PHYS105'], ['ENTR415', 'GBUS460']]);
+});
+
 test('concentrations are separate from what everyone needs', () => {
   const required = (tag) => table('Required Courses (3 hours)', row(tag, tag));
   const parsed = groups(

@@ -11,6 +11,8 @@ export interface Degree {
     college: string;
     credits: number;
     groups: DegreeGroup[];
+    /** Courses in the lists where any one is enough, such as either of two sciences. */
+    either?: string[][];
 }
 
 export interface DegreeGroup {

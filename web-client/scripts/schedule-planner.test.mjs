@@ -363,10 +363,12 @@ test('a course keeps its color when others come and go', () => {
   assert.ok(Object.values(courseColors(Array.from({ length: 12 }, (_, i) => `X${i}`))).every((color) => color >= 0 && color < 8));
 });
 
+const candidate = (tag, together = [], either = []) => ({ tag, together, either });
+
 test('a lab is only suggested along with its lecture', () => {
   const lab = section('PHYS135', 'Tu 14:00-15:50', { credit_hours: 1 });
   const sections = [section('PHYS105', 'MoWe 11:00-12:15'), lab, section('MATH105', 'TuTh 11:00-12:15')];
-  const candidates = [{ tag: 'PHYS135', together: ['PHYS105'], labs: [] }, { tag: 'MATH105', together: [], labs: [] }];
+  const candidates = [candidate('PHYS135', ['PHYS105']), candidate('MATH105')];
   assert.deepEqual(pickFittingCourses(candidates, sections, {}, [], 4), ['MATH105']);
   assert.deepEqual(pickFittingCourses(candidates, sections, {}, ['PHYS105'], 7), ['PHYS105', 'PHYS135', 'MATH105']);
 });
@@ -374,17 +376,25 @@ test('a lab is only suggested along with its lecture', () => {
 test('a lecture that needs its lab is suggested along with it, or not at all', () => {
   const lab = section('ISEC324', 'Tu 14:00-15:50', { credit_hours: 1 });
   const sections = [section('ISEC322', 'MoWe 11:00-12:15'), lab, section('MATH105', 'TuTh 11:00-12:15')];
-  const candidates = [{ tag: 'ISEC322', together: [], labs: ['ISEC324'] }, { tag: 'ISEC324', together: ['ISEC322'], labs: [] }, { tag: 'MATH105', together: [], labs: [] }];
+  const candidates = [candidate('ISEC322', ['ISEC324']), candidate('ISEC324', ['ISEC322']), candidate('MATH105')];
   assert.deepEqual(pickFittingCourses(candidates, sections, {}, [], 4), ['ISEC322', 'ISEC324']);
   assert.deepEqual(pickFittingCourses(candidates, sections, {}, ['ISEC324'], 4), ['ISEC324', 'ISEC322']);
   assert.deepEqual(pickFittingCourses(candidates, sections.filter((other) => other !== lab), {}, [], 4), ['MATH105']);
+});
+
+test('only one of two courses is suggested when either is enough', () => {
+  const candidates = [candidate('CHEM111', [], ['BIOC100']), candidate('BIOC100', [], ['CHEM111']), candidate('MATH105')];
+  const sections = [section('CHEM111', 'MoWe 11:00-12:15'), section('BIOC100', 'MoWe 14:00-15:15'), section('MATH105', 'TuTh 11:00-12:15')];
+  assert.deepEqual(pickFittingCourses(candidates, sections, {}, [], 9), ['CHEM111', 'MATH105']);
+  assert.deepEqual(pickFittingCourses(candidates, sections, {}, ['BIOC100'], 9), ['BIOC100', 'MATH105']);
+  assert.deepEqual(pickFittingCourses(candidates, sections.slice(1), {}, [], 9), ['BIOC100', 'MATH105']);
 });
 
 test('suggestions aim for the credits a student wants', () => {
   const times = ['MoWe 09:30-10:45', 'MoWe 11:00-12:15', 'MoWe 14:00-15:15', 'TuTh 09:30-10:45', 'TuTh 11:00-12:15', 'TuTh 14:00-15:15', 'TuTh 15:30-16:45'];
   const sections = times.map((time, i) => section(`C10${i}`, time, { credit_hours: i === 3 ? 4 : 3 }));
   const courses = sections.map((s) => s.course_tag);
-  const pick = (target, selected = []) => pickFittingCourses(courses.map((tag) => ({ tag, together: [], labs: [] })), sections, {}, selected, target);
+  const pick = (target, selected = []) => pickFittingCourses(courses.map((tag) => candidate(tag)), sections, {}, selected, target);
   assert.deepEqual(pick(9), ['C100', 'C101', 'C102']);
   // The 4-credit course is skipped while something else fits exactly.
   assert.deepEqual(pick(12), ['C100', 'C101', 'C102', 'C104']);

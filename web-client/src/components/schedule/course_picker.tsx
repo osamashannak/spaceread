@@ -55,7 +55,7 @@ export default function CoursePicker(props: CoursePickerProps) {
 
     const tile = (course: OfferedCourse) => (
         <CourseTile key={course.tag} course={course} color={colorOf[course.tag]}
-                    partners={passed && !course.missing.length ? [...course.together, ...course.labs].filter((tag) => !selected.includes(tag)) : []} onToggle={() => props.onToggle(course.tag)}/>
+                    partners={passed && !course.missing.length ? course.together.filter((tag) => !selected.includes(tag)) : []} onToggle={() => props.onToggle(course.tag)}/>
     );
 
     return (
@@ -146,11 +146,12 @@ type CourseTileProps = {
 };
 
 function CourseTile({course, color, partners, onToggle}: CourseTileProps) {
-    const {tag, title, creditHours, list, open, restriction, years, missing} = course;
+    const {tag, title, creditHours, list, open, restriction, years, missing, either} = course;
     const selected = color !== undefined;
     const notes = [
         restriction === "year" ? `Usually for ${years}` : restriction === "college" ? "Usually for another college" : null,
         missing.length ? `Needs ${missing.slice(0, 2).map((options) => listNames(options.slice(0, 3), "or")).join(missing.some((options) => options.length > 1) ? ", and " : " and ")} first` : null,
+        either.length ? `Choose ${listNames(["this", ...either], "or")}` : null,
         partners.length ? `Take it with ${listNames(partners)}` : null,
         !open ? "Full" : null,
     ].filter((note) => note !== null);

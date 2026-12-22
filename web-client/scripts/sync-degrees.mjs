@@ -70,6 +70,9 @@ const UNNAMED = /^(?:required|elective) courses?|^(?:a )?students? |^choose /i;
 const ONE_OF = /one\s+(?:of the following\s+)?(?:\w+\s+)?(?:tracks?|concentrations?|alternatives?)/i;
 const TRACK = /\b(?:concentration|track|pathway)\b(?! requirements)/i;
 
+// Notes under a list, such as "Either CHEM 111 or BIOC 100 should be taken".
+const EITHER = /either\s+(?:take\s+)?([A-Z]{2,5} ?\d{3,4}(?:\s*(?:,|or)\s*[A-Z]{2,5} ?\d{3,4})+)/gi;
+
 /** Reads the requirements on a degree's page. */
 export function parseDegree(html) {
     const start = html.search(/Required Credit Hours/i);
@@ -140,7 +143,8 @@ export function parseDegree(html) {
         const needed = hours ?? headingHours;
         return { title, ...(needed && needed < total ? { hours: needed } : {}), ...(track ? { track } : {}), blocks };
     });
-    return { credits, groups: result, courses };
+    const either = [...text(page).matchAll(EITHER)].map(([, options]) => options.split(/\s*(?:,|\bor\b)\s*/i).map((tag) => tag.replace(' ', '').toUpperCase()));
+    return { credits, groups: result, either, courses };
 }
 
 async function fetchPage(url) {
@@ -161,7 +165,7 @@ export async function syncDegrees(getPage = fetchPage) {
             throw new Error(`${degree.id}: no requirements found`);
         }
         Object.assign(courses, parsed.courses);
-        degrees.push({ ...degree, credits: parsed.credits, groups: parsed.groups });
+        degrees.push({ ...degree, credits: parsed.credits, groups: parsed.groups, ...(parsed.either.length ? { either: parsed.either } : {}) });
     }
     degrees.sort((a, b) => a.name.localeCompare(b.name));
     return { courses: Object.fromEntries(Object.entries(courses).sort(([a], [b]) => a.localeCompare(b))), degrees };

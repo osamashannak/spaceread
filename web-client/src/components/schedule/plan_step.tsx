@@ -12,7 +12,7 @@ import {describeChange} from "../../lib/schedule/changes.ts";
 import type {Choice} from "../../lib/schedule/choices.ts";
 import {creditLoadNote, type Student} from "../../lib/schedule/eligibility.ts";
 import {courseColors, listNames, plural} from "../../lib/schedule/format.ts";
-import {remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
+import {needEachOther, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
 import type {PlannerState} from "../../lib/schedule/storage.ts";
@@ -129,12 +129,14 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
     const addFitting = async (courses: string[], goal: number, skip?: ReadonlySet<string>) => {
         const candidates = suggestions.filter(({tag}) => !courses.includes(tag) && !skip?.has(tag));
         let picked = courses;
-        // A fuller semester can take more candidates than the API sends at once. This leaves room for the lab of the last one.
-        const size = MAX_COURSES - 1;
-        for (let from = 0; from < candidates.length && hoursOf(picked) < goal && picked.length < MAX_COURSES; from += size) {
-            const batch = candidates.slice(from, from + size);
-            const tags = Array.from(new Set(batch.flatMap(({tag, labs}) => [tag, ...labs])));
-            const [own, sections] = await Promise.all([picked, tags].map((tags) => getScheduleSections(offered.term, tags)));
+        // A fuller semester can take more candidates than the API sends at once.
+        for (let from = 0, to = 0; from < candidates.length && hoursOf(picked) < goal && picked.length < MAX_COURSES; from = to) {
+            to = from + MAX_COURSES;
+            while (candidates[to] && needEachOther(candidates[to - 1], candidates[to])) {
+                to--;
+            }
+            const batch = candidates.slice(from, to);
+            const [own, sections] = await Promise.all([picked, batch.map(({tag}) => tag)].map((tags) => getScheduleSections(offered.term, tags)));
             if (!own || !sections) {
                 return undefined;
             }

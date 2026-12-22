@@ -40,13 +40,16 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
 
             {groups.map(({title, open, courses}) => {
                 const count = courses.filter((tag) => done.has(tag)).length;
-                const all = count === courses.length;
+                // One course is enough where the degree asks for either.
+                const needed = courses.filter((tag, i) => done.has(tag) || !degree.either?.some((options) =>
+                    options.includes(tag) && options.some((other) => done.has(other) || courses.slice(0, i).includes(other))));
+                const all = count === needed.length;
                 return (
                     <details key={title} className={styles.group} open={open}>
-                        <summary>{title}<span className={styles.count} data-active={count > 0}>{count}/{courses.length}</span></summary>
+                        <summary>{title}<span className={styles.count} data-active={count > 0}>{count}/{needed.length}</span></summary>
                         <div className={styles.pills}>
                             {courses.length > 1 && (
-                                <button type="button" className={styles.allPill} onClick={() => toggle(courses, !all)}>
+                                <button type="button" className={styles.allPill} onClick={() => toggle(all ? courses : needed, !all)}>
                                     {all ? "Clear" : "All of these"}
                                 </button>
                             )}

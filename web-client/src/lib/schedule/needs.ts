@@ -1,7 +1,7 @@
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 import type {ScheduleCatalogAPI, ScheduleCourseAPI} from "../../typed/schedule.ts";
 import {describeYears, likelyRestriction, reservedCampus, type Student} from "./eligibility.ts";
-import {COREQUISITES, missingPrerequisites, requiredLabs} from "./prerequisites.ts";
+import {corequisitesOf, missingPrerequisites} from "./prerequisites.ts";
 
 export interface OfferedCourse {
     tag: string;
@@ -15,10 +15,10 @@ export interface OfferedCourse {
     list?: string;
     /** What the student hasn't passed yet. In each list, any one course is enough. */
     missing: string[][];
-    /** Lectures to take in the same semester, unless they were passed before. */
+    /** Courses to take in the same semester, such as the lecture of a lab. */
     together: string[];
-    /** For a lecture, the labs it can't be taken without. */
-    labs: string[];
+    /** Courses that count instead of this one, when the degree only needs one of them. */
+    either: string[];
 }
 
 export interface NeedSection {
@@ -89,15 +89,16 @@ export function remainingNeeds({degree, catalog, offered, student, passed}: Need
             }
             section.hoursLeft = group.shared ? group.left : section.hoursLeft + block.left;
             for (const tag of block.courses) {
+                const either = (degree.either ?? []).filter((options) => options.includes(tag)).flat().filter((other) => other !== tag);
                 // The first list that needs a course is the one to show it in.
-                if (done.has(tag) || listed.has(tag)) {
+                if (done.has(tag) || listed.has(tag) || either.some((other) => done.has(other))) {
                     continue;
                 }
                 listed.add(tag);
                 const course = offeredByTag.get(tag);
                 const available = course && describeOffered(course, offered, student, passed);
                 if (available) {
-                    section.courses.push(group.shared && block.title ? {...available, list: block.title} : available);
+                    section.courses.push({...available, either, ...(group.shared && block.title && {list: block.title})});
                 } else {
                     section.notOffered.push(tag);
                 }
@@ -117,16 +118,10 @@ export function describeOffered(
     student: Student,
     passed: ReadonlySet<string> | null,
 ): OfferedCourse | null {
-    const options = course.options
-        .map(({campus, open, rules}) => {
-            const section = {campus, restrictions: offered.rules[rules] ?? []};
-            return {open, section, campus: reservedCampus(section), restriction: likelyRestriction(section, student)};
-        })
-        .filter(({campus}) => !campus || !student.campus || campus === student.campus);
+    const options = optionsFor(course, offered, student);
     if (!options.length) {
         return null;
     }
-    const {missing, together, labs} = describeRequirements(course, offered, student, passed);
     const allowed = options.filter(({restriction}) => !restriction);
     const restriction = allowed.length ? null : options[0].restriction;
     return {
@@ -136,42 +131,41 @@ export function describeOffered(
         open: (allowed.length ? allowed : options).some(({open}) => open),
         restriction,
         years: restriction === "year" ? describeYears(options[0].section) : undefined,
-        missing,
-        together,
-        labs,
+        ...describeRequirements(course, offered, student, passed),
+        either: [],
     };
 }
 
+const optionsFor = (course: ScheduleCourseAPI, offered: ScheduleCatalogAPI, student: Student) => course.options
+    .map(({campus, open, rules}) => {
+        const section = {campus, restrictions: offered.rules[rules] ?? []};
+        return {open, section, campus: reservedCampus(section), restriction: likelyRestriction(section, student)};
+    })
+    .filter(({campus}) => !campus || !student.campus || campus === student.campus);
+
+/** Looks at the course and everything that has to be taken with it as one, since they need each other. */
 function describeRequirements(
-    {tag, prerequisites}: ScheduleCourseAPI,
+    course: ScheduleCourseAPI,
     offered: ScheduleCatalogAPI,
     student: Student,
     passed: ReadonlySet<string> | null,
-): Pick<OfferedCourse, "missing" | "together" | "labs"> {
-    const lectures = (COREQUISITES[tag] ?? []).filter((lecture) => !passed?.has(lecture));
-    const labs = requiredLabs(tag, prerequisites).filter((lab) => !passed?.has(lab));
-    if (!passed) {
-        return {missing: [], together: lectures, labs};
-    }
-    // Another course can count instead of the lecture.
-    if (prerequisites && lectures.some((lecture) => prerequisites.includes(lecture)) && !missingPrerequisites(prerequisites, passed).length) {
-        return {missing: [], together: [], labs};
-    }
-    const missing = missingPrerequisites(prerequisites, new Set([...passed, ...lectures, ...labs]));
-    const together: string[] = [];
-    for (const lecture of lectures) {
-        const course = offered.courses.find((other) => other.tag === lecture);
-        const described = course && describeOffered(course, offered, student, passed);
-        if (!described) {
-            missing.push([lecture]);
-        } else if (described.missing.length) {
-            // They can only be taken together once the lecture can be taken.
-            missing.push(...described.missing.filter((options) => !missing.some((other) => other.join() === options.join())));
-        } else {
-            together.push(lecture);
+): Pick<OfferedCourse, "missing" | "together"> {
+    const done = passed ?? new Set<string>();
+    const group = new Map<string, ScheduleCourseAPI | undefined>([[course.tag, course]]);
+    for (const [tag, member] of group) {
+        for (const other of member ? corequisitesOf(tag, member, done) : []) {
+            if (!group.has(other)) {
+                group.set(other, offered.courses.find((candidate) => candidate.tag === other));
+            }
         }
     }
-    return {missing, together, labs};
+    const together = Array.from(group.keys()).slice(1);
+    if (!passed) {
+        return {missing: [], together};
+    }
+    const missing = Array.from(group).flatMap(([tag, member]) => member && optionsFor(member, offered, student).length
+        ? missingPrerequisites(member.prerequisites, new Set([...passed, ...group.keys()])) : [[tag]]);
+    return {missing: missing.filter((options, i) => missing.findIndex((other) => other.join() === options.join()) === i), together};
 }
 
 /** Courses the student can register in now come first, then the earliest in the degree. */
@@ -196,13 +190,17 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
         .filter((section) => section.kind === kind)
         .flatMap((section) => {
             const lists = new Set<string>();
+            const counted = new Set<string>();
             let hoursLeft = section.hoursLeft;
             return section.courses.filter((course) => {
                 if (!course.open || course.restriction || course.missing.length || !course.creditHours
                     || SPECIAL.test(course.title) || hoursLeft <= 0 || (course.list && lists.has(course.list))) {
                     return false;
                 }
-                hoursLeft -= course.creditHours;
+                if (!course.either.some((other) => counted.has(other))) {
+                    hoursLeft -= course.creditHours;
+                }
+                counted.add(course.tag);
                 lists.add(course.list ?? "");
                 return true;
             });
@@ -220,16 +218,36 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
     const sorted = [...order.filter((course) => !tooEarly(course)), ...order.filter(tooEarly)];
 
     // A lab comes right after its lecture, or not at all.
-    const labs = sorted.filter(({together}) => together.length);
-    const rest = sorted.filter(({together}) => !together.length);
-    for (const lab of labs) {
-        const lectures = lab.together.map((tag) => rest.findIndex((course) => course.tag === tag));
-        if (!lectures.includes(-1)) {
-            rest.splice(Math.max(...lectures) + 1, 0, lab);
+    const byTag = new Map(sorted.map((course) => [course.tag, course]));
+    const ordered = new Set<OfferedCourse>();
+    let waiting: OfferedCourse[] = [];
+    const add = (course: OfferedCourse) => {
+        const pending = course.together.map((tag) => byTag.get(tag)).filter((other) => !other || !ordered.has(other));
+        if (!pending.every((other) => other && needEachOther(course, other))) {
+            return false;
+        }
+        [course, ...pending].forEach((next) => ordered.add(next!));
+        return true;
+    };
+    for (const course of sorted) {
+        if (ordered.has(course)) {
+            continue;
+        }
+        if (!add(course)) {
+            waiting.push(course);
+            continue;
+        }
+        for (let left = -1; left !== waiting.length;) {
+            left = waiting.length;
+            waiting = waiting.filter((lab) => !ordered.has(lab) && !add(lab));
         }
     }
-    return rest.filter(({labs: required}) => required.every((lab) => rest.some(({tag}) => tag === lab)));
+    return Array.from(ordered);
 }
+
+/** Whether neither can be taken without the other, unlike a lab that only needs its lecture. */
+export const needEachOther = (a: Pick<OfferedCourse, "tag" | "together">, b: Pick<OfferedCourse, "tag" | "together">) =>
+    a.together.includes(b.tag) && b.together.includes(a.tag);
 
 // Students arrange these with their department, and some take a whole semester.
 const SPECIAL = /internship|training|practicum|field experience|project|thesis|capstone|independent study/i;
