@@ -13,15 +13,21 @@ export interface DropdownOption<T extends string | number> {
 // sideways-scrolling row would be cut off by it. The list opens under the nearest positioned parent.
 export default function Dropdown<T extends string | number>(props: {
     label: string,
+    // Shows the label above the button. Without it only screen readers get the label.
+    labelClassName?: string,
+    // Shown on the button until something is chosen, for a field that starts empty.
+    placeholder?: string,
     options: DropdownOption<T>[],
     value: T,
     onChange: (value: T) => void,
     buttonClassName: string,
-    align?: "left" | "right",
+    // "fill" makes the list exactly as wide as its field.
+    align?: "left" | "right" | "fill",
     children: (button: ReactNode, list: ReactNode) => ReactNode
 }) {
     const {label, options, value, onChange} = props;
-    const selected = options.find((option) => option.value === value) ?? options[0];
+    const selected = options.find((option) => option.value === value) ?? null;
+    const listAlignment = props.align === "right" ? styles.alignRight : props.align === "fill" ? styles.fill : "";
 
     const {isOpen, highlightedIndex, getLabelProps, getToggleButtonProps, getMenuProps, getItemProps} = useSelect({
         items: options,
@@ -39,9 +45,11 @@ export default function Dropdown<T extends string | number>(props: {
 
     const button = (
         <>
-            <span {...getLabelProps()} className={styles.label}>{label}</span>
+            <label {...getLabelProps()} className={props.labelClassName ?? styles.hiddenLabel}>{label}</label>
             <button type="button" {...getToggleButtonProps()} className={props.buttonClassName}>
-                <span>{selected.name}</span>
+                <span className={selected?.value ? undefined : props.placeholder && styles.placeholder}>
+                    {selected?.value || !props.placeholder ? selected?.name : props.placeholder}
+                </span>
                 <svg className={`${styles.arrow} ${isOpen ? styles.arrowOpen : ""}`} width="16" height="16"
                      viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>
@@ -51,7 +59,7 @@ export default function Dropdown<T extends string | number>(props: {
     );
 
     const list = (
-        <ul {...getMenuProps()} className={`${styles.menu} ${props.align === "right" ? styles.alignRight : ""} ${isOpen ? "" : styles.closed}`}>
+        <ul {...getMenuProps()} className={`${styles.menu} ${listAlignment} ${isOpen ? "" : styles.closed}`}>
             {isOpen && options.map((option, index) => (
                 <li key={option.value} {...getItemProps({item: option, index})}
                     className={`${styles.option} ${highlightedIndex === index ? styles.highlighted : ""} ${option.value === value ? styles.selected : ""}`}>

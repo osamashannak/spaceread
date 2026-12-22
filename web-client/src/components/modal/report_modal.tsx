@@ -1,6 +1,7 @@
 import styles from "../../styles/components/global/modal.module.scss";
-import {useEffect, useRef, useState} from "react";
+import {useState} from "react";
 import {useToast} from "../provider/toast.tsx";
+import Dropdown from "../dropdown.tsx";
 
 type ReportModalProps = {
     title: string;
@@ -15,22 +16,11 @@ type ReportModalProps = {
 export default function ReportModal(props: ReportModalProps) {
 
     const [category, setCategory] = useState("");
-    const [categoryOpen, setCategoryOpen] = useState(false);
     const [details, setDetails] = useState("");
     const [sending, setSending] = useState(false);
-    const dropdownRef = useRef<HTMLDivElement>(null);
     const toast = useToast();
 
-    useEffect(() => {
-        function closeOnOutsideClick(event: MouseEvent) {
-            if (!dropdownRef.current?.contains(event.target as Node)) {
-                setCategoryOpen(false);
-            }
-        }
-
-        document.addEventListener("mousedown", closeOnOutsideClick);
-        return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-    }, []);
+    const categoryOptions = props.categories.map((name) => ({value: name, name}));
 
     async function submitReport() {
         if (!category) {
@@ -69,51 +59,11 @@ export default function ReportModal(props: ReportModalProps) {
                     </div>
                 </div>
                 <div className={styles.reportForm}>
-                    <div className={styles.formField}>
-                        <label className={styles.fieldLabel} htmlFor="report-category">Category</label>
-                        <div
-                            className={styles.categoryDropdown}
-                            ref={dropdownRef}
-                            onKeyDown={event => {
-                                if (event.key === "Escape") {
-                                    setCategoryOpen(false);
-                                }
-                            }}
-                        >
-                            <button
-                                aria-expanded={categoryOpen}
-                                aria-haspopup="listbox"
-                                className={`${styles.dropdownButton} ${!category ? styles.dropdownPlaceholder : ""}`}
-                                id="report-category"
-                                type="button"
-                                onClick={() => setCategoryOpen(open => !open)}
-                            >
-                                <span>{category || "Select a category"}</span>
-                                <svg aria-hidden="true" viewBox="0 0 20 20">
-                                    <path d="M5 7.5L10 12.5L15 7.5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"/>
-                                </svg>
-                            </button>
-                            {categoryOpen && (
-                                <div aria-labelledby="report-category" className={styles.dropdownMenu} role="listbox">
-                                    {props.categories.map(option => (
-                                        <button
-                                            aria-selected={category === option}
-                                            className={`${styles.dropdownOption} ${category === option ? styles.dropdownOptionSelected : ""}`}
-                                            key={option}
-                                            role="option"
-                                            type="button"
-                                            onClick={() => {
-                                                setCategory(option);
-                                                setCategoryOpen(false);
-                                            }}
-                                        >
-                                            {option}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                    <Dropdown label="Category" labelClassName={styles.fieldLabel} placeholder="Select a category"
+                              options={categoryOptions} value={category} onChange={setCategory} align="fill"
+                              buttonClassName={styles.dropdownButton}>
+                        {(button, list) => <div className={`${styles.formField} ${styles.categoryField}`}>{button}{list}</div>}
+                    </Dropdown>
                     <div className={styles.formField}>
                         <div className={styles.fieldLabelRow}>
                             <label className={styles.fieldLabel} htmlFor="report-details">Details</label>

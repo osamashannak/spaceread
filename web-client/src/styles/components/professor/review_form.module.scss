@@ -580,82 +580,66 @@
   transform: scale(1.1);
 }
 
-/* RECOMMEND BUTTON GROUP */
+// Two separate buttons. Sharing a border between them made a line flash in the middle when the choice changed.
 .recommendGroup {
   display: flex;
-  width: 100%;
-  margin-top: 5px;
+  gap: 8px;
 }
 
 .recommendBtn {
-  flex: 1;
-  font-family: inherit;
-  padding: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
+  @include button.reset;
+  align-items: center;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border-medium);
-  color: var(--color-text-muted);
-  transition: all 0.2s ease;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
   gap: 6px;
+  height: 46px;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 
-  &:hover {
-    background-color: var(--color-surface-subtle);
+  &:focus-visible {
+    border-radius: 10px;
+    outline-offset: 1px;
   }
 
-  /* Rounded corners for the group */
-  &:first-child {
-    border-top-left-radius: 8px;
-    border-bottom-left-radius: 8px;
-    border-right: none; /* Merge borders */
-  }
-
-  &:last-child {
-    border-top-right-radius: 8px;
-    border-bottom-right-radius: 8px;
+  // Touch screens keep :hover on the last button tapped, which hid the chosen colour.
+  @media (hover: hover) {
+    &:hover:not(.btnYesActive):not(.btnNoActive) {
+      background-color: var(--color-fill);
+    }
   }
 }
 
-/* Active State: YES (Green) */
 .btnYesActive {
-  @extend .recommendBtn;
-  background-color: var(--color-accent-soft); /* Light Green */
-  color: var(--color-link);
+  background-color: var(--color-accent-soft);
   border-color: var(--color-link);
-  border-right: 1px solid var(--color-link) !important; /* Restore border */
-  z-index: 1; /* Bring to front */
+  color: var(--color-link);
 }
 
-/* Active State: NO (Red) */
 .btnNoActive {
-  @extend .recommendBtn;
-  background-color: var(--color-danger-soft); /* Light Red */
-  color: var(--color-danger);
+  background-color: var(--color-danger-soft);
   border-color: var(--color-danger);
-  z-index: 1;
+  color: var(--color-danger);
 }
 
 .inputTitle {
-  font-weight: 600;
-  margin-bottom: 5px;
+  color: var(--color-text-secondary);
   display: block;
-  font-size: 10px;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-
-  @media (min-width: 768px) {
-    font-size: 12px;
-  }
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  margin-bottom: 6px;
 }
 
 .inputField {
   margin-top: 18px;
+  position: relative;
   width: 100%;
-
 }
 
 // Same top spacing whether the form is open or closed, so the stars stay put when tapped.
@@ -777,45 +761,40 @@
   padding: 12px;
 }
 
-.selectContainer {
-  position: relative;
-  width: 100%;
-
-  /* Custom Arrow */
-  &::after {
-    content: '▼';
-    font-size: 10px;
-    color: var(--color-text-muted);
-    position: absolute;
-    right: 15px;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-}
-
-.nativeSelect {
-  width: 100%;
-  font-family: inherit;
-  padding: 12px 12px;
-  font-size: 16px; /* Prevents iOS Zoom */
-  color: var(--color-text);
-  border: 1px solid var(--color-border-medium);
+.selectButton {
+  @include button.reset;
+  align-items: center;
   background-color: var(--color-surface);
-  border-radius: 8px;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-  outline: none;
+  border: 1px solid var(--color-border-medium);
+  border-radius: 10px;
+  color: var(--color-text);
+  display: flex;
+  font-size: 16px;
+  height: 46px;
+  justify-content: space-between;
+  padding: 0 12px;
+  width: 100%;
 
-  &:hover {
+  svg {
+    color: var(--color-text-muted);
+  }
+
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    border-radius: 10px;
     outline: 2px solid var(--color-focus);
+    outline-offset: 0;
   }
 }
 
-.courseDetails{
+.courseDetails {
   display: flex;
-    gap: 10px;
+  gap: 10px;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .comboboxWrapper {
@@ -847,11 +826,12 @@
 .comboboxInput {
   width: 100%;
   font-family: inherit;
-  padding: 12px 12px;
+  height: 46px;
+  padding: 0 12px;
   font-size: 16px;
   color: var(--color-text);
   border: 1px solid var(--color-border-medium);
-  border-radius: 8px;
+  border-radius: 10px;
   outline: none;
 
   // The error style above has its own background.
@@ -868,39 +848,35 @@
   }
 }
 
+// Looks like the lists in dropdown.module.scss.
 .comboboxMenu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 100%;
-  max-height: 200px;
-  overflow-y: auto;
   background-color: var(--color-surface);
-  border: 1px solid var(--color-border-medium);
-  border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  box-shadow: var(--shadow-popup);
+  left: 0;
+  // As wide as the course and grade fields together, so names have room on phones.
+  max-width: calc(200% + 10px);
+  max-height: 260px;
+  min-width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: max-content;
   z-index: 50;
-  margin-top: 4px;
 }
 
 .comboboxItem {
+  border-radius: 9px;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
-  font-size: 14px;
-  color: var(--color-text);
-  font-weight: 500;
-  cursor: pointer;
-  border-bottom: 1px solid var(--color-border);
-  transition: all 0.2s ease;
-
-  &:last-child {
-    border-bottom: none;
-  }
+  padding: 9px 12px;
 
   &:hover {
-    background-color: var(--color-accent-soft);
+    background-color: var(--color-fill);
   }
 }
 
@@ -919,9 +895,9 @@
 }
 
 .noResults {
+  color: var(--color-text-muted);
+  font-size: 14px;
   padding: 10px 12px;
-  font-size: 13px;
-  font-style: italic;
 }
 
 /* Wrapper for positioning the tooltip relative to the field */
@@ -944,7 +920,7 @@
   position: absolute;
   top: -28px;
   left: 0;
-  background-color: #ff4d4f;
+  background-color: #d02f2f;
   color: white;
   padding: 4px 10px;
   border-radius: 4px;
@@ -962,7 +938,7 @@
     right: 15px;
     border-width: 4px;
     border-style: solid;
-    border-color: var(--color-danger) transparent transparent transparent;
+    border-color: #d02f2f transparent transparent transparent;
   }
 }
 
