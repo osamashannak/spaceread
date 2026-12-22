@@ -17,11 +17,12 @@ type CourseSheetProps = {
     /** Missing when there is nothing to suggest instead. */
     onSwap?: () => void;
     onRemove: () => void;
+    closing: boolean;
     onClose: () => void;
 };
 
 /** Everything about one course in the week, and what can be done with it. */
-export default function CourseSheet({choice, title, color, notes, kept, onKeep, onSwap, onRemove, onClose}: CourseSheetProps) {
+export default function CourseSheet({choice, title, color, notes, kept, onKeep, onSwap, onRemove, closing, onClose}: CourseSheetProps) {
     const {course, main, sections, score, campus} = choice;
     const meetings = sections.flatMap((section) => describeMeetings(section).map((meeting) => ({...meeting, lab: section !== main})));
     const rooms = Array.from(new Set(meetings.map(({room}) => room).filter(Boolean)));
@@ -30,8 +31,8 @@ export default function CourseSheet({choice, title, color, notes, kept, onKeep, 
     const coEd = !campus && main.campus === "Co-Education Classes";
 
     return (
-        <Sheet title={title} className={`${colors.course} ${styles.colored}`} color={color} onClose={onClose}>
-            <p className={styles.code}>{course} · {plural(choice.creditHours, "credit")}</p>
+        <Sheet title={title} subtitle={`${course} · ${plural(choice.creditHours, "credit")}`} className={`${colors.course} ${styles.colored}`}
+               color={color} closing={closing} onClose={onClose}>
             <dl className={styles.facts}>
                 <dt><Emoji code="1f554" label="When"/></dt>
                 <dd>

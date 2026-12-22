@@ -1,3 +1,6 @@
+// Everything that moves shares this: it slows down into place, without bouncing.
+$ease: cubic-bezier(0.25, 0.8, 0.3, 1);
+
 // Buttons with a visible edge that sink when pressed.
 @mixin press($depth) {
   transition: transform 0.08s, box-shadow 0.08s, background-color 0.2s, border-color 0.2s, color 0.2s;

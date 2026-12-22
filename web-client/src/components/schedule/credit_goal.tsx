@@ -29,7 +29,7 @@ export default function CreditGoal({goal, picked, busy, onGoal, onFill}: CreditG
                 <p aria-live="polite"><strong key={goal}>{goal}</strong> credits</p>
                 <button type="button" aria-label="More credits" disabled={goal >= HIGHEST} onClick={() => onGoal(goal + STEP)}>+</button>
             </div>
-            {load && <p className={styles.load}>{load === "below_normal" ? "Under 12" : "Over 19"} usually needs approval</p>}
+            <p className={styles.load}>{load && `${load === "below_normal" ? "Under 12" : "Over 19"} usually needs approval`}</p>
 
             <div className={styles.meter}><span style={{width: `${Math.min(100, picked / goal * 100)}%`}}/></div>
 

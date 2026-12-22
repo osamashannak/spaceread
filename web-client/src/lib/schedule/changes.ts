@@ -19,10 +19,14 @@ export function describeChange(before: Schedule, after: Schedule): string {
     compare(Math.round(before.waiting) - Math.round(after.waiting), after.waiting ? "less waiting" : "no long waits", "more waiting");
     compare(quality(after) - quality(before), "better professors", "lower-rated professors");
 
+    // Three things at most, so it fits in two lines. The buttons show the rest.
     if (better.length) {
+        worse.length = Math.min(worse.length, 2);
+        better.length = Math.min(better.length, 3 - worse.length);
         return `Now with ${listNames(better)}${worse.length ? `, but ${listNames(worse)}` : ""}`;
     }
     if (worse.length) {
+        worse.length = Math.min(worse.length, 3);
         return `That means ${listNames(worse)}`;
     }
     const previous = new Map(before.choices.map((choice) => [choice.course, choice]));
@@ -30,7 +34,7 @@ export function describeChange(before: Schedule, after: Schedule): string {
         const old = previous.get(choice.course);
         return old && timesOf(old) !== timesOf(choice);
     }).map(({course}) => course);
-    return moved.length ? `Moved ${moved.length > 3 ? `${moved.length} courses` : listNames(moved)}` : "Already the best it can be for that";
+    return moved.length ? `Moved ${moved.length > 3 ? `${moved.length} courses` : listNames(moved)}` : "Nothing had to move";
 }
 
 /** Uses the scores that courses are compared by, so a professor with one review doesn't mislead. */

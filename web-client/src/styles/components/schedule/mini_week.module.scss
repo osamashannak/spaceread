@@ -1,4 +1,4 @@
-$spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+@use "chunky";
 
 .week {
   // One column for each day.
@@ -13,16 +13,16 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   width: 104px;
 
   span {
-    animation: pop 0.45s $spring;
+    animation: pop 0.3s chunky.$ease;
     background-color: var(--solid);
     border-radius: 3px;
     left: calc(var(--column) * 20%);
     position: absolute;
-    transition: top 0.5s $spring, left 0.5s $spring;
+    transition: top 0.45s chunky.$ease, left 0.45s chunky.$ease, height 0.45s chunky.$ease;
     width: calc(20% - 2px);
   }
 }
 
 @keyframes pop {
-  from { transform: scale(0); }
+  from { opacity: 0; }
 }

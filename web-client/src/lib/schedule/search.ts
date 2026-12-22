@@ -244,7 +244,7 @@ function problemCost(choice: Choice): number {
 function unmetCost(choice: Choice, {avoidEarly, dayOff, keepProfessors}: Preferences): number {
     const kept = keepProfessors?.[choice.course];
     return ((avoidEarly ? earlyClasses(choice.classes) : 0)
-        + (dayOff === undefined ? 0 : choice.classes.filter(({day}) => day === dayOff).length)
+        + (dayOff === undefined ? 0 : choice.classes.filter(({day}) => day === dayOff).length * 40)
         + (kept !== undefined && kept !== choice.professor ? 20 : 0)) * PREFERENCE;
 }
 

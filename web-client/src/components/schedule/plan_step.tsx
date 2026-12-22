@@ -3,16 +3,17 @@ import styles from "../../styles/pages/schedule_maker.module.scss";
 import {getScheduleSections} from "../../api/schedule.ts";
 import CoursePicker from "./course_picker.tsx";
 import CourseSheet from "./course_sheet.tsx";
+import Collapse from "./collapse.tsx";
 import Emoji from "./emoji.tsx";
 import Improvements from "./improvements.tsx";
 import RegisterSheet from "./register_sheet.tsx";
-import WeekGrid, {EmptyWeek} from "./week_grid.tsx";
+import WeekGrid from "./week_grid.tsx";
 import {describeChange} from "../../lib/schedule/changes.ts";
 import type {Choice} from "../../lib/schedule/choices.ts";
 import {creditLoadNote, type Student} from "../../lib/schedule/eligibility.ts";
-import {courseColors, DAY_NAMES, listNames, plural} from "../../lib/schedule/format.ts";
+import {courseColors, listNames, plural} from "../../lib/schedule/format.ts";
 import {remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
-import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type UnmetPreference, type Warning} from "../../lib/schedule/planner.ts";
+import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
 import type {PlannerState} from "../../lib/schedule/storage.ts";
 import {pickFittingCourses} from "../../lib/schedule/suggest.ts";
@@ -21,12 +22,14 @@ import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../../typed/schedule.
 
 // The most the schedule API accepts, and more than anyone can register for.
 const MAX_COURSES = 12;
+// Most weeks are ready sooner than this, and a loading message would only flash by.
+const SLOW = 400;
+// As long as the way out in sheet.module.scss.
+const CLOSE_TIME = 200;
 
 /** What the last change replaced, to show what moved. A null note says nothing about it. */
 interface Change {
     before: Schedule;
-    /** The preferences the week had before. */
-    asked: Preferences;
     note?: string | null;
 }
 
@@ -46,14 +49,16 @@ type PlanStepProps = {
 /** Picking courses and the week they make, which updates with every change. */
 export default function PlanStep({view, term, degree, catalog, offered, student, state, onChange, onView}: PlanStepProps) {
     const {selected, credits, preferences} = state;
-    const [loaded, setLoaded] = useState<{courses: string[]; sections: ScheduleSectionAPI[]}>();
+    const [loaded, setLoaded] = useState<{courses: string[]; sections: ScheduleSectionAPI[]; colors: Record<string, number>}>();
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [change, setChange] = useState<Change>();
     const [filling, setFilling] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
-    const [open, setOpen] = useState<string | null>(null);
+    const [slow, setSlow] = useState(false);
+    const [open, setOpen] = useState<Choice | null>(null);
     const [registering, setRegistering] = useState(false);
+    const [closing, setClosing] = useState(false);
     // Courses the student swapped away, so they don't come right back.
     const swappedAway = useRef(new Set<string>());
     const latest = useRef(selected);
@@ -73,28 +78,37 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
         getScheduleSections(offered.term, selected).then((sections) => {
             if (cancelled) return;
             // The last week stays up until the new one is ready.
-            setLoaded(sections && {courses: selected, sections});
+            setLoaded(sections && {courses: selected, sections, colors: colorOf});
             setFailed(!sections);
         });
         return () => {
             cancelled = true;
         };
-    }, [offered.term, selected, attempt]);
+    }, [offered.term, selected, colorOf, attempt]);
 
     const plan = useMemo(
         () => loaded?.courses.length && selected.length ? planSchedule({...loaded, student, preferences, draft: true}) : undefined,
         [loaded, selected.length, student, preferences],
     );
     const schedule = plan?.schedule ?? undefined;
+    const waiting = selected.length > 0 && !plan && !failed;
+
+    useEffect(() => {
+        setSlow(false);
+        if (waiting) {
+            const timer = setTimeout(() => setSlow(true), SLOW);
+            return () => clearTimeout(timer);
+        }
+    }, [waiting]);
 
     const select = (next: string[], note: string | null = null) => {
         setNotice(null);
-        setChange(schedule && {before: schedule, asked: preferences, note});
+        setChange(schedule && {before: schedule, note});
         // An empty week is a fresh start.
         onChange({selected: next, colors: courseColors(next, colorOf), ...(!next.length && {preferences: {}})});
     };
     const adjust = (next: Preferences, note?: string) => {
-        setChange(schedule && {before: schedule, asked: preferences, note});
+        setChange(schedule && {before: schedule, note});
         onChange({preferences: next});
     };
     const toggle = (tag: string) => {
@@ -145,8 +159,21 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
         }
     };
 
+    const closeSheet = () => {
+        // A second tap would close whatever is opened next.
+        if (closing) {
+            return;
+        }
+        setClosing(true);
+        setTimeout(() => {
+            setOpen(null);
+            setRegistering(false);
+            setClosing(false);
+        }, CLOSE_TIME);
+    };
+
     const swap = async (course: string) => {
-        setOpen(null);
+        closeSheet();
         swappedAway.current.add(course);
         const others = selected.filter((tag) => tag !== course);
         const picked = await addFitting(others, hoursOf(selected), swappedAway.current);
@@ -159,11 +186,12 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
         } else if (schedule) {
             // Next time, start again from the first suggestion.
             swappedAway.current.clear();
-            setChange({before: schedule, asked: preferences, note: picked ? "No other suggested course fits here" : "We couldn't load the class times. Try again."});
+            setChange({before: schedule, note: picked ? "No other suggested course fits here" : "We couldn't load the class times. Try again."});
         }
     };
 
-    const choice = schedule?.choices.find(({course}) => course === open);
+    // A course that was just removed keeps its details until they're out of sight.
+    const choice = open && (schedule?.choices.find(({course}) => course === open.course) ?? open);
     const kept = preferences.keepProfessors ?? {};
     const keep = ({course, professor}: Choice) => {
         const {[course]: current, ...others} = kept;
@@ -183,21 +211,15 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
                           onToggle={toggle} onClear={() => select([])} onFill={fill}
                           onCredits={(next) => onChange({credits: next})} onNext={() => show("schedules")}/>
 
-            <section className={styles.weekPane} aria-label="Your week" aria-busy={selected.length > 0 && !plan && !failed}>
+            <section className={styles.weekPane} aria-label="Your week" aria-busy={waiting}>
                 {failed ? (
                     <div className={styles.message} role="alert">
                         <p>We couldn't load the class times. Check your connection and try again.</p>
                         <button type="button" className={styles.secondaryButton} onClick={() => setAttempt(attempt + 1)}>Try again</button>
                     </div>
-                ) : !plan ? (
-                    <>
-                        <h2 className={styles.heading}>{selected.length ? "Building your week…" : "Your week"}</h2>
-                        <p className={styles.result}>{!selected.length && "Pick a course and it shows up here."}</p>
-                        <EmptyWeek searching={selected.length > 0}/>
-                    </>
                 ) : (
                     <>
-                        {plan.unavailable.map(({course, reason}) => (
+                        {plan?.unavailable.map(({course, reason}) => (
                             <div key={course} className={styles.warningBox}>
                                 <span>
                                     <strong>{course}</strong> {reason === "other_campus" ? `is only for ${student.campus === "female" ? "male" : "female"} students` : "isn't offered"} in {term}, so we planned without it.
@@ -205,33 +227,35 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
                                 <button type="button" className={styles.linkButton} onClick={() => toggle(course)}>Remove</button>
                             </div>
                         ))}
-                        {plan.conflict && (
+                        {plan?.conflict ? (
                             <ConflictMessage conflict={plan.conflict} onDrop={(courses) => select(selected.filter((tag) => !courses.includes(tag)))}/>
-                        )}
-                        {schedule && (
-                            <Week schedule={schedule} total={plan.total} change={change} titles={titles} colorOf={colorOf} preferences={preferences}
+                        ) : (
+                            <Week schedule={schedule} total={plan?.total ?? 0} daysOff={plan?.daysOff ?? []} empty={!selected.length} slow={slow}
+                                  change={change} titles={titles} colorOf={loaded?.colors ?? colorOf} preferences={preferences}
                                   onAdjust={adjust} onOpen={setOpen} onRegister={() => setRegistering(true)}/>
                         )}
-                        <WeekTray rough={isRough(preferences) && plan.total > 1} canRegister={Boolean(schedule)}
-                                  onCourses={() => show("courses")} onRegister={() => setRegistering(true)}
-                                  onImprove={() => adjust({...preferences, avoidEarly: true, bestProfessors: true, fewerDays: true, shortGaps: true})}/>
+                        {plan && (
+                            <WeekTray rough={isRough(preferences) && plan.total > 1} canRegister={Boolean(schedule)}
+                                      onCourses={() => show("courses")} onRegister={() => setRegistering(true)}
+                                      onImprove={() => adjust({...preferences, avoidEarly: true, bestProfessors: true, fewerDays: true, shortGaps: true})}/>
+                        )}
                     </>
                 )}
             </section>
 
-            {choice && schedule && (
+            {choice && (
                 <CourseSheet choice={choice} title={titles.get(choice.course) ?? choice.main.title}
-                             color={colorOf[choice.course]}
-                             notes={schedule.warnings.filter((warning) => concerns(warning, choice.course)).map(describeWarning)}
+                             color={loaded?.colors[choice.course]}
+                             notes={(schedule?.warnings ?? []).filter((warning) => concerns(warning, choice.course)).map(describeWarning)}
                              kept={kept[choice.course] !== undefined && kept[choice.course] === choice.professor} onKeep={() => keep(choice)}
                              onSwap={suggestions.length ? () => swap(choice.course) : undefined}
                              onRemove={() => {
-                                 setOpen(null);
+                                 closeSheet();
                                  select(selected.filter((tag) => tag !== choice.course), `Removed ${choice.course}`);
                              }}
-                             onClose={() => setOpen(null)}/>
+                             closing={closing} onClose={closeSheet}/>
             )}
-            {registering && schedule && <RegisterSheet schedule={schedule} colorOf={colorOf} onClose={() => setRegistering(false)}/>}
+            {registering && schedule && <RegisterSheet schedule={schedule} colorOf={colorOf} closing={closing} onClose={closeSheet}/>}
         </div>
     );
 }
@@ -241,53 +265,58 @@ const isRough = ({avoidEarly, bestProfessors, fewerDays, shortGaps, dayOff}: Pre
     !avoidEarly && !bestProfessors && !fewerDays && !shortGaps && dayOff === undefined;
 
 type WeekProps = {
-    schedule: Schedule;
+    /** Missing while there are no courses, or while they load. */
+    schedule: Schedule | undefined;
     total: number;
+    daysOff: number[];
+    empty: boolean;
+    /** Whether loading takes long enough to say so. */
+    slow: boolean;
     change: Change | undefined;
     titles: Map<string, string>;
     colorOf: Record<string, number>;
     preferences: Preferences;
     onAdjust: (preferences: Preferences) => void;
-    onOpen: (course: string) => void;
+    onOpen: (choice: Choice) => void;
     onRegister: () => void;
 };
 
-function Week({schedule, total, change, titles, colorOf, preferences, onAdjust, onOpen, onRegister}: WeekProps) {
-    const {creditHours, warnings, unmetPreferences} = schedule;
+function Week({schedule, total, daysOff, empty, slow, change, titles, colorOf, preferences, onAdjust, onOpen, onRegister}: WeekProps) {
+    const {choices = [], creditHours = 0, warnings = [], unmetPreferences = []} = schedule ?? {};
     const {avoidEarly, bestProfessors, fewerDays, shortGaps} = preferences;
-    const load = creditLoadNote(creditHours);
+    const load = schedule && creditLoadNote(creditHours);
     const rough = isRough(preferences);
-    const unmet = unmetPreferences.map((preference) => describeUnmet(preference, preferences));
-    // A new request that couldn't be met matters more than what else changed.
-    const known = change?.before.unmetPreferences.map((preference) => describeUnmet(preference, change.asked));
-    const missed = unmet.find((text) => !known?.includes(text));
-    // Without a change to talk about, such as after a refresh, what couldn't be met still shows.
-    const note = !change || change.note === null ? unmet[0] ?? null
-        : change.note ?? missed ?? describeChange(change.before, schedule);
+    // The buttons already show how early the week starts, and why a day can't be free.
+    const lost = unmetPreferences.flatMap((unmet) => unmet.type === "professor" ? [`The ${unmet.course} professor you kept doesn't fit.`] : []);
+    const note = schedule && change && change.note !== null ? change.note ?? describeChange(change.before, schedule) : null;
     const count = `${total.toLocaleString("en")}${total >= MAX_COUNT ? "+" : ""}`;
 
     return (
         <>
             <h2 className={styles.heading}>
-                {total === 1 ? "The only week that fits"
-                    : rough ? "Here's a rough draft"
-                        : avoidEarly && bestProfessors && fewerDays && shortGaps ? "Now that's a week!" : "Looking better!"}
+                {!schedule ? (slow ? "Building your week…" : "Your week")
+                    : total === 1 ? "The only week that fits"
+                        : rough ? "Here's a rough draft"
+                            : avoidEarly && bestProfessors && fewerDays && shortGaps ? "Now that's a week!" : "Looking better!"}
             </h2>
             <p className={styles.result} aria-live={note ? "polite" : "off"}>
-                {note ? <span key={note + JSON.stringify(preferences)}>{note}</span>
-                    : total === 1 ? "These courses only work one way."
-                        : rough ? `${count} weeks fit. Tap what you want and watch it get better.`
-                            : "Tap more to keep improving it."}
+                <span key={note ?? ""}>
+                    {note ?? (!schedule ? empty && "Pick a course and it shows up here."
+                        : total === 1 ? "These courses only work one way."
+                            : rough ? `${count} weeks fit. Tap what you want and watch it get better.`
+                                : "Tap more to keep improving it.")}
+                </span>
             </p>
-            {total > 1 && <Improvements schedule={schedule} preferences={preferences} onChange={onAdjust}/>}
+            <Improvements schedule={schedule} fixed={total === 1} daysOff={daysOff} preferences={preferences} onChange={onAdjust}/>
 
-            {warnings.length > 0 && (
+            <Collapse open={warnings.length + lost.length > 0}>
                 <ul className={styles.notes}>
+                    {lost.map((text) => <li key={text}><p><Emoji code="26a0"/>{text}</p></li>)}
                     {warnings.map((warning) => {
-                        const about = "course" in warning ? warning.course : warning.courses[0];
+                        const about = choices.find(({course}) => concerns(warning, course));
                         return (
-                            <li key={about + warning.type}>
-                                <button type="button" onClick={() => onOpen(about)}>
+                            <li key={about?.course + warning.type}>
+                                <button type="button" onClick={() => about && onOpen(about)}>
                                     <Emoji code="26a0"/>
                                     <span>{"course" in warning && <strong>{warning.course} </strong>}{describeWarning(warning)}</span>
                                 </button>
@@ -295,9 +324,9 @@ function Week({schedule, total, change, titles, colorOf, preferences, onAdjust, 
                         );
                     })}
                 </ul>
-            )}
+            </Collapse>
 
-            <WeekGrid schedule={schedule} titles={titles} colorOf={colorOf} previous={change?.before} onSelect={onOpen}/>
+            <WeekGrid schedule={schedule} previous={change?.before} searching={slow} titles={titles} colorOf={colorOf} onSelect={onOpen}/>
 
             {load && (
                 <p className={styles.note}>
@@ -306,7 +335,7 @@ function Week({schedule, total, change, titles, colorOf, preferences, onAdjust, 
                         : `${plural(creditHours, "credit")} usually needs approval.`}
                 </p>
             )}
-            {rough && total > 1 && <button type="button" className={styles.linkButton} onClick={onRegister}>Happy with this one? Register</button>}
+            {schedule && rough && total > 1 && <button type="button" className={styles.linkButton} onClick={onRegister}>Happy with this one? Register</button>}
         </>
     );
 }
@@ -369,16 +398,5 @@ function describeWarning(warning: Warning): string {
             return "No set class time, so check with the department.";
         case "exam_clash":
             return `The final exams of ${listNames(warning.courses)} overlap in every option.`;
-    }
-}
-
-function describeUnmet(preference: UnmetPreference, {dayOff}: Preferences): string {
-    switch (preference.type) {
-        case "early":
-            return "That's the closest we could get. Some classes still start before 9 AM.";
-        case "day_off":
-            return `${DAY_NAMES[dayOff ?? 0]} can't be free with these courses.`;
-        case "professor":
-            return `The ${preference.course} professor you kept doesn't fit.`;
     }
 }

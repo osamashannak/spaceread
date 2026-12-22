@@ -10,13 +10,14 @@ const FEW_SEATS = 5;
 type RegisterSheetProps = {
     schedule: Schedule;
     colorOf: Record<string, number>;
+    closing: boolean;
     onClose: () => void;
 };
 
 /** What to do in UAEU's registration, with everything that has to be looked up there. */
-export default function RegisterSheet({schedule, colorOf, onClose}: RegisterSheetProps) {
+export default function RegisterSheet({schedule, colorOf, closing, onClose}: RegisterSheetProps) {
     return (
-        <Sheet title="Ready to register?" onClose={onClose}>
+        <Sheet title="Ready to register?" closing={closing} onClose={onClose}>
             <p>
                 In UAEU registration: <strong>Plans</strong>, then <strong>View Sections</strong>, add these, and <strong>Submit</strong>.
             </p>

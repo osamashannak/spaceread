@@ -3,15 +3,18 @@ import styles from "../../styles/components/schedule/sheet.module.scss";
 
 type SheetProps = {
     title: string;
+    subtitle?: string;
     className?: string;
     /** The course's color, when it's about one. */
     color?: number;
+    /** Plays the way out. The owner removes it once that's done. */
+    closing: boolean;
     onClose: () => void;
     children: ReactNode;
 };
 
 /** Slides up from the bottom on phones, and opens in the middle on larger screens. */
-export default function Sheet({title, className = "", color, onClose, children}: SheetProps) {
+export default function Sheet({title, subtitle, className = "", color, closing, onClose, children}: SheetProps) {
     const ref = useRef<HTMLDialogElement>(null);
     const titleId = useId();
 
@@ -26,7 +29,7 @@ export default function Sheet({title, className = "", color, onClose, children}:
     }, []);
 
     return (
-        <dialog ref={ref} className={`${styles.sheet} ${className}`} data-color={color} aria-labelledby={titleId}
+        <dialog ref={ref} className={`${styles.sheet} ${className}`} data-color={color} data-closing={closing} aria-labelledby={titleId}
                 onCancel={(event) => {
                     event.preventDefault();
                     onClose();
@@ -35,7 +38,10 @@ export default function Sheet({title, className = "", color, onClose, children}:
                 onClick={(event) => event.target === event.currentTarget && onClose()}>
             <div className={styles.content}>
                 <div className={styles.header}>
-                    <h2 id={titleId}>{title}</h2>
+                    <div>
+                        <h2 id={titleId}>{title}</h2>
+                        {subtitle && <p>{subtitle}</p>}
+                    </div>
                     <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>✕</button>
                 </div>
                 {children}

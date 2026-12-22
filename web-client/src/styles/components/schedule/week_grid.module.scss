@@ -1,19 +1,20 @@
-// Overshoots a little, so classes feel like they snap into place.
-$spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+@use "chunky";
+
 $muted: rgb(83, 100, 113);
 $hours-width: 38px;
 $gap: 4px;
 $edge: 4px;
 
 .grid {
-  // Stretches to the bottom of the screen, as far as classes stay readable.
-  --hour: clamp(47px, calc((100vh - var(--around)) / var(--hours)), 66px);
+  // Stretches to the bottom of the screen, as far as classes stay readable. An
+  // evening class adds hours below, without changing the size of the others.
+  --hour: clamp(47px, calc((100vh - var(--around)) / 9), 66px);
   --around: 440px;
   flex-shrink: 0;
   margin: 12px 0 0;
 
   @media (min-width: 769px) {
-    --hour: clamp(52px, calc((100vh - var(--around)) / var(--hours)), 66px);
+    --hour: clamp(52px, calc((100vh - var(--around)) / 9), 66px);
     --around: 470px;
   }
 }
@@ -35,7 +36,7 @@ $edge: 4px;
   }
 
   span {
-    animation: appear 0.45s $spring backwards;
+    animation: fade 0.3s ease;
     color: #075a94;
     display: inline-block;
     font-size: 10px;
@@ -59,7 +60,7 @@ $edge: 4px;
   height: calc(var(--hour) * var(--hours));
   padding-left: $hours-width;
   position: relative;
-  transition: height 0.5s ease;
+  transition: height 0.45s chunky.$ease;
 }
 
 .hour {
@@ -88,11 +89,16 @@ $edge: 4px;
 
 .free {
   align-items: center;
-  animation: fade 0.6s ease backwards;
   display: flex;
   height: 100%;
   justify-content: center;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s ease;
+
+  &[data-free="true"] {
+    opacity: 1;
+  }
 
   &::before {
     background-color: #e4f7ea;
@@ -103,7 +109,6 @@ $edge: 4px;
   }
 
   img {
-    animation: appear 0.6s $spring 0.4s backwards;
     position: relative;
   }
 }
@@ -112,7 +117,20 @@ $edge: 4px;
 .block {
   container-type: size;
   height: calc(var(--hour) * var(--length) - 2px);
-  transition: transform 0.7s $spring var(--delay), height 0.4s ease var(--delay);
+  // No delays or bounces: a class that is sent somewhere else on the way just turns.
+  transition: transform 0.5s chunky.$ease, height 0.5s chunky.$ease;
+
+  &[data-moving] {
+    z-index: 1;
+  }
+
+  &[data-leaving] {
+    pointer-events: none;
+  }
+
+  &[data-leaving] .card {
+    animation: leave 0.2s ease forwards;
+  }
 }
 
 .card {
@@ -152,6 +170,7 @@ $edge: 4px;
 
 // Classes open their details, so they press like every other button.
 button.card {
+  animation: appear 0.3s chunky.$ease var(--delay) backwards;
   box-shadow: 0 $edge 0 var(--edge), 0 ($edge + 3px) 8px rgba(21, 32, 43, 0.2);
   transition: transform 0.12s, box-shadow 0.12s, filter 0.2s;
 
@@ -323,49 +342,23 @@ button.online::after {
   }
 }
 
-// Where a class was, fading out while it travels.
-.trace {
-  animation: trace 1.8s ease-out var(--delay);
-  opacity: 0;
-  pointer-events: none;
-
-  .card {
-    background-color: var(--tint);
-    box-shadow: none;
-    outline: 2px dashed var(--solid);
-    outline-offset: -2px;
-  }
-}
-
-.appear {
-  animation: appear 0.5s $spring var(--delay) backwards;
-}
-
-.land {
-  animation: land 0.8s ease var(--delay) backwards;
-}
-
 .searching {
-  animation: search 2.4s $spring var(--delay) infinite;
+  animation: search 3.2s ease-in-out var(--delay) infinite;
+  opacity: 0.6;
 }
 
 @keyframes appear {
   from {
     opacity: 0;
-    transform: scale(0.6);
+    transform: scale(0.9);
   }
 }
 
-// Lifts a class off the week while it travels.
-@keyframes land {
-  40% {
-    filter: drop-shadow(0 10px 12px rgba(21, 32, 43, 0.3));
-    transform: scale(1.1) rotate(-2deg);
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: scale(0.9);
   }
-}
-
-@keyframes trace {
-  0%, 50% { opacity: 1; }
 }
 
 @keyframes search {

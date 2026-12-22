@@ -160,7 +160,7 @@ test('a course that is not offered does not stop the rest', () => {
   assert.deepEqual(result.unavailable, [{ course: 'SWK999', reason: 'not_offered' }]);
   assert.equal(result.schedule.choices.length, 1);
   assert.equal(plan([], { courses: ['SWK999'] }).schedule, null);
-  assert.deepEqual(plan([]), { schedule: null, total: 0, unavailable: [], conflict: null });
+  assert.deepEqual(plan([]), { schedule: null, total: 0, unavailable: [], conflict: null, daysOff: [] });
 });
 
 test('full and restricted sections come last but are still shown when nothing else works', () => {
@@ -290,7 +290,7 @@ test('a change says what got better and worse', () => {
   const adjusted = (from, to) => describeChange(week(from), week(to));
   assert.equal(adjusted({}, { avoidEarly: true }), 'Now with no early starts, but lower-rated professors');
   assert.equal(adjusted({ keepProfessors: { GEIS101: 'b@uaeu.ac.ae', MATH105: 'c@uaeu.ac.ae' } }, { keepProfessors: { GEIS101: 'b@uaeu.ac.ae', MATH105: 'd@uaeu.ac.ae' } }), 'Moved MATH105');
-  assert.equal(adjusted({}, { dayOff: 5 }), 'Already the best it can be for that');
+  assert.equal(adjusted({}, { dayOff: 5 }), 'Nothing had to move');
 });
 
 test('a draft leaves room to improve, and only moves what it has to', () => {
@@ -321,6 +321,16 @@ test('a day that cannot be free moves nothing', () => {
   assert.deepEqual(crns(schedule), crns(plan(sections).schedule));
   assert.deepEqual(schedule.unmetPreferences, [{ type: 'day_off' }]);
   assert.deepEqual(plan(sections.slice(1), { preferences: { dayOff: 2 } }).schedule.days, [1, 3]);
+});
+
+test('a draft knows which days can be free', () => {
+  const sections = [section('A101', 'TuTh 11:00-12:15'), section('B101', 'MoWe 11:00-12:15'), section('B101', 'WeFr 08:00-09:15')];
+  const daysOff = (preferences) => planSchedule({ courses: ['A101', 'B101'], sections, preferences, draft: true }).daysOff;
+  assert.deepEqual(daysOff({}), [1, 5]);
+  // A day that is asked for counts for more than sleeping in.
+  assert.deepEqual(daysOff({ avoidEarly: true }), [1, 5]);
+  const { schedule } = planSchedule({ courses: ['A101', 'B101'], sections, preferences: { avoidEarly: true, dayOff: 1 }, draft: true });
+  assert.deepEqual(schedule.days, [2, 3, 4, 5]);
 });
 
 test('a draft never starts with a section that can be avoided', () => {

@@ -1,4 +1,4 @@
-import {useMemo, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import colors from "../../styles/components/schedule/colors.module.scss";
 import CreditGoal from "./credit_goal.tsx";
@@ -41,6 +41,10 @@ type CoursePickerProps = {
 export default function CoursePicker(props: CoursePickerProps) {
     const {term, offered, student, passed, needs, selected, colorOf, credits, creditHours, schedule, conflict} = props;
     const [query, setQuery] = useState("");
+    const chips = useRef<HTMLUListElement>(null);
+
+    // The newest course is at the end, which can be out of sight on phones.
+    useEffect(() => chips.current?.scrollTo?.({left: chips.current.scrollWidth, behavior: "smooth"}), [selected.length]);
 
     const searchIndex = useMemo(
         () => createSearchIndex(offered.courses.map(({tag, title}) => ({tag, name: title})), "course"),
@@ -58,25 +62,25 @@ export default function CoursePicker(props: CoursePickerProps) {
 
     return (
         <section className={styles.pickerPane}>
-            <h2 className={styles.heading}>What do you want to take?</h2>
+            <div className={styles.titleRow}>
+                <h2 className={styles.heading}>What do you want to take?</h2>
+                <button type="button" className={styles.clearButton} disabled={!selected.length} onClick={props.onClear}>Clear all</button>
+            </div>
 
             {props.canFill && (
                 <CreditGoal goal={credits} picked={creditHours} busy={props.filling} onGoal={props.onCredits} onFill={props.onFill}/>
             )}
             {props.notice && <p className={styles.notice} role="status">{props.notice}</p>}
-            {selected.length > 0 && (
-                <ul className={styles.chips} aria-label="Your courses">
-                    {selected.map((tag) => (
-                        <li key={tag}>
-                            <button type="button" className={`${styles.chip} ${colors.course}`} data-color={colorOf[tag]}
-                                    aria-label={`Remove ${tag}`} onClick={() => props.onToggle(tag)}>
-                                {tag} <span aria-hidden="true">✕</span>
-                            </button>
-                        </li>
-                    ))}
-                    <li><button type="button" className={styles.clearButton} onClick={props.onClear}>Clear all</button></li>
-                </ul>
-            )}
+            <ul ref={chips} className={styles.chips} aria-label="Your courses">
+                {selected.map((tag) => (
+                    <li key={tag}>
+                        <button type="button" className={`${styles.chip} ${colors.course}`} data-color={colorOf[tag]}
+                                aria-label={`Remove ${tag}`} onClick={() => props.onToggle(tag)}>
+                            {tag} <span aria-hidden="true">✕</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
 
             <label className={styles.search}>
                 <Emoji code="1f50d"/>

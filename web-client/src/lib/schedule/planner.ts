@@ -22,6 +22,8 @@ export interface Plan {
     /** Courses that were left out because the student can't take them this term. */
     unavailable: {course: string; reason: UnavailableReason}[];
     conflict: Conflict | null;
+    /** The weekdays that can be kept free, worked out for drafts only. */
+    daysOff: number[];
 }
 
 export interface Schedule {
@@ -60,6 +62,7 @@ export interface Conflict {
 }
 
 export const MAX_COUNT = 10_000;
+const WEEKDAYS = [1, 2, 3, 4, 5];
 
 export function planSchedule({courses, sections, student = {}, preferences = {}, draft = false}: PlanRequest): Plan {
     const sectionsByCrn = new Map(sections.map((section) => [section.crn, section]));
@@ -74,22 +77,25 @@ export function planSchedule({courses, sections, student = {}, preferences = {},
         }
     }
     if (!available.length) {
-        return {schedule: null, total: 0, unavailable, conflict: null};
+        return {schedule: null, total: 0, unavailable, conflict: null, daysOff: []};
     }
 
     const problem = prepare(available);
     const start = draft ? findRough(problem, available.map(([{course}]) => course)) ?? undefined : undefined;
     const best = findBest(problem, preferences, start);
     if (!best) {
-        return {schedule: null, total: 0, unavailable, conflict: explainConflict(available)};
+        return {schedule: null, total: 0, unavailable, conflict: explainConflict(available), daysOff: []};
     }
     return {
         schedule: describe(best, available, preferences),
         total: countSchedules(problem, MAX_COUNT),
         unavailable,
         conflict: null,
+        daysOff: draft ? WEEKDAYS.filter((dayOff) => isFree(findBest(problem, {...preferences, dayOff}, start) ?? [], dayOff)) : [],
     };
 }
+
+const isFree = (choices: Choice[], dayOff: number) => choices.every(({classes}) => classes.every(({day}) => day !== dayOff));
 
 function describe(choices: Choice[], available: Choice[][], preferences: Preferences): Schedule {
     const ordered = [...choices].sort((a, b) => a.course.localeCompare(b.course));
