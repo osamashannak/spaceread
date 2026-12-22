@@ -591,6 +591,16 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
     min-height: 52px;
     padding: 0;
   }
+
+  @media (max-width: 360px) {
+    button {
+      font-size: 15px;
+    }
+
+    .secondaryButton {
+      flex-basis: 84px;
+    }
+  }
 }
 
 .notice {

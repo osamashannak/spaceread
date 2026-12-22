@@ -3,6 +3,7 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
 $muted: rgb(83, 100, 113);
 $hours-width: 38px;
 $gap: 4px;
+$edge: 4px;
 
 .grid {
   // Stretches to the bottom of the screen, as far as classes stay readable.
@@ -118,16 +119,18 @@ $gap: 4px;
   background-color: var(--solid);
   border: 0;
   border-radius: 10px;
-  box-shadow: inset 0 -4px 0 var(--edge);
+  box-shadow: 0 $edge 0 var(--edge);
   color: #fff;
   display: flex;
   flex-direction: column;
   font-size: 10px;
   font-weight: 600;
-  height: 100%;
+  // Leaves room for the edge underneath.
+  height: calc(100% - #{$edge});
   line-height: 1.2;
   overflow: hidden;
-  padding: 5px 4px 4px;
+  padding: 4px 4px 2px;
+  position: relative;
   text-align: left;
   width: 100%;
 
@@ -138,20 +141,86 @@ $gap: 4px;
 
   @media (max-width: 360px) {
     font-size: 8.5px;
-    padding: 5px 3px 4px;
+    padding: 4px 3px 2px;
   }
 
   @media (min-width: 769px) {
     font-size: 11px;
-    padding: 5px 6px 4px;
+    padding: 4px 6px 2px;
+  }
+}
+
+// Classes open their details, so they press like every other button.
+button.card {
+  box-shadow: 0 $edge 0 var(--edge), 0 ($edge + 3px) 8px rgba(21, 32, 43, 0.2);
+  transition: transform 0.12s, box-shadow 0.12s, filter 0.2s;
+
+  &::after {
+    align-items: center;
+    background-color: #fff;
+    border-radius: 50%;
+    box-sizing: border-box;
+    color: var(--solid);
+    content: "›";
+    display: flex;
+    font-size: 12px;
+    font-weight: 800;
+    height: 13px;
+    justify-content: center;
+    line-height: 1;
+    padding-bottom: 2px;
+    position: absolute;
+    right: 3px;
+    // Next to the start time, which is short.
+    top: 16px;
+    transition: transform 0.2s;
+    width: 13px;
+
+    @media (max-width: 360px) {
+      height: 11px;
+      top: 14px;
+      width: 11px;
+    }
+
+    @media (min-width: 769px) {
+      bottom: 5px;
+      font-size: 16px;
+      height: 18px;
+      right: 5px;
+      top: auto;
+      width: 18px;
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: 0 ($edge + 2px) 0 var(--edge), 0 10px 16px rgba(21, 32, 43, 0.22);
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+
+      &::after {
+        transform: scale(1.2);
+      }
+    }
+  }
+
+  &:active {
+    box-shadow: 0 0 0 var(--edge);
+    transform: translateY($edge);
   }
 }
 
 // Nothing to travel to, so these are outlines.
 .online {
   background-color: #fff;
-  box-shadow: inset 0 0 0 2px var(--solid), inset 0 -4px 0 var(--solid);
+  border: 2px solid var(--solid);
   color: var(--edge);
+  padding: 2px 2px 0;
+}
+
+button.online::after {
+  background-color: var(--solid);
+  color: #fff;
 }
 
 // Phones only have room for the code.
@@ -175,7 +244,7 @@ $gap: 4px;
 // Longer classes have room for more.
 @container (min-height: 46px) {
   .end {
-    display: inline-block;
+    display: block;
   }
 }
 
@@ -196,6 +265,12 @@ $gap: 4px;
   .room,
   .score {
     display: none;
+  }
+
+  // Stops before the arrow.
+  .room,
+  .score {
+    max-width: calc(100% - 18px);
   }
 
   .title {
