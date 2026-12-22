@@ -3,7 +3,6 @@
 .list {
   margin: 0 auto;
   max-width: 600px;
-  // Keeps the page from jumping when a filter leaves only a few reviews.
   min-height: 500px;
   padding: 36px 20px 40px;
   width: 100%;
@@ -11,6 +10,11 @@
   @media (max-width: 815px) {
     max-width: 100%;
   }
+}
+
+// Room for the filters to stay where they were tapped, even when only one review is left below them.
+.filtered {
+  min-height: 100vh;
 }
 
 .reviews {
@@ -33,12 +37,32 @@
   }
 }
 
+// Beside the count, not under it, so choosing a course doesn't push the reviews down.
 .average {
-  color: var(--color-text-muted);
-  display: block;
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 20px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  margin-left: 10px;
+  white-space: nowrap;
+
+  svg {
+    color: var(--color-brand);
+    margin-right: 3px;
+    vertical-align: -2px;
+  }
+
+  @media (max-width: 350px) {
+    display: none;
+  }
+}
+
+.srOnly {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .chips {
@@ -110,7 +134,8 @@
 }
 
 .coursePicker {
-  max-width: 220px;
+  justify-content: space-between;
+  width: 126px;
 
   > span {
     overflow: hidden;

@@ -9,7 +9,7 @@ const SORT_OPTIONS = [
     {value: SORT_BY.newest, name: "Newest"}
 ];
 
-export default function SortReviews() {
+export default function SortReviews(props: { onSort?: () => void }) {
     const [sort, setSort] = useState(SORT_BY.relevant);
     const dispatch = useDispatch();
 
@@ -18,6 +18,7 @@ export default function SortReviews() {
                   buttonClassName={`${styles.chip} ${styles.sort}`}
                   onChange={(next) => {
                       setSort(next);
+                      props.onSort?.();
                       dispatch(sortReviews(next));
                   }}>
             {(button, list) => <div className={styles.sortControl}>{button}{list}</div>}

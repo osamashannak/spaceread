@@ -17,6 +17,8 @@ export default function Dropdown<T extends string | number>(props: {
     labelClassName?: string,
     // Shown on the button until something is chosen, for a field that starts empty.
     placeholder?: string,
+    // A shorter text for the button than the chosen option's full name.
+    buttonText?: string,
     options: DropdownOption<T>[],
     value: T,
     onChange: (value: T) => void,
@@ -46,9 +48,10 @@ export default function Dropdown<T extends string | number>(props: {
     const button = (
         <>
             <label {...getLabelProps()} className={props.labelClassName ?? styles.hiddenLabel}>{label}</label>
-            <button type="button" {...getToggleButtonProps()} className={props.buttonClassName}>
+            <button type="button" {...getToggleButtonProps()} className={props.buttonClassName}
+                    title={props.buttonText && selected?.name}>
                 <span className={selected?.value ? undefined : props.placeholder && styles.placeholder}>
-                    {selected?.value || !props.placeholder ? selected?.name : props.placeholder}
+                    {selected?.value || !props.placeholder ? props.buttonText ?? selected?.name : props.placeholder}
                 </span>
                 <svg className={`${styles.arrow} ${isOpen ? styles.arrowOpen : ""}`} width="16" height="16"
                      viewBox="0 0 24 24" fill="none" aria-hidden="true">

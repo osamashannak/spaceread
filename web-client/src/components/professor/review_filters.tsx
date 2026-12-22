@@ -40,7 +40,8 @@ export default function ReviewFilters(props: {
     }
 
     return (
-        <Dropdown label="Course" options={courseOptions} value={filter.course}
+        // The button shows the course code, which always fits. A full name would push the stars aside.
+        <Dropdown label="Course" options={courseOptions} value={filter.course} buttonText={filter.course || "All courses"}
                   buttonClassName={`${styles.chip} ${styles.coursePicker} ${filter.course ? styles.chosen : ""}`}
                   onChange={(course) => onChange({...filter, course})}>
             {(button, list) => (

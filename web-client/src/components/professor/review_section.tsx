@@ -6,6 +6,7 @@ import Review from "./review.tsx";
 import ReviewFilters from "./review_filters.tsx";
 import SortReviews from "./sort_reviews.tsx";
 import RelatedReviews from "./related_reviews.tsx";
+import {useListRefresh} from "../../lib/list_refresh.ts";
 import {averageScore, countByStars, courseChoices, filterReviews, NO_FILTER, type ReviewFilter} from "../../lib/review_filters.ts";
 
 // Rendering hundreds of reviews at once makes every later tap slow on phones, so
@@ -47,15 +48,17 @@ export default function ReviewSection(props: {
     const shownReviews = reviews.slice(0, shownCount);
     const hiddenCount = reviewCount - shownReviews.length;
     const loadMoreRef = useRef<HTMLDivElement>(null);
+    const {listRef, refresh} = useListRefresh();
 
     function changeFilter(next: ReviewFilter) {
+        refresh();
         setFilter(next);
         setVisibleCount(REVIEWS_PAGE_SIZE);
     }
 
     // A review just posted must never be hidden by a filter.
     useEffect(() => {
-        if (postedReviewId) changeFilter(NO_FILTER);
+        if (postedReviewId) setFilter(NO_FILTER);
     }, [postedReviewId]);
 
     useEffect(() => {
@@ -88,18 +91,26 @@ export default function ReviewSection(props: {
     }
 
     return (
-        <div className={styles.list}>
+        <div className={`${styles.list} ${isFiltered ? styles.filtered : ""}`}>
             {totalCount > 0 && <div className={styles.heading}>
                 <h2>
                     <span role="status">
                         {isFiltered && `${reviewCount} of `}{totalCount} {pluralize(totalCount, "review")}
                         {filter.course && filter.stars === null && (
-                            <span className={styles.average}>{averageScore(reviews).toFixed(1)} average in this course</span>
+                            <span className={styles.average}>
+                                <span className={styles.srOnly}>, </span>
+                                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor"
+                                          d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2L9.19 8.63L2 9.24l5.46 4.73L5.82 21z"/>
+                                </svg>
+                                {averageScore(reviews).toFixed(1)}
+                                <span className={styles.srOnly}> average in this course.</span>
+                            </span>
                         )}
                     </span>
                 </h2>
 
-                {totalCount > 1 && <SortReviews/>}
+                {totalCount > 1 && <SortReviews onSort={refresh}/>}
             </div>}
 
             {totalCount >= MIN_REVIEWS_FOR_FILTERS && (
@@ -117,7 +128,7 @@ export default function ReviewSection(props: {
                 <p>Your review would help other students decide.</p>
             </div>}
 
-            {list.length > 0 && <div className={styles.reviews}>
+            {list.length > 0 && <div ref={listRef} className={styles.reviews}>
                 {list}
                 {hiddenCount > 0 && <div ref={loadMoreRef} className={styles.loadMore} aria-hidden="true"/>}
             </div>}

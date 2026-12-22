@@ -122,36 +122,34 @@
   // Lines the first icon up with the text above it.
   margin: 16px 0 0 -2px;
   // As tall as the Translate button, so every review ends the same way with or without one.
-  min-height: 34px;
+  min-height: 28px;
   row-gap: 10px;
 }
 
+// Same quiet fill as the grade and the filters, since it repeats on most reviews. The blue says it can be tapped.
 .translate {
   @include button.reset;
-  align-items: center;
-  background-color: var(--color-accent-soft);
-  border: 1px solid var(--color-accent-border);
-  border-radius: 10px;
+  background-color: var(--color-fill);
+  border-radius: 8px;
   color: var(--color-link);
-  display: flex;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  gap: 6px;
-  height: 34px;
+  height: 28px;
   margin-left: auto;
-  padding: 0 12px;
+  padding: 0 10px;
+  position: relative;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 
-  &:focus-visible {
-    border-radius: 10px;
-    outline-offset: 1px;
+  // Easier to hit with a thumb than it looks.
+  &::after {
+    content: "";
+    inset: -8px;
+    position: absolute;
   }
 
-  // Leaves room for the button beside the icons on the smallest phones.
-  @media (max-width: 340px) {
-    svg {
-      display: none;
-    }
+  &:focus-visible {
+    border-radius: 8px;
+    outline-offset: 1px;
   }
 
   &:disabled {
@@ -161,7 +159,7 @@
 
   @media (hover: hover) {
     &:hover:not(:disabled) {
-      background-color: var(--color-accent-border);
+      background-color: var(--color-border-medium);
     }
   }
 }
