@@ -239,18 +239,16 @@ func (s *Server) PostReview() http.Handler {
 			return
 		}
 
-		flags := s.perspective.Analyze(request.Text)
+		reviewID := int64(s.generator.Next())
 
-		logger.Debugf("perspective analysis result: %+v", flags)
-
-		moderationWarning := policywarning.ReviewModerationWarning(request.Text, flags.Flagged())
+		moderationWarning := policywarning.ReviewModerationWarning(request.Text, s.unsafeReviewText(ctx, reviewID, request.Text))
 
 		ipAddress := utils.GetClientIP(r)
 		now := time.Now()
 		browserFingerprint, thumbmarkFingerprint, creepFingerprint := sanitizeClientFingerprint(request.ClientFingerprint)
 
 		review := model.Review{
-			ID:                   int64(s.generator.Next()),
+			ID:                   reviewID,
 			Score:                *request.Score,
 			Positive:             *request.Positive,
 			Content:              request.Text,
@@ -259,7 +257,7 @@ func (s *Server) PostReview() http.Handler {
 			ProfessorEmail:       *request.ProfessorEmail,
 			UaeuOrigin:           subnetchecker.CheckIP(ipAddress),
 			Visible:              moderationWarning == nil,
-			Language:             flags.Language,
+			Language:             reviewLanguage(request.Text),
 			IpAddress:            ipAddress,
 			SessionId:            &profile.SessionId,
 			UserId:               profile.UserId,

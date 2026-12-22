@@ -11,8 +11,8 @@ const (
 	ReviewModerationWarningCode = "review_moderation"
 	BiasFavoritismWarningCode   = "bias_favoritism_allegation"
 
-	perspectiveWarningTitle   = "Want to take another look?"
-	perspectiveWarningMessage = "Some of the wording in your review might come across as offensive and inappropriate. If that wasn't your intention, you can edit it and try again."
+	contentSafetyWarningTitle   = "Want to take another look?"
+	contentSafetyWarningMessage = "Some of the wording in your review might come across as offensive and inappropriate. If that wasn't your intention, you can edit it and try again."
 
 	biasFavoritismWarningTitle   = "Want to take another look?"
 	biasFavoritismWarningMessage = "Your review may mention bias, favoritism, or another sensitive claim. Clear, specific classroom details are easiest for others to understand."
@@ -580,8 +580,8 @@ func ReviewModerationWarning(text string, contentSafetyFlagged bool) *v1.ReviewP
 		return &v1.ReviewPolicyWarning{
 			Code:       ReviewModerationWarningCode,
 			ReasonCode: "content_safety",
-			Title:      perspectiveWarningTitle,
-			Message:    perspectiveWarningMessage,
+			Title:      contentSafetyWarningTitle,
+			Message:    contentSafetyWarningMessage,
 		}
 	}
 

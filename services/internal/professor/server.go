@@ -12,9 +12,9 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/vision"
 	"github.com/osamashannak/uaeu-space/services/pkg/cache"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
-	"github.com/osamashannak/uaeu-space/services/pkg/google/perspective"
 	"github.com/osamashannak/uaeu-space/services/pkg/google/recaptcha"
 	"github.com/osamashannak/uaeu-space/services/pkg/google/translate"
+	"github.com/osamashannak/uaeu-space/services/pkg/openai/moderation"
 	"github.com/osamashannak/uaeu-space/services/pkg/ses"
 	"github.com/osamashannak/uaeu-space/services/pkg/snowflake"
 )
@@ -23,11 +23,15 @@ type recaptchaVerifier interface {
 	Verify(context.Context, string, string, string) (bool, error)
 }
 
+type contentModerator interface {
+	Check(context.Context, moderation.Input) (*moderation.Result, error)
+}
+
 type Server struct {
 	db               *database.ProfessorDB
 	generator        *snowflake.Generator
 	recaptcha        recaptchaVerifier
-	perspective      *perspective.Perspective
+	moderation       contentModerator
 	vision           *vision.AzureVision
 	translate        *translate.Translate
 	cache            *cache.Cache[[]v1.ProfessorInList]
@@ -41,7 +45,7 @@ type Server struct {
 func NewServer(db *database.ProfessorDB,
 	generator *snowflake.Generator,
 	recaptcha *recaptcha.Recaptcha,
-	perspective *perspective.Perspective,
+	moderation *moderation.Client,
 	vision *vision.AzureVision,
 	translate *translate.Translate,
 	storage *blobstorage.BlobStorage,
@@ -51,7 +55,7 @@ func NewServer(db *database.ProfessorDB,
 		db:               db,
 		generator:        generator,
 		recaptcha:        recaptcha,
-		perspective:      perspective,
+		moderation:       moderation,
 		vision:           vision,
 		translate:        translate,
 		cache:            cache.New[[]v1.ProfessorInList](12 * time.Hour),
