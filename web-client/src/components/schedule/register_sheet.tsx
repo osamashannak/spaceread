@@ -36,8 +36,8 @@ export default function RegisterSheet({schedule, titles, colorOf, added, onAdded
                 </p>
             ) : (
                 <ol className={styles.guide}>
-                    <li>Put these courses in your <strong>Degree Works</strong> plan, or you can't register for them.</li>
-                    <li>In registration, open <strong>Plans</strong>, then <strong>View Sections</strong>. Tick each one off as you add it.</li>
+                    <li>All of these must be in your <strong>Degree Works</strong> plan. To change it, ask your advisor to unlock it, then lock it again.</li>
+                    <li>Once it's <strong>locked</strong>, open <strong>Plans</strong> in registration, then <strong>View Sections</strong>. Tick each one off as you add it.</li>
                 </ol>
             )}
             <ul className={styles.register}>

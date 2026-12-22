@@ -14,7 +14,9 @@ export default function WelcomeStep({onNext}: {onNext: () => void}) {
     return (
         <section className={`${styles.panel} ${styles.welcome}`}>
             <h2>Your next semester, sorted</h2>
-            <p className={styles.intro}>Pick your courses and we'll find class times that fit together.</p>
+            <p className={styles.intro}>
+                Pick your courses and we'll find class times that fit together. Start early, so your advisor has time to update your plan.
+            </p>
             <DemoWeek/>
             <ol className={styles.steps}>
                 {STEPS.map(({text, emoji}) => <li key={text}><Emoji code={emoji} size={30}/>{text}</li>)}
