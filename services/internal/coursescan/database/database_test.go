@@ -101,12 +101,23 @@ func TestScanResultsControlApproval(t *testing.T) {
 		t.Fatalf("file = %+v", file)
 	}
 
+	// Undo returns the file to the queue with its earlier visibility.
+	file, err = admin.ReopenCourseFile(ctx, first, false, nil)
+	must(err)
+	if file.Visible || file.Reviewed || file.ReviewedAt != nil {
+		t.Fatalf("reopened = %+v", file)
+	}
+	must(approve(first))
+
 	// Suspicious files can't be approved, but can still be rejected.
 	must(store.SaveResult(ctx, second, coursescan.Result{Status: coursescan.StatusSuspicious, Report: coursescan.Report{
 		Findings: []coursescan.Finding{{Code: "macros", Message: "Macros", Severity: coursescan.SeveritySuspicious}},
 	}}))
 	if err := approve(second); err != admindb.ErrCourseFileNotClean {
 		t.Fatalf("approving a suspicious file: %v", err)
+	}
+	if _, err := admin.ReopenCourseFile(ctx, second, true, nil); err != admindb.ErrCourseFileNotClean {
+		t.Fatalf("reopening a suspicious file as public: %v", err)
 	}
 	listed, err := admin.ListCourseFiles(ctx, admindb.ListCourseFileOptions{ScanStatus: "suspicious", CourseTag: "SCANTEST"})
 	must(err)
