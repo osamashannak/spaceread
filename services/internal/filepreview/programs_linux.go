@@ -46,7 +46,13 @@ func (p Programs) Check(ctx context.Context) error {
 		return err
 	}
 	defer os.RemoveAll(directory)
-	if err := p.run(ctx, 10*time.Second, directory, "sh", "-c", `test "$(id -u)" = `+strconv.Itoa(p.UserID)+` && test "$(tail -n +3 /proc/net/dev | grep -vc 'lo:')" = 0`); err != nil {
+	network, err := os.Readlink("/proc/self/ns/net")
+	if err != nil {
+		return err
+	}
+	// A separate network without routes can't reach anything.
+	script := fmt.Sprintf(`test "$(id -u)" = %d && test "$(readlink /proc/self/ns/net)" != "%s" && test "$(tail -n +2 /proc/self/net/route | wc -l)" = 0`, p.UserID, network)
+	if err := p.run(ctx, 10*time.Second, directory, "sh", "-c", script); err != nil {
 		return fmt.Errorf("programs can't be isolated here: %w", err)
 	}
 	return nil
