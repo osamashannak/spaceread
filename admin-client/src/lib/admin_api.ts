@@ -642,6 +642,9 @@ export type AdminCourseFileScan = {
     error?: string;
     sha256?: string;
     duplicate_count: number;
+    /** Identical uploads in the same course that are public or waiting for review. */
+    copy_count: number;
+    public_copy_count: number;
 };
 
 export type AdminCourseFileReport = {
@@ -1120,7 +1123,7 @@ export async function saveReviewNote(reviewId: string, body: { note: string }) {
 
 export async function setCourseFileVisibility(
     fileId: string,
-    body: { visible: boolean; reason_code?: string; note?: string },
+    body: { visible: boolean; reason_code?: string; note?: string; include_copies?: boolean },
 ) {
     return adminFetch<AdminCourseFileDecisionResponse>(`/course-files/${encodeURIComponent(fileId)}/visibility`, {
         method: "POST",

@@ -63,7 +63,7 @@ export function CourseFileReviewPage() {
             // Skipped files stay in the server's queue, so look past them.
             for (let offset = 0; ; offset += 50) {
                 const {files} = await listCourseFilesReadyForReview(offset, signal);
-                const next = files.filter(file => !handled.current.has(file.id));
+                const next = groupCopies(files.filter(file => !handled.current.has(contentKey(file))));
                 if (next.length > 0 || files.length === 0) {
                     setQueue(next);
                     break;
@@ -88,7 +88,7 @@ export function CourseFileReviewPage() {
     const decidedCount = history.length - skippedCount;
 
     const advance = useCallback((decision: Decision) => {
-        handled.current.add(decision.file.id);
+        handled.current.add(contentKey(decision.file));
         setHistory(current => [...current, decision]);
         setChoosingReason(false);
         setQueue(current => current.filter(item => item.id !== decision.file.id));
@@ -114,7 +114,7 @@ export function CourseFileReviewPage() {
     const approve = useCallback(() => {
         if (!file) return;
         void run(async () => {
-            await setCourseFileVisibility(file.id, {visible: true});
+            await setCourseFileVisibility(file.id, {visible: true, include_copies: true});
             advance({file, action: "approve"});
         });
     }, [advance, file, run]);
@@ -122,7 +122,7 @@ export function CourseFileReviewPage() {
     const reject = useCallback((reasonCode: string) => {
         if (!file) return;
         void run(async () => {
-            await setCourseFileVisibility(file.id, {visible: false, reason_code: reasonCode});
+            await setCourseFileVisibility(file.id, {visible: false, reason_code: reasonCode, include_copies: true});
             advance({file, action: "reject"});
         });
     }, [advance, file, run]);
@@ -144,7 +144,7 @@ export function CourseFileReviewPage() {
 
     const reviewSkipped = useCallback(() => {
         for (const item of history) {
-            if (item.action === "skip") handled.current.delete(item.file.id);
+            if (item.action === "skip") handled.current.delete(contentKey(item.file));
         }
         setHistory(current => current.filter(item => item.action !== "skip"));
         void loadQueue();
@@ -155,7 +155,7 @@ export function CourseFileReviewPage() {
         if (!last) return;
         void run(async () => {
             if (last.action !== "skip") await reopenCourseFile(last.file.id, last.file.visible);
-            handled.current.delete(last.file.id);
+            handled.current.delete(contentKey(last.file));
             setChoosingReason(false);
             setHistory(current => current.slice(0, -1));
             setQueue(current => [last.file, ...current.filter(item => item.id !== last.file.id)]);
@@ -280,6 +280,12 @@ export function CourseFileReviewPage() {
                         {formatBytes(file.size)}{pageCount > 0 && ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`} · Uploaded {dateFormatter.format(new Date(file.created_at))}
                         {file.download_count > 0 && ` · ${file.download_count} downloads`}
                     </p>
+                    {file.scan.copy_count > 0 && (
+                        <p className={styles.meta}>
+                            Your decision also covers {file.scan.copy_count} identical {file.scan.copy_count === 1 ? "copy" : "copies"} in this course
+                            {file.scan.public_copy_count > 0 && ` (${file.scan.public_copy_count} already public)`}.
+                        </p>
+                    )}
                     <div className={styles.links}>
                         <Link to={`/course-files?needs_attention=false&file_id=${file.id}`}>All details</Link>
                     </div>
@@ -452,6 +458,22 @@ function previewKind(type: string): "pdf" | "image" | "video" | "audio" {
     if (mediaType === "application/pdf") return "pdf";
     if (mediaType.startsWith("video/")) return "video";
     return mediaType.startsWith("audio/") ? "audio" : "image";
+}
+
+/** Identical uploads in one course share a decision. */
+function contentKey(file: AdminCourseFileSummary) {
+    return file.scan.sha256 ? `${file.course_tag}:${file.scan.sha256}` : file.id;
+}
+
+/** Keeps the first of each set of identical uploads, with the reports of all of them. */
+function groupCopies(files: AdminCourseFileSummary[]) {
+    const groups = new Map<string, AdminCourseFileSummary>();
+    for (const file of files) {
+        const key = contentKey(file);
+        const first = groups.get(key);
+        groups.set(key, first ? {...first, open_reports: [...first.open_reports ?? [], ...file.open_reports ?? []]} : file);
+    }
+    return [...groups.values()];
 }
 
 /** Loads the current file's preview, and the next one's so it opens faster. */
