@@ -253,6 +253,7 @@ func TestDetailsReadsLinkedChoices(t *testing.T) {
 	client := fakeBanner{details: map[string]string{
 		"getRestrictions":         `<section aria-labelledby="restrictions">No restriction information available.</section>`,
 		"getSectionPrerequisites": `<section aria-labelledby="preReqs">No prerequisite information available.</section>`,
+		"getCorequisites":         `<section aria-labelledby="coReqs">No corequisite course information available.</section>`,
 		"fetchLinkedSections":     `{"linkedData": [[{"courseReferenceNumber": "1"}, {"courseReferenceNumber": "2"}], [{"courseReferenceNumber": "3"}]]}`,
 	}}.start(t)
 	session := openSession(t, client)
@@ -261,7 +262,7 @@ func TestDetailsReadsLinkedChoices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := models.Details{Links: [][]string{{"1", "2"}, {"3"}}, Restrictions: []models.Restriction{}, Prerequisites: []models.Prerequisite{}}
+	want := models.Details{Links: [][]string{{"1", "2"}, {"3"}}, Restrictions: []models.Restriction{}, Prerequisites: []models.Prerequisite{}, Corequisites: []models.Corequisite{}}
 	if !reflect.DeepEqual(details, want) {
 		t.Fatalf("got %+v", details)
 	}
@@ -276,13 +277,14 @@ func TestDetailsKeepsWhatCouldBeRead(t *testing.T) {
 	client := fakeBanner{details: map[string]string{
 		"getRestrictions":         `<html>Server error</html>`,
 		"getSectionPrerequisites": prerequisitesPage,
+		"getCorequisites":         corequisitesPage,
 		"fetchLinkedSections":     `{"linkedData": [[{"courseReferenceNumber": "3"}]]}`,
 	}}.start(t)
 	details, err := openSession(t, client).Details(context.Background(), "32676", true)
 	if err == nil || !strings.Contains(err.Error(), "restrictions of 32676") {
 		t.Fatalf("error = %v", err)
 	}
-	if details.Restrictions != nil || len(details.Prerequisites) != 2 || len(details.Links) != 1 {
+	if details.Restrictions != nil || len(details.Prerequisites) != 2 || len(details.Corequisites) != 2 || len(details.Links) != 1 {
 		t.Fatalf("got %+v", details)
 	}
 }

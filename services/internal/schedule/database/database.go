@@ -221,10 +221,11 @@ func (s *ScheduleDB) SaveDetails(ctx context.Context, term string, details []sch
 		Links         [][]string            `json:"links"`
 		Restrictions  []models.Restriction  `json:"restrictions"`
 		Prerequisites []models.Prerequisite `json:"prerequisites"`
+		Corequisites  []models.Corequisite  `json:"corequisites"`
 	}
 	rows := make([]row, 0, len(details))
 	for _, d := range details {
-		rows = append(rows, row{d.CRN, d.Links, d.Restrictions, d.Prerequisites})
+		rows = append(rows, row{d.CRN, d.Links, d.Restrictions, d.Prerequisites, d.Corequisites})
 	}
 	payload, err := json.Marshal(rows)
 	if err != nil {
@@ -235,8 +236,10 @@ func (s *ScheduleDB) SaveDetails(ctx context.Context, term string, details []sch
 		SET links = COALESCE(d.links, section.links),
 			restrictions = COALESCE(d.restrictions, section.restrictions),
 			prerequisites = COALESCE(d.prerequisites, section.prerequisites),
+			corequisites = COALESCE(d.corequisites, section.corequisites),
 			details_checked_at = now()
-		FROM jsonb_to_recordset($2::jsonb) AS d(crn text, links jsonb, restrictions jsonb, prerequisites jsonb)
+		FROM jsonb_to_recordset($2::jsonb) AS d(
+			crn text, links jsonb, restrictions jsonb, prerequisites jsonb, corequisites jsonb)
 		WHERE section.term = $1 AND section.crn = d.crn`, term, string(payload))
 	return err
 }

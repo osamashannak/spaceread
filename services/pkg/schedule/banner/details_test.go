@@ -39,6 +39,18 @@ const prerequisitesPage = `
     </table>
 </section>`
 
+const corequisitesPage = `
+<section aria-labelledby="coReqs">
+    <h3>Corequisites</h3>
+    <table class="basePreqTable">
+        <thead><tr><th>Subject</th><th>Course Number</th><th>Title</th></tr></thead>
+        <tbody>
+            <tr><td>Chemistry</td><td>283</td><td>Biochemistry for Non-Majors</td></tr>
+            <tr><td>Nutrition And Health</td><td>320</td><td>Macronutrient Nutr. and Metab.</td></tr>
+        </tbody>
+    </table>
+</section>`
+
 func TestParseRestrictions(t *testing.T) {
 	got, err := parseRestrictions([]byte(restrictionsPage))
 	if err != nil {
@@ -70,6 +82,27 @@ func TestParsePrerequisites(t *testing.T) {
 	}
 }
 
+func TestParseCorequisites(t *testing.T) {
+	got, err := parseCorequisites([]byte(corequisitesPage))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []models.Corequisite{{Subject: "Chemistry", CourseNumber: "283"}, {Subject: "Nutrition And Health", CourseNumber: "320"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %+v\nwant %+v", got, want)
+	}
+	got, err = parseCorequisites([]byte(`<section aria-labelledby="coReqs"><h3>Corequisites</h3><table>
+		<thead><tr><th>CRN</th><th>Subject</th><th>Course Number</th><th>Title</th><th>Section</th></tr></thead>
+		<tbody><tr><td>21113</td><td>Social Work</td><td>351</td><td>Social Work Practice2:Skills</td><td>51</td></tr></tbody></table></section>`))
+	if want := []models.Corequisite{{CRN: "21113", Subject: "Social Work", CourseNumber: "351"}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("one section: got %+v, error %v, want %+v", got, err, want)
+	}
+	none, err := parseCorequisites([]byte(`<section aria-labelledby="coReqs"><h3>Corequisites</h3>No corequisite course information available.</section>`))
+	if err != nil || none == nil || len(none) != 0 {
+		t.Fatalf("no corequisites: got %+v, error %v", none, err)
+	}
+}
+
 func TestUnexpectedPagesAreNotReadAsNoRules(t *testing.T) {
 	for name, page := range map[string]string{
 		"empty":               ``,
@@ -82,5 +115,10 @@ func TestUnexpectedPagesAreNotReadAsNoRules(t *testing.T) {
 	}
 	if got, err := parsePrerequisites([]byte(`<html></html>`)); err == nil {
 		t.Errorf("prerequisites = %+v, want an error", got)
+	}
+	for _, page := range []string{`<html></html>`, `<section aria-labelledby="coReqs"><table><tr><td>Accounting</td></tr></table></section>`} {
+		if got, err := parseCorequisites([]byte(page)); err == nil {
+			t.Errorf("corequisites = %+v, want an error", got)
+		}
 	}
 }

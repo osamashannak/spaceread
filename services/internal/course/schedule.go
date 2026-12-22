@@ -140,6 +140,12 @@ func scheduleCourses(sections []database.ScheduleCatalogRow) ([]v1.ScheduleCours
 			if course.Prerequisites == "" {
 				course.Prerequisites = prerequisiteExpression(section.Prerequisites)
 			}
+			for _, corequisite := range section.Corequisites {
+				// A lecture can list the lab of its own course, which is already linked to it.
+				if tag := corequisite.CourseTag; tag != "" && tag != course.Tag && !slices.Contains(course.Corequisites, tag) {
+					course.Corequisites = append(course.Corequisites, tag)
+				}
+			}
 
 			encoded, err := json.Marshal(section.Restrictions)
 			if err != nil || len(section.Restrictions) == 0 {

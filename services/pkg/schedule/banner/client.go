@@ -219,6 +219,14 @@ func (s *Session) Details(ctx context.Context, crn string, linked bool) (models.
 		failures = append(failures, fmt.Errorf("prerequisites of %s: %w", crn, err))
 	}
 
+	page, err = s.do(ctx, http.MethodPost, "/searchResults/getCorequisites", nil, form, nil)
+	if err == nil {
+		details.Corequisites, err = parseCorequisites(page)
+	}
+	if err != nil {
+		failures = append(failures, fmt.Errorf("corequisites of %s: %w", crn, err))
+	}
+
 	if linked {
 		details.Links, err = s.links(ctx, form)
 		if err != nil {

@@ -73,6 +73,8 @@ type Details struct {
 	Links         [][]string
 	Restrictions  []Restriction
 	Prerequisites []Prerequisite
+	// Corequisites have to be taken in the same term, unless they were passed before.
+	Corequisites []Corequisite
 }
 
 // Restriction limits who can register, such as "only the Law college" or "not first years".
@@ -101,4 +103,12 @@ type Prerequisite struct {
 	Level        string `json:"level,omitempty"`
 	Grade        string `json:"grade,omitempty"`
 	Close        string `json:"close,omitempty"`
+}
+
+type Corequisite struct {
+	// CRN is set when only that section of the course counts.
+	CRN          string `json:"crn,omitempty"`
+	Subject      string `json:"subject"`
+	CourseNumber string `json:"course_number"`
+	CourseTag    string `json:"course_tag,omitempty"`
 }

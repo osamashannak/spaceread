@@ -77,6 +77,9 @@ func startBanner(t *testing.T, sections string, broken ...string) (client *banne
 	mux.HandleFunc("/searchResults/getSectionPrerequisites", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `<section aria-labelledby="preReqs"><table><tr><td></td><td></td><td></td><td></td><td>Accounting</td><td>100</td><td></td><td>D</td><td></td></tr></table></section>`)
 	})
+	mux.HandleFunc("/searchResults/getCorequisites", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<section aria-labelledby="coReqs"><table><tr><td>Accounting</td><td>520</td><td>Lab</td></tr></table></section>`)
+	})
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return banner.New(server.URL), func() int { mu.Lock(); defer mu.Unlock(); return requests }
@@ -114,7 +117,7 @@ func TestRunSavesUndergraduateSectionsAndDetails(t *testing.T) {
 	if want := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC); !store.before.Equal(want) {
 		t.Fatalf("refreshing details older than %v, want %v", store.before, want)
 	}
-	if got := store.details["1"]; got.Restrictions == nil || got.Prerequisites[0].CourseTag != "ACCT100" {
+	if got := store.details["1"]; got.Restrictions == nil || got.Prerequisites[0].CourseTag != "ACCT100" || got.Corequisites[0].CourseTag != "ACCT520" {
 		t.Fatalf("details of 1 = %+v", got)
 	}
 	// Section 2's restrictions are broken, but the rest is still saved.

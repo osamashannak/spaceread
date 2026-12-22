@@ -26,8 +26,10 @@ type ScheduleCourse struct {
 	CreditHours float64 `json:"credit_hours"`
 	// Prerequisites is an expression such as "(MATH105|MATH115)&PHYS105", where
 	// "?" is a requirement that isn't a course. Empty when there are none.
-	Prerequisites string                 `json:"prerequisites,omitempty"`
-	Options       []ScheduleCourseOption `json:"options"`
+	Prerequisites string `json:"prerequisites,omitempty"`
+	// Corequisites are courses to take in the same term, unless they were passed before.
+	Corequisites []string               `json:"corequisites,omitempty"`
+	Options      []ScheduleCourseOption `json:"options"`
 }
 
 // ScheduleCourseOption is a kind of section a course has, without repeating

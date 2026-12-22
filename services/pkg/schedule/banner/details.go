@@ -79,19 +79,7 @@ func parsePrerequisites(page []byte) ([]models.Prerequisite, error) {
 		return nil, err
 	}
 	prerequisites := []models.Prerequisite{}
-	for row := range section.Descendants() {
-		if row.Type != html.ElementNode || row.Data != "tr" {
-			continue
-		}
-		var cells []string
-		for cell := range row.ChildNodes() {
-			if cell.Type == html.ElementNode && cell.Data == "td" {
-				cells = append(cells, text(cell))
-			}
-		}
-		if len(cells) == 0 {
-			continue // the heading row
-		}
+	for _, cells := range tableRows(section) {
 		if len(cells) != 9 {
 			return nil, fmt.Errorf("prerequisite row has %d columns", len(cells))
 		}
@@ -108,6 +96,45 @@ func parsePrerequisites(page []byte) ([]models.Prerequisite, error) {
 		})
 	}
 	return prerequisites, nil
+}
+
+func parseCorequisites(page []byte) ([]models.Corequisite, error) {
+	section, err := labelledSection(page, "coReqs")
+	if err != nil {
+		return nil, err
+	}
+	corequisites := []models.Corequisite{}
+	for _, cells := range tableRows(section) {
+		switch len(cells) {
+		case 3: // subject, number and title
+			corequisites = append(corequisites, models.Corequisite{Subject: cells[0], CourseNumber: cells[1]})
+		case 5: // the same between the CRN and the section number
+			corequisites = append(corequisites, models.Corequisite{CRN: cells[0], Subject: cells[1], CourseNumber: cells[2]})
+		default:
+			return nil, fmt.Errorf("corequisite row has %d columns", len(cells))
+		}
+	}
+	return corequisites, nil
+}
+
+// tableRows returns the text of each cell, without the heading row.
+func tableRows(section *html.Node) [][]string {
+	var rows [][]string
+	for row := range section.Descendants() {
+		if row.Type != html.ElementNode || row.Data != "tr" {
+			continue
+		}
+		var cells []string
+		for cell := range row.ChildNodes() {
+			if cell.Type == html.ElementNode && cell.Data == "td" {
+				cells = append(cells, text(cell))
+			}
+		}
+		if len(cells) > 0 {
+			rows = append(rows, cells)
+		}
+	}
+	return rows
 }
 
 // labelledSection finds the part of a page holding the answer. Error and login

@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS schedule.section (
     links jsonb,
     restrictions jsonb,
     prerequisites jsonb,
+    corequisites jsonb,
     details_checked_at timestamp with time zone,
     PRIMARY KEY (term, crn)
 );

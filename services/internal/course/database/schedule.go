@@ -42,12 +42,13 @@ type ScheduleCatalogRow struct {
 	SeatsAvailable int
 	Restrictions   []models.Restriction
 	Prerequisites  []models.Prerequisite
+	Corequisites   []models.Corequisite
 }
 
 func (db *CourseDB) GetScheduleCatalog(ctx context.Context, term string) ([]ScheduleCatalogRow, error) {
 	rows, err := db.Db.Pool.Query(ctx, `
 		SELECT course_tag, title, credit_hours::float8, campus, seats_available,
-			`+planningRestrictions+`, COALESCE(prerequisites, '[]')::text
+			`+planningRestrictions+`, COALESCE(prerequisites, '[]')::text, COALESCE(corequisites, '[]')::text
 		FROM schedule.section s
 		WHERE term = $1
 		ORDER BY course_tag, sequence, crn`, term)
@@ -59,17 +60,20 @@ func (db *CourseDB) GetScheduleCatalog(ctx context.Context, term string) ([]Sche
 	var sections []ScheduleCatalogRow
 	for rows.Next() {
 		var (
-			section                     ScheduleCatalogRow
-			restrictions, prerequisites string
+			section                                   ScheduleCatalogRow
+			restrictions, prerequisites, corequisites string
 		)
 		if err := rows.Scan(&section.CourseTag, &section.Title, &section.CreditHours, &section.Campus,
-			&section.SeatsAvailable, &restrictions, &prerequisites); err != nil {
+			&section.SeatsAvailable, &restrictions, &prerequisites, &corequisites); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(restrictions), &section.Restrictions); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(prerequisites), &section.Prerequisites); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(corequisites), &section.Corequisites); err != nil {
 			return nil, err
 		}
 		sections = append(sections, section)

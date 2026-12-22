@@ -49,13 +49,15 @@ func TestScheduleCourses(t *testing.T) {
 		{CourseTag: "ACCT111", Title: "Accounting", CreditHours: 3, Campus: "Male_Campus", SeatsAvailable: 2},
 		{CourseTag: "ACCT111", Title: "Accounting", CreditHours: 3, Campus: "Male_Campus", SeatsAvailable: -1},
 		{CourseTag: "PRVT214", Title: "Contracts", CreditHours: 3, Campus: "Female_Campus", SeatsAvailable: 1, Restrictions: law,
-			Prerequisites: []models.Prerequisite{{CourseTag: "PRVT113"}}},
+			Prerequisites: []models.Prerequisite{{CourseTag: "PRVT113"}}, Corequisites: []models.Corequisite{{CourseTag: "PRVT215"}, {Subject: "Unknown"}}},
+		{CourseTag: "PRVT214", Title: "Contracts", CreditHours: 3, Campus: "Female_Campus", SeatsAvailable: 1, Restrictions: law,
+			Corequisites: []models.Corequisite{{CourseTag: "PRVT215"}, {CRN: "7", CourseTag: "PRVT214"}}},
 		{CourseTag: "SEMI100", Title: "Seminar", Campus: "Online", SeatsAvailable: 1},
 	})
 	want := []v1.ScheduleCourse{
 		{Tag: "ACCT111", Title: "Accounting", CreditHours: 3, Options: []v1.ScheduleCourseOption{
 			{Campus: "Male_Campus", Open: true}, {Campus: "Male_Campus", Open: false}}},
-		{Tag: "PRVT214", Title: "Contracts", CreditHours: 3, Prerequisites: "PRVT113",
+		{Tag: "PRVT214", Title: "Contracts", CreditHours: 3, Prerequisites: "PRVT113", Corequisites: []string{"PRVT215"},
 			Options: []v1.ScheduleCourseOption{{Campus: "Female_Campus", Open: true, Rules: 1}}},
 		{Tag: "SEMI100", Title: "Seminar", Options: []v1.ScheduleCourseOption{{Campus: "Online", Open: true}}},
 	}

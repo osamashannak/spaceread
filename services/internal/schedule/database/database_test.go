@@ -103,6 +103,7 @@ func TestSavingSections(t *testing.T) {
 		Links:         [][]string{{"2"}},
 		Restrictions:  []models.Restriction{{Kind: "college", Allowed: true, Values: []models.RestrictionValue{{Code: "LW", Name: "Law"}}}},
 		Prerequisites: []models.Prerequisite{},
+		Corequisites:  []models.Corequisite{{Subject: "Test", CourseNumber: "102", CourseTag: "TEST102"}},
 	}}, {CRN: "2", Details: models.Details{Links: [][]string{{"1"}}, Prerequisites: []models.Prerequisite{}}}}))
 	if refs := needing(hourAgo); len(refs) != 0 {
 		t.Fatalf("details were just saved, got %+v", refs)
@@ -111,7 +112,7 @@ func TestSavingSections(t *testing.T) {
 		t.Fatal("rules that could not be read should be unknown, not empty")
 	}
 	must(store.SaveDetails(ctx, "TEST10", []schedule.SectionDetails{{CRN: "1", Details: models.Details{Links: [][]string{{"2"}}, Prerequisites: []models.Prerequisite{}}}}))
-	if n := count(`SELECT count(*) FROM schedule.section WHERE term = 'TEST10' AND crn = '1' AND restrictions->0->>'kind' = 'college'`); n != 1 {
+	if n := count(`SELECT count(*) FROM schedule.section WHERE term = 'TEST10' AND crn = '1' AND restrictions->0->>'kind' = 'college' AND corequisites->0->>'course_tag' = 'TEST102'`); n != 1 {
 		t.Fatal("a failed check should keep the rules already saved")
 	}
 	if refs := needing(time.Now().Add(time.Hour)); len(refs) != 2 {

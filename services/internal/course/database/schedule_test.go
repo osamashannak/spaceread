@@ -58,13 +58,13 @@ func TestScheduleQueries(t *testing.T) {
 	exec(`INSERT INTO schedule.term (code, name, synced_at) VALUES ($1, 'Test term', now())`, term)
 	exec(`INSERT INTO schedule.section (term, crn, course_tag, subject, course_number, title, sequence, campus, schedule_type,
 			part_of_term, credit_hours, seats_available, max_enrollment, enrollment, attributes, meetings, linked,
-			links, restrictions, prerequisites) VALUES
+			links, restrictions, prerequisites, corequisites) VALUES
 		($1, '1', 'TEST101', 'TEST', '101', 'Lecture', '01', 'Male_Campus', 'Lecture', '1', 3, 5, 9, 4, '{}', '[]', true,
 			'[["2"],["3"]]', '[{"kind":"college","allowed":true,"values":[{"code":"LW","name":"Law"}]},{"kind":"major","allowed":true,"values":[]}]',
-			'[{"course_tag":"TEST100"}]'),
-		($1, '2', 'TEST101', 'TEST', '101', 'Lab', '51', 'Male_Campus', 'Lab', '1', 0, 5, 9, 4, '{}', '[]', true, NULL, NULL, NULL),
-		($1, '3', 'TEST191', 'TEST', '191', 'Lab', '51', 'Male_Campus', 'Lab', '1', 0, 5, 9, 4, '{}', '[]', true, NULL, '[]', NULL),
-		($1, '4', 'TEST202', 'TEST', '202', 'Other', '01', 'Male_Campus', 'Lecture', '1', 3, 5, 9, 4, '{}', '[]', false, NULL, '[]', NULL)`, term)
+			'[{"course_tag":"TEST100"}]', '[{"course_tag":"TEST202"}]'),
+		($1, '2', 'TEST101', 'TEST', '101', 'Lab', '51', 'Male_Campus', 'Lab', '1', 0, 5, 9, 4, '{}', '[]', true, NULL, NULL, NULL, NULL),
+		($1, '3', 'TEST191', 'TEST', '191', 'Lab', '51', 'Male_Campus', 'Lab', '1', 0, 5, 9, 4, '{}', '[]', true, NULL, '[]', NULL, NULL),
+		($1, '4', 'TEST202', 'TEST', '202', 'Other', '01', 'Male_Campus', 'Lecture', '1', 3, 5, 9, 4, '{}', '[]', false, NULL, '[]', NULL, NULL)`, term)
 	exec(`INSERT INTO schedule.section_instructor (term, crn, position, name, is_primary, professor_email) VALUES
 		($1, '1', 0, 'Shown', true, 'shown@schedule-test.example'),
 		($1, '1', 1, 'Hidden', false, 'hidden@schedule-test.example'),
@@ -102,7 +102,7 @@ func TestScheduleQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog) != 4 || catalog[0].Prerequisites[0].CourseTag != "TEST100" || len(catalog[0].Restrictions) != 1 || len(catalog[1].Restrictions) != 0 {
+	if len(catalog) != 4 || catalog[0].Prerequisites[0].CourseTag != "TEST100" || catalog[0].Corequisites[0].CourseTag != "TEST202" || len(catalog[0].Restrictions) != 1 || len(catalog[1].Restrictions) != 0 {
 		t.Errorf("unexpected catalog: %+v", catalog)
 	}
 	terms, err := store.GetScheduleTerms(ctx)

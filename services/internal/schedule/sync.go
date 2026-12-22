@@ -190,6 +190,10 @@ func (s *Syncer) syncDetails(ctx context.Context, session *banner.Session, term 
 				prerequisite := &details[i].Prerequisites[j]
 				prerequisite.CourseTag = courses.tag(prerequisite.Subject, prerequisite.CourseNumber)
 			}
+			for j := range details[i].Corequisites {
+				corequisite := &details[i].Corequisites[j]
+				corequisite.CourseTag = courses.tag(corequisite.Subject, corequisite.CourseNumber)
+			}
 		}
 		if err := s.store.SaveDetails(ctx, term.Code, details); err != nil {
 			return fmt.Errorf("save details: %w", err)
@@ -226,7 +230,7 @@ func fetchDetails(ctx context.Context, session *banner.Session, refs []SectionRe
 }
 
 // courseIndex finds course tags from subject names, which is all that
-// prerequisites give.
+// prerequisites and corequisites give.
 type courseIndex struct {
 	subjects map[string][]string // subject codes by name
 	tags     map[string]bool
