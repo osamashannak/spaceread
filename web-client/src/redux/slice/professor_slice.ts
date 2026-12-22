@@ -22,22 +22,29 @@ const emptyState: ProfessorState = {
     filter: NO_FILTER,
 }
 
-const initialState: ProfessorState = savedPart<ProfessorState>("professor") ?? emptyState;
+// The page as the reader left it, when this is a refresh.
+const saved = savedPart<ProfessorState>("professor");
 
-// What a refresh starts from: the page as the reader left it, with nothing left to fade in again.
+export function savedProfessor(email: string) {
+    return saved?.professor?.email.toLowerCase() === email.toLowerCase() ? saved.professor : null;
+}
+
+// A refresh loads the reviews again, but keeps the order and filter the reader had chosen.
+const initialState: ProfessorState = {...emptyState, ...saved, professor: undefined};
+
 export function professorToSave({professor, sort, filter}: ProfessorState): ProfessorState | undefined {
-    if (!professor) return undefined;
+    // Refreshed again before the reviews were back: what was saved the first time still counts.
+    if (professor === undefined) return saved;
+    if (professor === null) return undefined;
 
     return {
         sort,
         filter,
         professor: {
             ...professor,
-            reviewed: professor.reviewed || professor.reviews.some((review) => review.self),
             reviews: professor.reviews.map((review) => ({
                 ...review,
                 fadeIn: false,
-                arrived: false,
                 // A picture that was just attached only exists until the page closes.
                 attachment: review.attachment?.url.startsWith("blob:") ? undefined : review.attachment
             }))
@@ -79,31 +86,15 @@ export const professorSlice = createSlice({
     name: 'professor',
     initialState,
     reducers: {
-        setProfessor: (state, action) => {
-            state.professor = action.payload
+        setProfessor: (state, action: PayloadAction<ProfessorAPI | null>) => {
+            const professor = action.payload;
+            state.professor = professor && state.sort !== SORT_BY.relevant
+                ? {...professor, reviews: sorted(professor.reviews, state.sort)}
+                : professor;
         },
         clearProfessor: () => emptyState,
-        // Fresh data for a page that is already showing: keeps the reader's order, and marks what is new.
-        refreshProfessor: (state, action: PayloadAction<ProfessorAPI>) => {
-            const known = new Set(state.professor?.reviews.map((review) => review.id));
-            const reviews = action.payload.reviews.map((review) => ({...review, arrived: !known.has(review.id)}));
-
-            state.professor = {
-                ...action.payload,
-                reviews: state.sort === SORT_BY.relevant ? reviews : sorted(reviews, state.sort)
-            };
-        },
         setFilter: (state, action: PayloadAction<ReviewFilter>) => {
             state.filter = action.payload;
-        },
-        // The count shown is like_count without the reader's own vote, plus their current one (see
-        // review_rating.tsx), so both have to change together.
-        rateReview: (state, action: PayloadAction<{ reviewId: string, rated: "like" | "dislike" | null }>) => {
-            const review = state.professor?.reviews.find((review) => review.id === action.payload.reviewId);
-            if (!review) return;
-
-            review.like_count += (action.payload.rated ? 1 : 0) - (review.rated ? 1 : 0);
-            review.rated = action.payload.rated;
         },
         sortReviews: (state, action: PayloadAction<SORT_BY>) => {
             if (!state.professor) {
@@ -172,9 +163,7 @@ export const professorSlice = createSlice({
 export const {
     setProfessor,
     clearProfessor,
-    refreshProfessor,
     setFilter,
-    rateReview,
     sortReviews,
     addReview,
     removeReview,

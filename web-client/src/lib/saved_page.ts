@@ -1,5 +1,5 @@
-// Lets a refresh redraw what was already on the screen, instead of starting from an empty page. The fresh
-// data still loads right after, and then only what is different changes.
+// Remembers what a page looked like when it was left, so a refresh keeps the reader's choices, and has
+// something to show when the connection is gone.
 //
 // Kept in this tab only, for the page being left, and gone once the tab is closed.
 const STORAGE_KEY = "saved-page";

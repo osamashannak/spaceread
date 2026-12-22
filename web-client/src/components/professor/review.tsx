@@ -118,7 +118,7 @@ export default memo(function Review(review: ReviewProps) {
     );
 
     return (
-        <div id={`review-${review.id}`} className={`${card.card} ${review.fadeIn || review.arrived ? card.justPosted : ""}`}>
+        <div id={`review-${review.id}`} className={`${card.card} ${review.fadeIn ? card.justPosted : ""}`}>
             <article>
                 <div className={card.heading}>
                     <div className={card.about}>

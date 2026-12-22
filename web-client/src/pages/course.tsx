@@ -19,24 +19,21 @@ import File from "../components/course/file.tsx";
 // The least height a row of files takes up.
 const FILE_HEIGHT = 75;
 
-interface CourseResult {
-    tag: string | undefined;
-    course?: CourseAPI | null;
-}
-
 export default function Course() {
-    const [result, setResult] = useState(() => savedPart<CourseResult>("course"));
+    const [result, setResult] = useState<{
+        tag: string | undefined;
+        course: CourseAPI | undefined | null;
+    }>();
     const {tag} = useParams();
     const heading = headingFromState(useLocation().state);
     const rowsToKeepPlace = useRowsToKeepPlace(FILE_HEIGHT);
     const course = result && result.tag === tag ? result.course : undefined;
 
-    // A refresh starts from the files that were showing.
-    useEffect(() => savePart("course", () => course ? result : undefined), [course, result]);
+    useEffect(() => savePart("course", () => course === undefined ? savedPart("course") : course), [course]);
 
     useEffect(() => {
         let active = true;
-        setResult((current) => current?.tag === tag ? current : {tag});
+        setResult({tag, course: undefined});
 
         if (!tag) {
             setResult({tag, course: null});
@@ -45,8 +42,10 @@ export default function Course() {
 
         getCourse(tag.toLowerCase()).then((course) => {
             if (active) {
-                // Without a connection, better the files as they were than none.
-                setResult((current) => course === undefined && current?.tag === tag ? current : {tag, course});
+                // Without a connection, a refresh shows the files that were already here.
+                const previous = savedPart<CourseAPI>("course");
+                const isSame = previous?.tag.toLowerCase() === tag.toLowerCase();
+                setResult({tag, course: course === undefined && isSame ? previous : course});
             }
         });
 

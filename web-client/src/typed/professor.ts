@@ -44,8 +44,6 @@ export interface ReviewAPI {
     self: boolean;
     rated: string | null;
     fadeIn: boolean;
-    // Came in with fresh data while an older copy of the page was showing.
-    arrived?: boolean;
     flagged: boolean;
     verified: boolean;
     course_taken: string;
