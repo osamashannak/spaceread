@@ -181,6 +181,13 @@
   }
 }
 
+// The schedule planner needs the footer's space until the screen is this wide.
+@media (min-width: 1301px) and (max-width: 1599px) {
+  :global(#root:has([data-wide])) .navLinkLogin {
+    display: flex;
+  }
+}
+
 
 @media (max-width: 1010px) {
   .navigation {
