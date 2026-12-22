@@ -278,12 +278,21 @@
   }
 }
 
-.reviewMeta {
+.reviewDate {
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  font-size: 13px;
-  gap: 8px;
+  font-size: 14px;
+  gap: 6px;
+}
+
+.dateSeparator {
+  color: #536471;
+
+  // The date wraps under the stars here, where a leading dot would look stray.
+  @media (max-width: 340px) {
+    display: none;
+  }
 }
 
 .newBadge {

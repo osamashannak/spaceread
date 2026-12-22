@@ -57,8 +57,8 @@ export default function ReviewStarInput(props: {
         <div className={styles.ratingRow} id="field-score">
             <div className={styles.ratingPrompt}>
                 <h2 id="review-rating-title" className={styles.ratingTitle}>Rate this professor</h2>
-                <span className={styles.ratingLabel} aria-live="polite">
-                    {props.value ? getStarLabel(props.value) : ""}
+                <span className={`${styles.ratingLabel} ${props.value ? styles.ratingLabelChosen : ""}`} aria-live="polite">
+                    {props.value ? getStarLabel(props.value) : "Taken their class? Share your experience."}
                 </span>
             </div>
             <div className={styles.starRatingGroup} role="radiogroup" aria-labelledby="review-rating-title">

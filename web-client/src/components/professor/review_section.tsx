@@ -77,7 +77,7 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
                             // Older reviews may exist but aren't sent to the page, so this can't say "no reviews yet".
                             <div className={reviewStyles.noReviews}>
                                 <h2>No recent reviews</h2>
-                                <p>Taken a class with this professor? Choose a star rating above to share your experience.</p>
+                                <p>Your review would help other students decide.</p>
                             </div>
                         )
                 }

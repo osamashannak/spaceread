@@ -667,7 +667,7 @@
 
 // Same top spacing whether the form is open or closed, so the stars stay put when tapped.
 .starReviewForm {
-  padding-top: 8px;
+  padding-top: 14px;
 
   @media (max-width: 815px) {
     margin-top: 0;
@@ -675,46 +675,61 @@
 }
 
 .starReviewFormClosed {
-  padding-bottom: 8px;
+  padding-bottom: 0;
 }
 
 .reviewFormBody {
   padding-top: 18px;
 }
 
+// A tinted panel, so rating stands out as something to do rather than another line of the header.
 .ratingRow {
   align-items: center;
-  column-gap: 10px;
+  background-color: #eef8fe;
+  border: 1px solid #c5e6f9;
+  border-radius: 14px;
+  column-gap: 16px;
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  min-height: 44px;
+  padding: 14px 16px;
+
+  @media (max-width: 600px) {
+    align-items: stretch;
+    flex-direction: column;
+    padding-bottom: 8px;
+    row-gap: 6px;
+  }
 }
 
 .ratingPrompt {
-  flex: 1 1 100px;
   min-width: 0;
 }
 
 .ratingTitle {
   color: #0f1419;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   line-height: 1.3;
 }
 
 .starRatingGroup {
   display: flex;
-  margin-right: -4px;
+  flex-shrink: 0;
+
+  @media (max-width: 600px) {
+    justify-content: space-between;
+    // Lines the outer stars up with the text rather than with their larger tap areas.
+    margin: 0 -6px;
+  }
 }
 
 .starRatingButton {
-  width: 40px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 8px;
   background-color: transparent;
-  color: #7b8a98;
+  color: var(--color-action);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -722,8 +737,8 @@
   transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 
   svg {
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
   }
 
   &:disabled {
@@ -748,11 +763,21 @@
 }
 
 .ratingLabel {
-  color: var(--color-action);
+  color: #536471;
   display: block;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: 13px;
+  line-height: 1.4;
+  margin-top: 2px;
+
+  // The prompt takes two lines here. Keep both once a rating replaces it, so the stars don't move.
+  @media (max-width: 340px) {
+    min-height: 2.8em;
+  }
+}
+
+.ratingLabelChosen {
+  color: var(--color-action);
+  font-weight: 700;
 }
 
 .cancelButton {

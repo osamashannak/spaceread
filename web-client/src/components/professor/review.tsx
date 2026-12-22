@@ -69,17 +69,18 @@ export default memo(function Review(review: ReviewProps) {
                             {ratingToIcon(review.score)}
                         </div>
                         <span className={styles.recommendation}>{review.positive ? "Recommended" : "Not recommended"}</span>
+                        <span className={styles.reviewDate}>
+                            <span className={styles.dateSeparator} aria-hidden="true">·</span>
+                            <time
+                                dateTime={review.created_at.toString()}
+                                title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
+                                className={styles.time}
+                            >{formatRelativeTime(new Date(review.created_at))}</time>
+                            {diffDays < 7 && <span className={styles.newBadge}>NEW</span>}
+                        </span>
                     </div>
 
-                    <div className={styles.reviewMeta}>
-                        {diffDays < 7 && <span className={styles.newBadge}>NEW</span>}
-                        <time
-                            dateTime={review.created_at.toString()}
-                            title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
-                            className={styles.time}
-                        >{formatRelativeTime(new Date(review.created_at))}</time>
-                        <ReviewOptions review={review}/>
-                    </div>
+                    <ReviewOptions review={review}/>
                 </div>
 
                 {(courseName || review.grade_received || review.verified) && <div className={styles.courseDetails}>
