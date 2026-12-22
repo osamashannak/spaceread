@@ -44,6 +44,9 @@ jobs:
       - name: 'Test discovery file generation and verification'
         run: npm run test:discovery
 
+      - name: 'Test the schedule planner'
+        run: npm run test:planner
+
       - name: 'Build Vite app'
         run: npm run build
         env:

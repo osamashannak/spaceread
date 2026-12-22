@@ -40,3 +40,8 @@ jobs:
         if: matrix.client == 'web-client'
         run: npm run test:discovery
         working-directory: web-client
+
+      - name: 'Test the schedule planner'
+        if: matrix.client == 'web-client'
+        run: npm run test:planner
+        working-directory: web-client
