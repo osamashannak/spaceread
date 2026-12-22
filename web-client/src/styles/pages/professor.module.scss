@@ -387,7 +387,8 @@
 
 .sortByMenuList {
   margin-right: 16px;
-  width: 100px;
+  min-width: 100px;
+  width: max-content;
   overflow-y: auto;
   position: absolute;
   top: 0;

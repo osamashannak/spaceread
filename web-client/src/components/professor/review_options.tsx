@@ -9,6 +9,9 @@ import ReportReviewModal from "../modal/report_review_modal.tsx";
 
 export default function ReviewOptions(props: {
     review: ReviewAPI,
+    // Missing when there is nothing to translate, or while it is being translated.
+    onTranslate?: () => void,
+    isTranslated?: boolean,
 }) {
 
     const modal = useModal();
@@ -51,6 +54,13 @@ export default function ReviewOptions(props: {
             </button>
             {showList && <div className={sortStyles.sortByMenu}>
                 <div className={sortStyles.sortByMenuList}>
+                    {props.onTranslate && <button type="button" className={sortStyles.sortByListItem}
+                         onClick={() => {
+                             props.onTranslate?.();
+                             setShowList(false);
+                         }}>
+                        <span>{props.isTranslated ? "Show original" : "Translate"}</span>
+                    </button>}
                     <button type="button" className={sortStyles.sortByListItem}
                          onClick={() => {
                              modal.openModal(ReportReviewModal, {

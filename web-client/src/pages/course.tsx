@@ -12,12 +12,19 @@ import {coursePageText} from "../lib/page_metadata_text.ts";
 import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
 import {savedPart, savePart} from "../lib/saved_page.ts";
 import FileSkeleton from "../components/skeletons/file.tsx";
+import TextSkeleton from "../components/skeletons/text.tsx";
 import FileUpload from "../components/course/file_upload.tsx";
 import File from "../components/course/file.tsx";
 
 
 // The least height a row of files takes up.
 const FILE_HEIGHT = 75;
+
+// The course as it was before a refresh.
+function savedCourse(tag: string) {
+    const course = savedPart<CourseAPI>("course");
+    return course?.tag.toLowerCase() === tag.toLowerCase() ? course : undefined;
+}
 
 export default function Course() {
     const [result, setResult] = useState<{
@@ -43,9 +50,7 @@ export default function Course() {
         getCourse(tag.toLowerCase()).then((course) => {
             if (active) {
                 // Without a connection, a refresh shows the files that were already here.
-                const previous = savedPart<CourseAPI>("course");
-                const isSame = previous?.tag.toLowerCase() === tag.toLowerCase();
-                setResult({tag, course: course === undefined && isSame ? previous : course});
+                setResult({tag, course: course === undefined ? savedCourse(tag) : course});
             }
         });
 
@@ -67,7 +72,7 @@ export default function Course() {
                     <h2 style={{width: "100px"}}><Skeleton/></h2>
                     {heading
                         ? <h1 className="gliding-heading">{heading}</h1>
-                        : <h1 style={{width: "200px"}}><Skeleton/></h1>}
+                        : <h1><TextSkeleton text={tag && savedCourse(tag)?.name} width={200}/></h1>}
                 </section>
 
                 <section>

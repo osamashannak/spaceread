@@ -10,6 +10,7 @@ import {useDispatch, useSelector} from "react-redux";
 import {clearProfessor, savedProfessor, selectProfessor, setProfessor} from "../redux/slice/professor_slice.ts";
 import {ProfessorAPI, ProfessorHistory} from "../typed/professor.ts";
 import ReviewSkeleton from "../components/skeletons/review.tsx";
+import TextSkeleton from "../components/skeletons/text.tsx";
 import DisabledReviewForm from "../components/professor/disabled_review_form.tsx";
 import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
@@ -166,6 +167,8 @@ export default function Professor() {
     if (professor === undefined || isStale) {
         // The loaded page below starts with the same elements under the same key, so the heading stays put
         // when the data arrives. Replacing it would cut its glide short.
+        const known = email ? savedProfessor(email) : null;
+
         return (
 
             <div key={email} className={styles.profPage}>
@@ -180,8 +183,8 @@ export default function Professor() {
                         <p className={styles.universityName} style={{width: "210px"}}><Skeleton/></p>
                         {heading
                             ? <h1 className="gliding-heading">{heading}</h1>
-                            : <h1 style={{width: "150px"}}><Skeleton/></h1>}
-                        <p className={styles.collegeName} style={{width: "130px"}}><Skeleton/></p>
+                            : <h1><TextSkeleton text={known?.name} width={150}/></h1>}
+                        <p className={styles.collegeName}><TextSkeleton text={known?.college} width={130}/></p>
                     </div>
 
                     <div className={styles.summarySkeleton}><Skeleton height={92} borderRadius={14}/></div>

@@ -1,5 +1,3 @@
-@use "../../button";
-
 // One review. Reads top to bottom: which course, the verdict, the words, then what you can do with it.
 .card {
   background-color: var(--color-surface-subtle);
@@ -110,6 +108,12 @@
     line-height: 27px;
     white-space: pre-wrap;
     word-wrap: break-word;
+    transition: opacity 0.2s ease;
+  }
+
+  // While it is being translated.
+  p[aria-busy="true"] {
+    opacity: 0.45;
   }
 }
 
@@ -121,47 +125,13 @@
   font-size: 13px;
   // Lines the first icon up with the text above it.
   margin: 16px 0 0 -2px;
-  // As tall as the Translate button, so every review ends the same way with or without one.
   min-height: 28px;
   row-gap: 10px;
 }
 
-// Same quiet fill as the grade and the filters, since it repeats on most reviews. The blue says it can be tapped.
-.translate {
-  @include button.reset;
-  background-color: var(--color-fill);
-  border-radius: 8px;
-  color: var(--color-link);
-  font-size: 12px;
-  font-weight: 600;
-  height: 28px;
+// Who or where it came from. Down here because the line with the stars has no room left on phones.
+.origin {
   margin-left: auto;
-  padding: 0 10px;
-  position: relative;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
-
-  // Easier to hit with a thumb than it looks.
-  &::after {
-    content: "";
-    inset: -8px;
-    position: absolute;
-  }
-
-  &:focus-visible {
-    border-radius: 8px;
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.55;
-  }
-
-  @media (hover: hover) {
-    &:hover:not(:disabled) {
-      background-color: var(--color-border-medium);
-    }
-  }
 }
 
 // Replies sit inside the review they belong to, under a hairline.

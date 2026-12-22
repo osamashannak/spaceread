@@ -9,6 +9,7 @@ import ReplySection from "./reply_section.tsx";
 import ReviewOptions from "./review_options.tsx";
 import {translateReview} from "../../api/professor.ts";
 import {ReplyProvider} from "../provider/reply.tsx";
+import {useToast} from "../provider/toast.tsx";
 import ReplyComposeModal from "../modal/reply_compose_modal.tsx";
 import GoogleAttribution from "../google_attribution.tsx";
 import ReviewImage from "./review_image.tsx";
@@ -40,6 +41,7 @@ export default memo(function Review(review: ReviewProps) {
     const [showOriginalText, setShowOriginalText] = useState(false);
     const [isTranslating, setIsTranslating] = useState(false);
     const [gifPreview, setGifPreview] = useState<GifPreview | null>(null);
+    const toast = useToast();
 
     const originalText = review.text.trim();
     const isTranslated = translatedText !== null && !showOriginalText;
@@ -71,18 +73,20 @@ export default memo(function Review(review: ReviewProps) {
         }
     }, [review.gif]);
 
-    const onTranslateClick = async () => {
+    const onTranslate = async () => {
         if (translatedText) {
             setShowOriginalText(!showOriginalText);
             return;
         }
 
         setIsTranslating(true);
-        try {
-            const response = await translateReview(review.id);
-            if (response) setTranslatedText(decodeHtmlEntities(response.content));
-        } finally {
-            setIsTranslating(false);
+        const response = await translateReview(review.id);
+        setIsTranslating(false);
+
+        if (response) {
+            setTranslatedText(decodeHtmlEntities(response.content));
+        } else {
+            toast.error("Couldn't translate this review. Try again in a moment.");
         }
     };
 
@@ -98,22 +102,6 @@ export default memo(function Review(review: ReviewProps) {
                     title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
                 >{formatRelativeTime(new Date(review.created_at))}</time>
             </span>
-            {review.verified && <span className={card.verified}
-                                      title={"The author of this review is verified as a student at UAEU."}>
-                <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" aria-hidden="true">
-                    <path fill="currentColor"
-                          d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
-                </svg>
-                UAEU Student
-            </span>}
-            {review.uaeu_origin &&
-                <span className={styles.uaeuOrigin} title={"This review was posted from UAEU internet."}>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24">
-                        <path fill="currentColor"
-                              d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2"/>
-                    </svg>
-                    <span>UAEU</span>
-                </span>}
         </div>
     );
 
@@ -133,7 +121,8 @@ export default memo(function Review(review: ReviewProps) {
                     </div>
 
                     <div className={card.menu}>
-                        <ReviewOptions review={review}/>
+                        <ReviewOptions review={review} onTranslate={review.language !== "en" && !isTranslating ? onTranslate : undefined}
+                                       isTranslated={isTranslated}/>
                     </div>
                 </div>
 
@@ -141,7 +130,7 @@ export default memo(function Review(review: ReviewProps) {
 
                 <div className={card.body}>
 
-                    <p dir={"auto"} id={`review_comment_${review.id}`}>
+                    <p dir={"auto"} id={`review_comment_${review.id}`} aria-busy={isTranslating}>
                         {displayText}
                     </p>
 
@@ -184,11 +173,25 @@ export default memo(function Review(review: ReviewProps) {
                         {review.reply_count > 0 && <span className={styles.commentCount}>{review.reply_count}</span>}
                     </button>
 
-                    {review.language !== "en" && <button type="button" className={card.translate} disabled={isTranslating}
-                                                         aria-label={isTranslated ? "Show original text" : "Translate review"}
-                                                         onClick={onTranslateClick}>
-                        {isTranslated ? "Original" : "Translate"}
-                    </button>}
+                    {(review.verified || review.uaeu_origin) && <div className={card.origin}>
+                        {review.verified && <span className={card.verified}
+                                                  title={"The author of this review is verified as a student at UAEU."}>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="currentColor"
+                                      d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
+                            </svg>
+                            UAEU Student
+                        </span>}
+                        {/* A verified student is from UAEU anyway, and phones only have room for one. */}
+                        {review.uaeu_origin && !review.verified &&
+                            <span className={styles.uaeuOrigin} title={"This review was posted from UAEU internet."}>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24">
+                                    <path fill="currentColor"
+                                          d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2"/>
+                                </svg>
+                                <span>UAEU</span>
+                            </span>}
+                    </div>}
                 </div>
 
             </article>
