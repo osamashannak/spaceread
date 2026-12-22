@@ -2,14 +2,15 @@ import styles from "../../styles/pages/professor.module.scss";
 import {SimilarProfessors} from "../../typed/professor.ts";
 import {Link} from "react-router-dom";
 import {encodePathSegment} from "../../lib/metadata.ts";
+import {pluralize} from "../../utils.tsx";
 
 export default function RelatedReviews(props: {reviews: SimilarProfessors[]}) {
 
     return (
         <section className={styles.relatedProfSection}>
             <div className={styles.relatedProfAbout}>
-                <h2 className={styles.largeText}>Professors for you</h2>
-                <span className={styles.subText}>View professors that might be related</span>
+                <h2 className={styles.largeText}>Students also reviewed</h2>
+                <span className={styles.subText}>Other professors rated by the same students</span>
             </div>
 
             {props.reviews.map((value, index) => {
@@ -32,9 +33,9 @@ export default function RelatedReviews(props: {reviews: SimilarProfessors[]}) {
                             <span className={styles.readMore}>Read more</span>
                         </div>
                         <div className={styles.relatedProfInfo}>
-                            {value.reviews_count > 5 ? <span>{Math.floor(value.reviews_count / 5) * 5}+ comments</span> :
-                                <span>{value.reviews_count}+ comments</span>
-                            }
+                            <span>{value.reviews_count > 5
+                                ? `${Math.floor(value.reviews_count / 5) * 5}+ reviews`
+                                : `${value.reviews_count} ${pluralize(value.reviews_count, "review")}`}</span>
                             <div className={"text-separator"}>
                                 <span>·</span>
                             </div>

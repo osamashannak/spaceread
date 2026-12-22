@@ -125,7 +125,8 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
     return (
         <div className={styles.rating}>
             <div className={styles.like} title={"Like"}>
-                <div id={`like-button-${props.id}`} onClick={onLikeClick} {...likeRatingClick(props.id)} className={styles.buttonWrapper}>
+                <button type="button" aria-label="Like" aria-pressed={liked === true}
+                     id={`like-button-${props.id}`} onClick={onLikeClick} {...likeRatingClick(props.id)} className={styles.buttonWrapper}>
                     {liked ?
                         <svg className={styles.filledRatingIcon} width={20} height={20} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                             <path fill="currentColor" fillRule="evenodd"
@@ -139,8 +140,8 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
                                 <path stroke="currentColor" d="M8 10v10"/>
                             </g>
                         </svg>}
-                    <div id={`bg-like-${props.id}`} className={styles.ratingIconBg}></div>
-                </div>
+                    <span id={`bg-like-${props.id}`} className={styles.ratingIconBg}></span>
+                </button>
                 <div className={styles.ratingCountWrapper}>
                     {likeCount > 0 ?
                         <span className={styles.ratingCount} {...hoverShowBg(`bg-like-${props.id}`)} onClick={onLikeClick} {...likeRatingClick(props.id)}>{likeCount || ""}</span> :
@@ -148,7 +149,8 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
                 </div>
             </div>
             {!props.restricted && <div className={styles.dislike} title={"Dislike"}>
-                <div id={`dislike-button-${props.id}`} onClick={onDislikeClick} {...dislikeRatingClick(props.id)}
+                <button type="button" aria-label="Dislike" aria-pressed={liked === false}
+                     id={`dislike-button-${props.id}`} onClick={onDislikeClick} {...dislikeRatingClick(props.id)}
                      className={styles.buttonWrapper}>
                     {liked === false ?
                         <svg className={styles.filledRatingIcon} width={20} height={20}
@@ -164,8 +166,8 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
                                 <path stroke="currentColor" d="M8 14V4"/>
                             </g>
                         </svg>}
-                    <div id={`bg-dislike-${props.id}`} className={styles.ratingIconBg}></div>
-                </div>
+                    <span id={`bg-dislike-${props.id}`} className={styles.ratingIconBg}></span>
+                </button>
                 <div className={styles.ratingCountWrapper}>
                 </div>
             </div>}

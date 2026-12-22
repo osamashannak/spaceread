@@ -97,7 +97,7 @@
   font-size: 0.75rem;
   border-radius: 9999px;
   color: white;
-  background-color: #049AE5;
+  background-color: var(--color-action);
   transition: opacity 0.2s ease-in-out;
 
   &:hover {

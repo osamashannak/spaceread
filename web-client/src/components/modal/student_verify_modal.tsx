@@ -189,7 +189,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
                 <div className={styles.modalButtons}>
                     <div
                         className={styles.buttonOk}
-                        style={{backgroundColor: '#049AE5', color: 'white', border: 'none'}}
+                        style={{backgroundColor: 'var(--color-action)', color: 'white', border: 'none'}}
                         onClick={loading ? undefined : (sent ? handleVerifySubmit : handleSendCode)}
                     >
                         {loading ? "Processing..." : (sent ? "Verify" : "Send Code")}
@@ -200,7 +200,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
                 {sent && (
                     <div style={{marginTop: '15px'}}>
                         <span
-                            style={{fontSize: '12px', color: '#049AE5', cursor: 'pointer', textDecoration: 'underline'}}
+                            style={{fontSize: '12px', color: 'var(--color-action)', cursor: 'pointer', textDecoration: 'underline'}}
                             onClick={() => {
                                 localStorage.removeItem("pending_verification_email");
                                 localStorage.removeItem("verification_sent");

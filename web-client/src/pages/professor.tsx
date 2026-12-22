@@ -14,6 +14,7 @@ import DisabledReviewForm from "../components/professor/disabled_review_form.tsx
 import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
 import {professorPageText} from "../lib/page_metadata_text.ts";
+import {pluralize} from "../utils.tsx";
 
 const ReviewForm = lazy(async () => {
     const [moduleExports] = await Promise.all([
@@ -175,6 +176,8 @@ export default function Professor() {
                     </div>
                 </section>
 
+                <DisabledReviewForm/>
+
                 <div className={styles.commentsSection}>
 
 
@@ -213,15 +216,18 @@ export default function Professor() {
         );
     }
 
-    const score = parseFloat(professor.score.toFixed(1));
     const recommendationCount = professor.reviews.length;
+    // The API's average doesn't include a review posted just now, which matters when it's the first one.
+    const averageScore = professor.score > 0 || recommendationCount === 0
+        ? professor.score
+        : professor.reviews.reduce((total, review) => total + review.score, 0) / recommendationCount;
+    const score = parseFloat(averageScore.toFixed(1));
     const recommendCount = professor.reviews.reduce((count, review) => count + (review.positive ? 1 : 0), 0);
     const recommendPercentage = recommendationCount > 0
         ? Math.round((recommendCount / recommendationCount) * 100)
         : 0;
-    const recommendationDescription = recommendationCount > 0
-        ? `${recommendPercentage}% recommend, based on ${recommendationCount} ${recommendationCount === 1 ? "review" : "reviews"}.`
-        : "No recommendations yet.";
+    const recommendationDescription =
+        `${recommendPercentage}% recommend, based on ${recommendationCount} ${pluralize(recommendationCount, "review")} from the last 2 years.`;
     return (
         <>
             <PageMetadata {...professorPageText(professor)}/>
@@ -235,7 +241,7 @@ export default function Professor() {
                         <p className={styles.collegeName}>{professor.college}</p>
                     </div>
 
-                    <div className={styles.profMetrics}>
+                    {recommendationCount > 0 && <div className={styles.profMetrics}>
                         <div
                             className={styles.ratingMetric}
                             role="img"
@@ -256,26 +262,21 @@ export default function Professor() {
                             aria-label={recommendationDescription}
                             title={recommendationDescription}
                         >
-                            {recommendationCount > 0 ? <>
-                                <div className={styles.recommendationHeading} aria-hidden="true">
-                                    <span className={styles.recommendationValue}>{recommendPercentage}%</span>
-                                    <span className={styles.recommendationLabel}>recommend</span>
-                                </div>
-                                <div className={styles.recommendationBar} aria-hidden="true">
-                                    <span
-                                        className={styles.recommendSegment}
-                                        style={{width: `${recommendPercentage}%`}}
-                                    />
-                                </div>
-                                <span className={styles.metricCaption} aria-hidden="true">
-                                    {recommendationCount} {recommendationCount === 1 ? "review" : "reviews"}
-                                </span>
-                            </> :
-                                <span className={styles.noRecommendations} aria-hidden="true">
-                                    No recommendations yet
-                                </span>}
+                            <div className={styles.recommendationHeading} aria-hidden="true">
+                                <span className={styles.recommendationValue}>{recommendPercentage}%</span>
+                                <span className={styles.recommendationLabel}>recommend</span>
+                            </div>
+                            <div className={styles.recommendationBar} aria-hidden="true">
+                                <span
+                                    className={styles.recommendSegment}
+                                    style={{width: `${recommendPercentage}%`}}
+                                />
+                            </div>
+                            <span className={styles.metricCaption} aria-hidden="true">
+                                {recommendationCount} {pluralize(recommendationCount, "review")} from the last 2 years
+                            </span>
                         </div>
-                    </div>
+                    </div>}
 
                 </section>
 

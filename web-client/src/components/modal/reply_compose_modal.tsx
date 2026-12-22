@@ -177,13 +177,13 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                 e.stopPropagation()
                 hideGifSelector();
             }}>
-                <div className={styles.closeButton} onClick={() => props.showReplyCompose(false)}>
+                <button type="button" className={styles.closeButton} aria-label="Close" onClick={() => props.showReplyCompose(false)}>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                         <rect width="24" height="24" fill="none"/>
                         <path fill="currentColor"
                               d="M6.4 19L5 17.6l5.6-5.6L5 6.4L6.4 5l5.6 5.6L17.6 5L19 6.4L13.4 12l5.6 5.6l-1.4 1.4l-5.6-5.6z"/>
                     </svg>
-                </div>
+                </button>
 
                 <div className={reviewStyles.replyPreview}>
                     <div className={reviewStyles.replyAuthor}>
@@ -302,7 +302,7 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                 )}
                 <div className={styles.postButtonList}>
                     <div className={styles.buttonIconWrapper}>
-                        <div className={styles.buttonLabel} onClick={(e) => {
+                        <button type="button" className={styles.buttonLabel} aria-label="Add a GIF" onClick={(e) => {
                             e.stopPropagation();
                             toggleGifSelector();
                         }}>
@@ -310,13 +310,14 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                                 <path fill="currentColor"
                                       d="M19 19H5V5h14zM5 3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm6.5 11h1v-4h-1zm2 0h1v-1.5H16v-1h-1.5V11h2v-1h-3zm-4-2v1h-1v-2h2c0-.55-.45-1-1-1h-1c-.55 0-1 .45-1 1v2c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1z"/>
                             </svg>
-                        </div>
+                        </button>
                     </div>
                 </div>
 
                 <div className={styles.submitButtonWrapper}>
-                    <div title={"Post"}
-                         className={submitting ? styles.veryDisabledFormSubmit : formFilled() ? styles.enabledFormSubmit : styles.disabledFormSubmit}
+                    <button type="button"
+                         disabled={submitting || !formFilled()}
+                         className={`${styles.formSubmitText} ${submitting ? styles.veryDisabledFormSubmit : formFilled() ? styles.enabledFormSubmit : styles.disabledFormSubmit}`}
                          onClick={async event => {
                              event.stopPropagation();
                              if (submitting || !formFilled()) {
@@ -325,7 +326,7 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                              await handleSubmit();
                          }}>
                         <span>Post</span>
-                    </div>
+                    </button>
                 </div>
 
             </div>

@@ -1,3 +1,5 @@
+@use "../../button";
+
 .rating {
   display: flex;
   align-items: center;
@@ -69,6 +71,7 @@
 }
 
 .buttonWrapper {
+  @include button.reset;
   position: relative;
   display: flex;
   width: fit-content;

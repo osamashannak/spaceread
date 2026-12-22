@@ -90,19 +90,19 @@ export default function ReviewReply({reply, reviewId, op}: { reply: ReviewReplyA
                     </div>}
                 <div className={styles.replyFooter}>
                     <div className={styles.footerButtons}>
-                        <div className={styles.replyButton} onClick={() => {
+                        <button type="button" className={styles.replyButton} onClick={() => {
                             showReplyCompose(!replyCompose)
                         }}>
                             <span>Reply</span>
-                        </div>
+                        </button>
                         {
                             reply.self && <>
                                 <div className={"text-separator"}>
                                     <span>·</span>
                                 </div>
-                                <div className={styles.replyButton} onClick={deleteReplyPressed}>
+                                <button type="button" className={styles.replyButton} onClick={deleteReplyPressed}>
                                     <span>Delete</span>
-                                </div>
+                                </button>
                             </>
                         }
                     </div>

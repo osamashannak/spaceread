@@ -30,7 +30,7 @@ export default function ReplyLike(props: { id: string, likes: number, self: bool
     const likeCount = (props.likes + (liked ? 1 : 0) - (props.self ? 1 : 0));
 
     return (
-        <div className={styles.likeButton} onClick={likePressed}>
+        <button type="button" className={styles.likeButton} aria-label={`Like, ${likeCount}`} aria-pressed={liked} onClick={likePressed}>
             {liked ?
                 <svg className={styles.filledRatingIcon} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                     <path fill="currentColor" fillRule="evenodd"
@@ -45,9 +45,7 @@ export default function ReplyLike(props: { id: string, likes: number, self: bool
                     </g>
                 </svg>}
 
-            <div className={styles.likeCount}>
-                <span>{likeCount}</span>
-            </div>
-        </div>
+            <span className={styles.likeCount}>{likeCount}</span>
+        </button>
     )
 }

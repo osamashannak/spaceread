@@ -45,10 +45,16 @@
   -webkit-user-select: none;
 }
 
+// For submit buttons that are real <button>s, which don't inherit the page font.
+.formSubmitText {
+  font-family: inherit;
+  font-size: inherit;
+}
+
 .enabledFormSubmit {
   @extend .formSubmit;
   cursor: pointer;
-  background-color: #87CEFA;
+  background-color: var(--color-action);
   transition: opacity 0.2s ease-in-out;
 
   &:hover {
@@ -58,7 +64,7 @@
 
 .disabledFormSubmit {
   @extend .formSubmit;
-  background-color: #87CEFA;
+  background-color: var(--color-action);
   opacity: 0.5;
   cursor: default;
 }
@@ -78,7 +84,7 @@
   margin-top: 1rem;
 
   a {
-    color: #0278D1;
+    color: var(--color-action);
     text-decoration: none;
   }
 }

@@ -153,13 +153,13 @@
   height: 40px;
   padding: 0 14px;
   border-radius: 20px;
-  background: #049ae5;
+  background: var(--color-action);
   color: white;
   font-size: 13px;
   font-weight: 600;
 
   &:hover {
-    background: #0789ca;
+    background: var(--color-action-hover);
     text-decoration: none;
   }
 

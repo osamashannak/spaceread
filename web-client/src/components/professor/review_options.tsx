@@ -37,7 +37,7 @@ export default function ReviewOptions(props: {
 
     return (
         <div ref={containerRef} className={styles.reviewRight}>
-            <div className={styles.viewMoreButton} onClick={() => {
+            <button type="button" className={styles.viewMoreButton} aria-label="More options" aria-expanded={showList} onClick={() => {
                 setShowList(!showList)
             }}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">
@@ -47,11 +47,11 @@ export default function ReviewOptions(props: {
                         <circle cx="18" cy="12" r="1.75"/>
                     </g>
                 </svg>
-                <div className={styles.iconBackground}></div>
-            </div>
+                <span className={styles.iconBackground}></span>
+            </button>
             {showList && <div className={sortStyles.sortByMenu}>
                 <div className={sortStyles.sortByMenuList}>
-                    <div className={sortStyles.sortByListItem}
+                    <button type="button" className={sortStyles.sortByListItem}
                          onClick={() => {
                              modal.openModal(ReportReviewModal, {
                                  reviewId: props.review.id
@@ -59,9 +59,9 @@ export default function ReviewOptions(props: {
                              setShowList(false);
                          }}>
                         <span>Report</span>
-                    </div>
+                    </button>
                     {props.review.self &&
-                        <div className={sortStyles.sortByListItem}
+                        <button type="button" className={sortStyles.sortByListItem}
                              onClick={() => {
                                  modal.openModal(ReviewDeletionModal, {
                                      reviewId: props.review.id
@@ -69,7 +69,7 @@ export default function ReviewOptions(props: {
                                  setShowList(false);
                              }}>
                             <span>Delete</span>
-                        </div>
+                        </button>
                     }
                 </div>
             </div>}

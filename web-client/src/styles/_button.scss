@@ -1,0 +1,19 @@
+// Strips a native <button> back to plain text, so a control can keep its own look while
+// staying reachable by keyboard and screen readers. Include it first, then style the control.
+@mixin reset {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  text-align: inherit;
+
+  &:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid #047fbd;
+    outline-offset: 3px;
+  }
+}

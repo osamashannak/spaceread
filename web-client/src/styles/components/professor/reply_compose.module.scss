@@ -1,4 +1,5 @@
 @use "../../form";
+@use "../../button";
 
 .replyForm {
   position: fixed;
@@ -31,6 +32,7 @@
 }
 
 .closeButton {
+  @include button.reset;
   position: absolute;
   top: 25px;
   z-index: 50;
@@ -80,7 +82,7 @@
 }
 
 .commentLengthPerfect {
-  @include commentLength(#049AE5);
+  @include commentLength(var(--color-action));
   transform: scale(1.1);
 }
 
@@ -218,12 +220,14 @@
 
 
 .buttonLabel {
+  @include button.reset;
   transition-property: background-color;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 36px;
+  width: 36px;
 }
 
 

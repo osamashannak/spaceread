@@ -75,7 +75,7 @@
 .markAllButton {
   background: none;
   border: 0;
-  color: #0579b5;
+  color: var(--color-action);
   cursor: pointer;
   font-family: inherit;
   font-size: 11px;
@@ -216,7 +216,7 @@
   align-self: start;
   background-color: rgba(4, 154, 229, 0.08);
   border-radius: 8px;
-  color: #0579b5;
+  color: var(--color-action);
   display: flex;
   height: 40px;
   justify-content: center;
@@ -339,7 +339,7 @@
   align-items: center;
   background-color: rgba(4, 154, 229, 0.08);
   border-radius: 8px;
-  color: #0579b5;
+  color: var(--color-action);
   display: flex;
   grid-row: 1 / span 3;
   height: 44px;
@@ -366,7 +366,7 @@
     align-items: center;
     background: none;
     border: 0;
-    color: #0579b5;
+    color: var(--color-action);
     cursor: pointer;
     display: inline-flex;
     font-family: inherit;

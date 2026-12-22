@@ -63,59 +63,42 @@ export default memo(function Review(review: ReviewProps) {
     return (
         <div id={`review-${review.id}`} className={styles.reviewWrapper}>
             <article className={`${styles.review} ${review.fadeIn ? styles.fadeIn : ''}`}>
-                <div className={styles.reviewInfo}>
-
-                    <div className={styles.reviewInfoLeft}>
-                        <div className={styles.reviewHead}>
-                            <div className={styles.reviewInfoLeftTop}>
-                                <div className={styles.authorName}>
-                                    <span>{review.verified ? "UAEU Student" : review.author}</span>
-                                </div>
-                                {review.verified && <div className={styles.verifiedBadge} title={"The author of this review is verified as a student at UAEU."}>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24">
-                                        <path fill="currentColor"
-                                              d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
-                                    </svg>
-                                </div>}
-                                <div className={"text-separator"}>
-                                    <span>·</span>
-                                </div>
-                                <time
-                                    dateTime={review.created_at.toString()}
-                                    title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
-                                    className={styles.time}
-                                >{formatRelativeTime(new Date(review.created_at))}</time>
-
-                                {diffDays < 7 && <div className={styles.new}>
-                                    <span>NEW</span>
-                                </div>}
-                            </div>
-
+                <div className={styles.reviewTop}>
+                    <div className={styles.reviewVerdict}>
+                        <div className={styles.reviewStars} role="img" aria-label={`${review.score} out of 5 stars`}>
+                            {ratingToIcon(review.score)}
                         </div>
-                        <div className={styles.reviewInfoRight}>
-                            <div className={styles.reviewStars} title={review.score.toString()}>
-                                {ratingToIcon(review.score)}
-                            </div>
-                            <div className={styles.recommendation}>
-                                <span>{review.positive ? "Recommend" : "Not recommended"}</span>
-                            </div>
-                        </div>
-                        {(courseName || review.grade_received) && <div className={styles.courseDetails}>
-                            {courseName && <div className={styles.course} title={review.course_taken}>
-                                <span>{courseName}</span>
-                            </div>}
-                            {review.grade_received && <div className={styles.course}>
-                                <span>{review.grade_received}</span>
-                            </div>}
-                        </div>}
+                        <span className={styles.recommendation}>{review.positive ? "Recommended" : "Not recommended"}</span>
                     </div>
 
-                    <ReviewOptions review={review}/>
-
-
+                    <div className={styles.reviewMeta}>
+                        {diffDays < 7 && <span className={styles.newBadge}>NEW</span>}
+                        <time
+                            dateTime={review.created_at.toString()}
+                            title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
+                            className={styles.time}
+                        >{formatRelativeTime(new Date(review.created_at))}</time>
+                        <ReviewOptions review={review}/>
+                    </div>
                 </div>
 
-                {review.language !== "en" && <div className={styles.translateText} onClick={() => {
+                {(courseName || review.grade_received || review.verified) && <div className={styles.courseDetails}>
+                    {courseName && <div className={styles.course} title={review.course_taken}>
+                        <span>{courseName}</span>
+                    </div>}
+                    {review.grade_received && <div className={styles.course}>
+                        <span>Grade {review.grade_received}</span>
+                    </div>}
+                    {review.verified && <div className={styles.verifiedStudent} title={"The author of this review is verified as a student at UAEU."}>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor"
+                                  d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
+                        </svg>
+                        <span>UAEU Student</span>
+                    </div>}
+                </div>}
+
+                {review.language !== "en" && <button type="button" className={styles.translateText} onClick={() => {
                     if (translatedText) {
                         setShowOriginalText(!showOriginalText);
                         return;
@@ -128,8 +111,8 @@ export default memo(function Review(review: ReviewProps) {
                         setShowOriginalText(false);
                     })
                 }}>
-                    <span>{translatedText ? (showOriginalText ? "Show translated text" : "Show original text") : "Translate text"}</span>
-                </div>}
+                    {translatedText ? (showOriginalText ? "Show translated text" : "Show original text") : "Translate text"}
+                </button>}
 
                 <div className={styles.reviewBody}>
 
@@ -156,7 +139,9 @@ export default memo(function Review(review: ReviewProps) {
                                       self={review.rated}/>
                     </div>
 
-                    <div className={styles.comment} onClick={() => {
+                    <button type="button" className={styles.comment} aria-label={
+                        review.reply_count > 0 ? `Reply, ${review.reply_count} so far` : "Reply"
+                    } onClick={() => {
                         showReplyCompose(true);
                     }} onMouseDown={(e) => {
                         e.currentTarget.classList.add(styles.buttonClick);
@@ -165,15 +150,15 @@ export default memo(function Review(review: ReviewProps) {
                     }} onMouseOut={(e) => {
                         e.currentTarget.classList.remove(styles.buttonClick);
                     }}>
-                        <div className={styles.commentButton}>
+                        <span className={styles.commentButton}>
                             <svg width={20} height={20} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                                 <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"
                                       d="M12 21a9 9 0 1 0-9-9c0 1.488.36 2.89 1 4.127L3 21l4.873-1c1.236.639 2.64 1 4.127 1"/>
                             </svg>
-                            <div className={styles.iconBackground}></div>
-                        </div>
+                            <span className={styles.iconBackground}></span>
+                        </span>
                         {review.reply_count > 0 && <span className={styles.commentCount}>{review.reply_count}</span>}
-                    </div>
+                    </button>
 
                     {review.uaeu_origin &&
                         <div className={styles.uaeuOrigin} title={"This review was posted from UAEU internet."}>

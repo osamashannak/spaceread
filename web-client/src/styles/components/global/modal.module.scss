@@ -87,7 +87,7 @@
   color: white;
   font-family: inherit;
   font-weight: 600;
-  background-color: #87CEFA;
+  background-color: var(--color-action);
   cursor: pointer;
 
   user-select: none;
@@ -505,7 +505,7 @@
 
 .primaryButton {
   min-width: 96px;
-  background-color: #049AE5;
+  background-color: var(--color-action);
   box-shadow: 0 8px 18px rgba(4, 154, 229, 0.22);
 }
 

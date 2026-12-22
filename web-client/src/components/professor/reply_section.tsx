@@ -56,9 +56,9 @@ export default function ReplySection({reviewId, comments, op, autoOpen = false}:
 
     if (!context.replies.length) {
         return (
-            <div className={styles.viewMoreReply} onClick={loadInitialReplies}>
+            <button type="button" className={styles.viewMoreReply} onClick={loadInitialReplies}>
                 --- View {unloadedReplies} {unloadedReplies === 1 ? "reply" : "replies"}
-            </div>
+            </button>
         )
     }
 
@@ -89,7 +89,7 @@ export default function ReplySection({reviewId, comments, op, autoOpen = false}:
                         </path>
                     </svg>
                 </div>
-                : <div className={styles.viewMoreReply} onClick={async () => {
+                : <button type="button" className={styles.viewMoreReply} onClick={async () => {
                     setMoreLoading(true);
 
                     const ids = context.replies.map((reply) => reply.id);
@@ -107,7 +107,7 @@ export default function ReplySection({reviewId, comments, op, autoOpen = false}:
                     setMoreLoading(false);
                 }}>
                     <span>View more replies...</span>
-                </div>)}
+                </button>)}
         </>
     )
 

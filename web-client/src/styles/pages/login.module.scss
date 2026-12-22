@@ -69,7 +69,7 @@
   margin-bottom: 1rem;
   padding: 10px 0;
   border: none;
-  background-color: #87CEFA;
+  background-color: var(--color-action);
   cursor: pointer;
   font-weight: 700;
   color: white;
@@ -99,12 +99,13 @@
 .signUpButton {
   width: 100%;
   margin-bottom: 1rem;
-  padding: 10px 0;
-  border: none;
-  background-color: #45b9ff;
+  // Outlined, so it reads as the second choice next to the filled login button.
+  padding: 8px 0;
+  border: 2px solid var(--color-action);
+  background-color: white;
   cursor: pointer;
   font-weight: 700;
-  color: white;
+  color: var(--color-action);
   font-size: 16px;
   transition: opacity 0.2s ease-in-out;
   border-radius: 20px;

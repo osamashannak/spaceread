@@ -1,5 +1,9 @@
 
 :root {
+  // Text links and any button with white text. The brighter brand blue (#049ae5) is too light
+  // for text, so keep it for the logo, stars, icons and progress bars.
+  --color-action: #0470a8;
+  --color-action-hover: #035a87;
 
   font-family: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
 

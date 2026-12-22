@@ -16,7 +16,7 @@
   width: fit-content;
   padding: 10px 15px;
   border: none;
-  background-color: #87CEFA;
+  background-color: var(--color-action);
   cursor: pointer;
   font-weight: 700;
   color: white;
@@ -92,7 +92,7 @@
     text-decoration: none;
 
     a {
-      color: #007bff;
+      color: var(--color-action);
     }
   }
 }

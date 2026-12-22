@@ -1,7 +1,9 @@
+@use "../../button";
+
 .review {
   background-color: white;
   font-size: 15px;
-  padding: 12px 18px;
+  padding: 12px 16px 8px;
   transition: opacity 0.3s ease-out 0s;
   border-top: solid 1px rgb(239, 243, 244);
 
@@ -49,6 +51,25 @@
   }
 }
 
+.noReviews {
+  border-top: solid 1px rgb(239, 243, 244);
+  padding: 24px 16px;
+
+  h2 {
+    color: #0f1419;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  p {
+    color: #536471;
+    font-size: 14px;
+    line-height: 1.45;
+    margin-top: 4px;
+  }
+}
+
 @keyframes fadeIn {
   0% {
     opacity: 0;
@@ -66,7 +87,6 @@
   display: flex;
   align-items: center;
   font-size: 12px;
-  opacity: 0.7;
 
   svg {
     margin-right: 2px;
@@ -75,10 +95,9 @@
 }
 
 .comment {
+  @include button.reset;
   display: flex;
   align-items: center;
-
-  cursor: pointer;
 
   margin-right: 12px;
 
@@ -236,6 +255,55 @@
   }
 }
 
+.reviewTop {
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  line-height: 20px;
+}
+
+.reviewVerdict {
+  align-items: center;
+  column-gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+
+  .reviewStars {
+    align-items: center;
+    display: flex;
+    flex-shrink: 0;
+    height: 20px;
+  }
+}
+
+.reviewMeta {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  font-size: 13px;
+  gap: 8px;
+}
+
+.newBadge {
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  padding: 0 4px;
+}
+
+.verifiedStudent {
+  align-items: center;
+  color: var(--color-action);
+  display: flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 3px;
+}
+
 .reviewInfo {
   width: 100%;
   display: flex;
@@ -261,13 +329,6 @@
     }
   }
 
-  .verifiedBadge {
-    color: #0284C7;
-    margin-left: 2px;
-    display: flex;
-    align-items: center;
-  }
-
   .new {
     border: 1px solid rgba(0, 0, 0, 0.2);
     font-size: 10px;
@@ -288,7 +349,7 @@
 }
 
 .time, .uaeuOrigin {
-  color: rgb(139, 152, 165);
+  color: #536471;
 }
 
 .courseDetails {
@@ -302,38 +363,22 @@
 .course {
   user-select: none;
     -webkit-user-select: none;
-  background-color: rgba(4, 154, 229, 0.2);
-  color: #049AE5;
-  font-size: 14px;
+  background-color: rgba(4, 154, 229, 0.1);
+  border-radius: 4px;
+  color: var(--color-action);
+  font-size: 13px;
+  line-height: 18px;
   min-width: 0;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
-  padding-left: 4px;
-  padding-right: 4px;
+  padding: 1px 6px;
   font-weight: 500;
   display: flex;
 }
 
-.reviewInfoRight {
-  font-weight: 600;
-  white-space: nowrap;
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 8px;
-  align-items: center;
-  gap: 4px;
-
-  .reviewStars {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-  }
-}
-
 .reviewBody {
-  margin: 16px 0;
-  min-height: 7vh;
+  margin: 10px 0 6px;
 
   p {
     font-weight: 400;
@@ -406,11 +451,12 @@
 }
 
 .translateText {
+  @include button.reset;
+  display: block;
   font-size: 12px;
   font-weight: 500;
   margin-top: 8px;
-  cursor: pointer;
-  color: #049AE5;
+  color: var(--color-action);
   user-select: none;
   -webkit-user-select: none;
   width: fit-content;
@@ -426,8 +472,8 @@
   align-items: center;
   font-size: 0.85rem;
   color: rgba(0, 0, 0, 0.5);
-  padding-top: 18px;
-  padding-bottom: 0.5rem;
+  // Leaves room for the 8px round highlight that surrounds each icon.
+  padding: 8px 0;
 
 }
 
@@ -495,9 +541,9 @@
     }
 
     .likeButton {
+      @include button.reset;
       display: flex;
       align-items: center;
-      cursor: pointer;
     }
 
     .ratingIcon {
@@ -518,10 +564,10 @@
   }
 
   .replyButton {
+    @include button.reset;
     margin-top: 4px;
     font-size: 12px;
     font-weight: 500;
-    cursor: pointer;
   }
 
   &:last-of-type {
@@ -537,11 +583,11 @@
 }
 
 .mention {
-  color: #049AE5;
+  color: var(--color-action);
 }
 
 .viewMoreButton {
-  cursor: pointer;
+  @include button.reset;
   position: relative;
   user-select: none;
   -webkit-user-select: none;
@@ -563,12 +609,13 @@
 }
 
 .viewMoreReply {
+  @include button.reset;
+  display: block;
   width: fit-content;
   margin-left: 41px;
   margin-bottom: 12px;
   font-weight: 500;
   color: rgba(110, 112, 114, 1);
-  cursor: pointer;
   font-size: 12px;
   user-select: none;
   -webkit-user-select: none;
@@ -599,7 +646,7 @@
 }
 
 .adUrl {
-  color: #049AE5;
+  color: var(--color-action);
 
 }
 
@@ -651,7 +698,7 @@
         border-radius: 9999px;
         color: white;
         font-weight: 600;
-        background-color: #87CEFA;
+        background-color: var(--color-action);
         cursor: pointer;
 
         user-select: none;

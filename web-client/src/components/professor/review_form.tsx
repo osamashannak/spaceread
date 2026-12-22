@@ -1,4 +1,4 @@
-import {type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useGoogleReCaptcha} from "react-google-recaptcha-v3";
 import styles from "../../styles/components/professor/review_form.module.scss";
 import {ReviewAPI, ReviewFormDraft} from "../../typed/professor.ts";
@@ -21,6 +21,7 @@ import {useDispatch} from "react-redux";
 import {addReview} from "../../redux/slice/professor_slice.ts";
 import EmojiSelector from "../lexical_editor/emoji_selector.tsx";
 import ReviewAttachment from "./review_attachment.tsx";
+import ReviewStarInput from "./review_star_input.tsx";
 import ReviewSubmittedNotice from "./review_submitted_notice.tsx";
 import ReviewSubmitProgress from "./review_submit_progress.tsx";
 import {useModal} from "../provider/modal.tsx";
@@ -33,16 +34,6 @@ import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import {trackGifEvent} from "../../lib/klipy.ts";
 import {collectReviewClientFingerprint} from "../../lib/browser_fingerprint.ts";
 
-// Helper to calculate star label
-const getStarLabel = (r: number) => {
-    if (r === 0) return "";
-    if (r <= 2) return "Bad";
-    if (r <= 3) return "Okay";
-    if (r <= 4) return "Good";
-    return "Amazing";
-};
-
-const ratingOptions = [1, 2, 3, 4, 5];
 const DEFAULT_PROFESSOR_COURSE_LIMIT = 12;
 const PROFESSOR_COURSE_SEARCH_LIMIT = 6;
 const CATALOG_COURSE_SEARCH_LIMIT = 8;
@@ -70,110 +61,6 @@ function uniqueCoursesByTag(courses: CourseItem[]): CourseItem[] {
     return uniqueCourses;
 }
 
-function StarIcon(props: { filled: boolean }) {
-    return (
-        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-            <path
-                d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
-                fill={props.filled ? "currentColor" : "none"}
-                stroke="currentColor"
-                strokeLinejoin="round"
-                strokeWidth="1.5"
-            />
-        </svg>
-    );
-}
-
-function AccessibleRating(props: {
-    value: number | undefined;
-    onChange: (value: number) => void;
-    invalid: boolean;
-    errorId?: string;
-}) {
-    const moveRating = (currentValue: number | undefined, direction: 1 | -1) => {
-        const currentIndex = currentValue ? ratingOptions.indexOf(currentValue) : -1;
-        const nextIndex = (currentIndex + direction + ratingOptions.length) % ratingOptions.length;
-        const nextValue = ratingOptions[nextIndex];
-
-        props.onChange(nextValue);
-        window.requestAnimationFrame(() => {
-            document.getElementById(`review-rating-${nextValue}`)?.focus();
-        });
-    };
-
-    const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, option: number) => {
-        if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-            event.preventDefault();
-            moveRating(option, 1);
-        }
-
-        if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-            event.preventDefault();
-            moveRating(option, -1);
-        }
-
-        if (event.key === "Home") {
-            event.preventDefault();
-            props.onChange(1);
-            window.requestAnimationFrame(() => document.getElementById("review-rating-1")?.focus());
-        }
-
-        if (event.key === "End") {
-            event.preventDefault();
-            props.onChange(5);
-            window.requestAnimationFrame(() => document.getElementById("review-rating-5")?.focus());
-        }
-    };
-
-    const ratingLabel = props.value ? getStarLabel(props.value) : "Select a rating";
-
-    return (
-        <fieldset
-            className={styles.formFieldset}
-            id="field-score"
-            aria-invalid={props.invalid || undefined}
-            aria-describedby={props.errorId}
-        >
-            {props.invalid && (
-                <div id={props.errorId} className={styles.errorTooltip} role="alert">
-                    Rating required
-                </div>
-            )}
-
-            <legend className={styles.inputTitle}>Overall rating</legend>
-            <div className={styles.ratingControl}>
-                <div className={styles.starRatingGroup} role="radiogroup" aria-label="Overall rating">
-                    {ratingOptions.map(option => {
-                        const checked = props.value === option;
-                        const filled = props.value ? option <= props.value : false;
-                        const label = `${option} ${option === 1 ? "star" : "stars"}, ${getStarLabel(option)}`;
-
-                        return (
-                            <button
-                                key={option}
-                                id={`review-rating-${option}`}
-                                type="button"
-                                role="radio"
-                                aria-checked={checked}
-                                aria-label={label}
-                                tabIndex={checked || (!props.value && option === 1) ? 0 : -1}
-                                className={`${styles.starRatingButton} ${filled ? styles.starRatingButtonActive : ""}`}
-                                onClick={() => props.onChange(option)}
-                                onKeyDown={event => handleKeyDown(event, option)}
-                            >
-                                <StarIcon filled={filled}/>
-                            </button>
-                        );
-                    })}
-                </div>
-                <span className={styles.ratingLabel} aria-live="polite">
-                    {ratingLabel}
-                </span>
-            </div>
-        </fieldset>
-    );
-}
-
 export default function ReviewForm(props: { courses: string[] | null; courseOptions?: CourseItem[]; professorEmail: string; canReview: boolean }) {
     const [details, setDetails] = useState<ReviewFormDraft>({
         score: undefined,
@@ -187,6 +74,8 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
     const [submitting, setSubmitting] = useState<boolean | null>(
         !props.canReview ? null : false
     );
+    // Only the star row shows until a star is chosen, so reviews stay near the top of the page.
+    const [expanded, setExpanded] = useState(false);
     const [showCourseMenu, setShowCourseMenu] = useState(false);
     const [courseCatalog, setCourseCatalog] = useState<CourseItem[]>([]);
     const [courseCatalogLoaded, setCourseCatalogLoaded] = useState(false);
@@ -300,6 +189,16 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
 
     const clearError = () => {
         if (activeError) setActiveError(null);
+    };
+
+    // Hides the form again. Anything already written is kept in case the student comes back to it.
+    const collapseForm = () => {
+        setDetails(prev => ({...prev, score: undefined}));
+        setActiveError(null);
+        setShowCourseMenu(false);
+        setEmojiOpen(false);
+        setExpanded(false);
+        document.getElementById("review-rating-1")?.focus();
     };
 
     const showAttachmentUploadError = useCallback(() => {
@@ -457,10 +356,6 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
             firstErrorField = 'comment';
         }
 
-        if (!firstErrorField && !details.score) {
-            firstErrorField = 'score';
-        }
-
         if (!firstErrorField && props.professorEmail.endsWith('@uaeu.ac.ae')) {
             const courseRegex = /^[A-Z]{3,4}\d{3}$/;
             if (!details.course_taken || !courseRegex.test(details.course_taken.trim())) {
@@ -572,7 +467,6 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
     }
 
     const commentErrorId = activeError === "comment" ? "review-comment-error" : undefined;
-    const scoreErrorId = activeError === "score" ? "review-score-error" : undefined;
     const positiveErrorId = activeError === "positive" ? "review-positive-error" : undefined;
 
     return (
@@ -580,277 +474,280 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
             <ReviewSubmitProgress active={submitting === true} label={submitProgressLabel}/>
 
             <section
-                className={styles.reviewForm}
+                className={`${styles.reviewForm} ${styles.starReviewForm} ${expanded ? "" : styles.starReviewFormClosed}`}
                 aria-busy={submitting}
                 onClick={event => {
                     event.preventDefault();
                 }}
             >
-                {/*{!submitting && props.professorEmail.endsWith('@uaeu.ac.ae') && <>
-                    {
-                        mode === "GUEST" ?  <div className={styles.privacyNotice} onClick={(e) => {
-                            e.stopPropagation();
-                            modal.openModal(StudentVerifyModal, {
-                                mode,
-                                setMode
-                            })
-                        }}><svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24">
-                            <path fill="currentColor"
-                                  d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8s8 3.59 8 8s-3.59 8-8 8"/>
-                        </svg>
-                            <span>Your student status isn't verified. <u>Click here to verify.</u></span>
-                        </div> : <div className={styles.verifiedBadge}>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m-8.29 13.29a.996.996 0 0 1-1.41 0L5.71 12.7a.996.996 0 1 1 1.41-1.41L10 14.17l6.88-6.88a.996.996 0 1 1 1.41 1.41z"/></svg>
-                            <span>Your student status is verified.</span>
-                        </div>
-                    }
-                </>}*/}
-
-                <LexicalComposer
-                    initialConfig={{
-                        namespace: "lexical",
-                        theme: {
-                            rtl: styles.postRTL,
-                            ltr: styles.postLTR,
-                            paragraph: styles.postParagraph,
-                            link: styles.postLink,
-                        },
-                        editable: !submitting,
-                        nodes: [EmojiNode],
-                        onError: error => console.log(error),
-                    }}
-                >
-                    <div id="field-comment" style={{ position: 'relative' }} onClick={() => commentRef.current?.focus()}>
-
-                        {activeError === 'comment' && (
-                            <div id={commentErrorId} className={styles.errorTooltip} role="alert">
-                                Please write a review
-                            </div>
-                        )}
-
-                        <div className={styles.postEditor}>
-                            <CustomPlainTextPlugin
-                                placeholder={<div className={styles.postPlaceholder}>What was your
-                                    experience?</div>}
-                                contentEditable={
-                                    <div className={styles.postContentContainer}>
-                                        <ContentEditable
-                                            style={{outline: "none"}}
-                                            role={"textbox"}
-                                            aria-label="Review text"
-                                            aria-invalid={activeError === 'comment' || undefined}
-                                            aria-describedby={
-                                                commentErrorId
-                                                    ? `review-comment-length ${commentErrorId}`
-                                                    : "review-comment-length"
-                                            }
-                                            spellCheck={"true"}
-                                            className={styles.postContent}
-                                        />
-                                    </div>
-                                }
-                            />
-                            <HistoryPlugin/>
-                            <EditorRefPlugin editorRef={commentRef}/>
-                            <OnChangePlugin
-                                onChange={editorState => {
-                                    let f = "";
-
-                                    editorState.read(() => {
-                                        f = $getRoot().getTextContent();
-                                    });
-
-                                    setDetails(prevDetails => ({
-                                        ...prevDetails,
-                                        comment: f,
-                                    }));
-
-                                    if(f.trim().length > 0) clearError();
-                                }}
-                            />
-                        </div>
-
-                        <div id="review-comment-length" className={lengthStyle} aria-live="polite">
-                            <div>
-                                <span>
-                                {[...(details.comment ?? "").trim()].length > 0
-                                    ? [...details.comment].length
-                                    : 0}
-                                </span>
-                                <span>/350</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <ReviewAttachment details={details} setDetails={setDetails}/>
-                    <EmojiSelector open={emojiOpen}/>
-                </LexicalComposer>
-
-                {!submitting && (
-                    <ReviewFormFooter
-                        details={details}
-                        emojiOpen={emojiOpen}
-                        setDetails={setDetails}
-                        setEmojiOpen={setEmojiOpen}
-                    />
-                )}
-
                 {!submitting &&
-                    <AccessibleRating
+                    <ReviewStarInput
                         value={details.score}
-                        invalid={activeError === 'score'}
-                        errorId={scoreErrorId}
                         onChange={(score) => {
                             setDetails(prev => ({...prev, score}));
-                            clearError();
+                            setExpanded(true);
                         }}
                     />
                 }
 
-                {props.professorEmail.endsWith('@uaeu.ac.ae') && !submitting && <div className={styles.courseDetails}>
-                    <div ref={comboboxRef} className={styles.comboboxWrapper} id="field-course" style={{ position: 'relative' }}>
-
-                        {activeError === 'course' && (
-                            <div className={styles.errorTooltip}>
-                                Must be 4 letters & 3 numbers (e.g. MATH110)
+                <div className={styles.reviewFormBody} hidden={!expanded}>
+                    {/*{!submitting && props.professorEmail.endsWith('@uaeu.ac.ae') && <>
+                        {
+                            mode === "GUEST" ?  <div className={styles.privacyNotice} onClick={(e) => {
+                                e.stopPropagation();
+                                modal.openModal(StudentVerifyModal, {
+                                    mode,
+                                    setMode
+                                })
+                            }}><svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24">
+                                <path fill="currentColor"
+                                      d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2m0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8s8 3.59 8 8s-3.59 8-8 8"/>
+                            </svg>
+                                <span>Your student status isn't verified. <u>Click here to verify.</u></span>
+                            </div> : <div className={styles.verifiedBadge}>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m-8.29 13.29a.996.996 0 0 1-1.41 0L5.71 12.7a.996.996 0 1 1 1.41-1.41L10 14.17l6.88-6.88a.996.996 0 1 1 1.41 1.41z"/></svg>
+                                <span>Your student status is verified.</span>
                             </div>
-                        )}
-
-                        <label className={styles.inputTitle}>Course taken</label>
-                        <input
-                            type="text"
-                            className={styles.comboboxInput}
-                            placeholder="e.g. MATH110"
-                            value={details.course_taken}
-                            onChange={(e) => {
-                                setDetails(prev => ({...prev, course_taken: e.target.value.toUpperCase()}));
-                                setShowCourseMenu(true);
-                                ensureCourseCatalogLoaded();
-                                clearError();
-                            }}
-                            onFocus={() => {
-                                setShowCourseMenu(true);
-                                ensureCourseCatalogLoaded();
-                            }}
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                setShowCourseMenu(true);
-                                ensureCourseCatalogLoaded();
-                            }}
-                        />
-
-                        {showCourseMenu && (
-                            <div className={styles.comboboxMenu}>
-                                {courseSuggestions.length > 0 ? (
-                                    courseSuggestions.map((course) => (
-                                        <div
-                                            key={course.tag}
-                                            className={styles.comboboxItem}
-                                            onClick={() => {
-                                                setDetails(prev => ({...prev, course_taken: course.tag}));
-                                                setShowCourseMenu(false);
-                                            }}
-                                        >
-                                            <span className={styles.comboboxCourseTag}>{course.tag}</span>
-                                            {course.name && (
-                                                <span className={styles.comboboxCourseName}>{course.name}</span>
-                                            )}
-                                        </div>
-                                    ))
-                                ) : (
-                                    <div className={styles.noResults}>
-                                        {courseCatalogLoading ? "Loading courses..." : "No matches."}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    <div className={styles.inputField}>
-                        <label className={styles.inputTitle} htmlFor="review-grade-select">Grade received (optional)</label>
-                        <div className={styles.selectContainer}>
-                            <select id="review-grade-select" className={styles.nativeSelect} value={details.grade_received}
-                                    onChange={(e) => {
-                                        setDetails(prev => ({...prev, grade_received: e.target.value}));
-                                    }}>
-                                <option value=""></option>
-                                <option value="A">A</option>
-                                <option value="B">B</option>
-                                <option value="C">C</option>
-                                <option value="D">D</option>
-                                <option value="F">F</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>}
-
-                {!submitting && <div className={styles.inputField} id="field-positive" style={{position: 'relative'}}>
-
-                    {activeError === 'positive' && (
-                        <div id={positiveErrorId} className={styles.errorTooltip} role="alert">
-                            Please select an option
-                        </div>
-                    )}
-
-                    <label className={styles.inputTitle}>Would you recommend?</label>
-
-                    <div className={styles.recommendGroup}>
-                        <button
-                            type="button"
-                            aria-pressed={details.positive === true}
-                            onClick={() => {
-                                setDetails(prev => ({...prev, positive: true}));
-                                clearError();
-                            }}
-                            className={details.positive === true ? styles.btnYesActive : styles.recommendBtn}
-                        >
-                            <span>👍</span> Yes
-                        </button>
-
-                        <button
-                            type="button"
-                            aria-pressed={details.positive === false}
-                            onClick={() => {
-                                setDetails(prev => ({...prev, positive: false}));
-                                clearError();
-                            }}
-                            className={details.positive === false ? styles.btnNoActive : styles.recommendBtn}
-                        >
-                            <span>👎</span> No
-                        </button>
-                    </div>
-                </div>}
-
-
-                <div className={styles.submitButtonWrapper}>
-                    <div
-                        title={"Post"}
-                        className={
-                            submitting
-                                ? styles.veryDisabledFormSubmit
-                                // Change: We allow the button to be clicked even if invalid, so we can show tooltips
-                                : styles.enabledFormSubmit
                         }
-                        onClick={async event => {
-                            event.stopPropagation();
-                            if (submitting || !props.canReview) return;
-                            await handleSubmit();
+                    </>}*/}
+
+                    <LexicalComposer
+                        initialConfig={{
+                            namespace: "lexical",
+                            theme: {
+                                rtl: styles.postRTL,
+                                ltr: styles.postLTR,
+                                paragraph: styles.postParagraph,
+                                link: styles.postLink,
+                            },
+                            editable: !submitting,
+                            nodes: [EmojiNode],
+                            onError: error => console.log(error),
                         }}
                     >
-                        <span>Post</span>
-                    </div>
-                </div>
+                        <div id="field-comment" style={{ position: 'relative' }} onClick={() => commentRef.current?.focus()}>
 
-                <div className={styles.disclaimer} onClick={e => e.stopPropagation()}>
-                    This site is protected by reCAPTCHA and the Google{" "}
-                    <a href="https://policies.google.com/privacy" target={"_blank"}>
-                        Privacy Policy
-                    </a>{" "}
-                    and{" "}
-                    <a href="https://policies.google.com/terms" target={"_blank"}>
-                        Terms of Service
-                    </a>{" "}
-                    apply.
+                            {activeError === 'comment' && (
+                                <div id={commentErrorId} className={styles.errorTooltip} role="alert">
+                                    Please write a review
+                                </div>
+                            )}
+
+                            <div className={styles.postEditor}>
+                                <CustomPlainTextPlugin
+                                    placeholder={<div className={styles.postPlaceholder}>What was your
+                                        experience?</div>}
+                                    contentEditable={
+                                        <div className={styles.postContentContainer}>
+                                            <ContentEditable
+                                                style={{outline: "none"}}
+                                                role={"textbox"}
+                                                ariaLabel="Review text"
+                                                aria-invalid={activeError === 'comment' || undefined}
+                                                ariaDescribedBy={
+                                                    commentErrorId
+                                                        ? `review-comment-length ${commentErrorId}`
+                                                        : "review-comment-length"
+                                                }
+                                                spellCheck={"true"}
+                                                className={styles.postContent}
+                                            />
+                                        </div>
+                                    }
+                                />
+                                <HistoryPlugin/>
+                                <EditorRefPlugin editorRef={commentRef}/>
+                                <OnChangePlugin
+                                    onChange={editorState => {
+                                        let f = "";
+
+                                        editorState.read(() => {
+                                            f = $getRoot().getTextContent();
+                                        });
+
+                                        setDetails(prevDetails => ({
+                                            ...prevDetails,
+                                            comment: f,
+                                        }));
+
+                                        if(f.trim().length > 0) clearError();
+                                    }}
+                                />
+                            </div>
+
+                            <div id="review-comment-length" className={lengthStyle} aria-live="polite">
+                                <div>
+                                    <span>
+                                    {[...(details.comment ?? "").trim()].length > 0
+                                        ? [...details.comment].length
+                                        : 0}
+                                    </span>
+                                    <span>/350</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <ReviewAttachment details={details} setDetails={setDetails}/>
+                        <EmojiSelector open={emojiOpen}/>
+                    </LexicalComposer>
+
+                    {!submitting && (
+                        <ReviewFormFooter
+                            details={details}
+                            emojiOpen={emojiOpen}
+                            setDetails={setDetails}
+                            setEmojiOpen={setEmojiOpen}
+                        />
+                    )}
+
+                    {props.professorEmail.endsWith('@uaeu.ac.ae') && !submitting && <div className={styles.courseDetails}>
+                        <div ref={comboboxRef} className={styles.comboboxWrapper} id="field-course" style={{ position: 'relative' }}>
+
+                            {activeError === 'course' && (
+                                <div className={styles.errorTooltip}>
+                                    Must be 4 letters & 3 numbers (e.g. MATH110)
+                                </div>
+                            )}
+
+                            <label className={styles.inputTitle}>Course taken</label>
+                            <input
+                                type="text"
+                                className={styles.comboboxInput}
+                                placeholder="e.g. MATH110"
+                                value={details.course_taken}
+                                onChange={(e) => {
+                                    setDetails(prev => ({...prev, course_taken: e.target.value.toUpperCase()}));
+                                    setShowCourseMenu(true);
+                                    ensureCourseCatalogLoaded();
+                                    clearError();
+                                }}
+                                onFocus={() => {
+                                    setShowCourseMenu(true);
+                                    ensureCourseCatalogLoaded();
+                                }}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    setShowCourseMenu(true);
+                                    ensureCourseCatalogLoaded();
+                                }}
+                            />
+
+                            {showCourseMenu && (
+                                <div className={styles.comboboxMenu}>
+                                    {courseSuggestions.length > 0 ? (
+                                        courseSuggestions.map((course) => (
+                                            <div
+                                                key={course.tag}
+                                                className={styles.comboboxItem}
+                                                onClick={() => {
+                                                    setDetails(prev => ({...prev, course_taken: course.tag}));
+                                                    setShowCourseMenu(false);
+                                                }}
+                                            >
+                                                <span className={styles.comboboxCourseTag}>{course.tag}</span>
+                                                {course.name && (
+                                                    <span className={styles.comboboxCourseName}>{course.name}</span>
+                                                )}
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <div className={styles.noResults}>
+                                            {courseCatalogLoading ? "Loading courses..." : "No matches."}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className={styles.inputField}>
+                            <label className={styles.inputTitle} htmlFor="review-grade-select">Grade received (optional)</label>
+                            <div className={styles.selectContainer}>
+                                <select id="review-grade-select" className={styles.nativeSelect} value={details.grade_received}
+                                        onChange={(e) => {
+                                            setDetails(prev => ({...prev, grade_received: e.target.value}));
+                                        }}>
+                                    <option value=""></option>
+                                    <option value="A">A</option>
+                                    <option value="B">B</option>
+                                    <option value="C">C</option>
+                                    <option value="D">D</option>
+                                    <option value="F">F</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>}
+
+                    {!submitting && <div className={styles.inputField} id="field-positive" style={{position: 'relative'}}>
+
+                        {activeError === 'positive' && (
+                            <div id={positiveErrorId} className={styles.errorTooltip} role="alert">
+                                Please select an option
+                            </div>
+                        )}
+
+                        <label className={styles.inputTitle}>Would you recommend?</label>
+
+                        <div className={styles.recommendGroup}>
+                            <button
+                                type="button"
+                                aria-pressed={details.positive === true}
+                                onClick={() => {
+                                    setDetails(prev => ({...prev, positive: true}));
+                                    clearError();
+                                }}
+                                className={details.positive === true ? styles.btnYesActive : styles.recommendBtn}
+                            >
+                                <span>👍</span> Yes
+                            </button>
+
+                            <button
+                                type="button"
+                                aria-pressed={details.positive === false}
+                                onClick={() => {
+                                    setDetails(prev => ({...prev, positive: false}));
+                                    clearError();
+                                }}
+                                className={details.positive === false ? styles.btnNoActive : styles.recommendBtn}
+                            >
+                                <span>👎</span> No
+                            </button>
+                        </div>
+                    </div>}
+
+
+                    <div className={styles.submitButtonWrapper}>
+                        <button
+                            type="button"
+                            className={`${styles.formSubmitText} ${
+                                submitting
+                                    ? styles.veryDisabledFormSubmit
+                                    // Change: We allow the button to be clicked even if invalid, so we can show tooltips
+                                    : styles.enabledFormSubmit
+                            }`}
+                            disabled={submitting}
+                            onClick={async event => {
+                                event.stopPropagation();
+                                if (submitting || !props.canReview) return;
+                                await handleSubmit();
+                            }}
+                        >
+                            <span>Post</span>
+                        </button>
+                        {!submitting &&
+                            <button type="button" className={styles.cancelButton} onClick={collapseForm}>Cancel</button>}
+                    </div>
+
+                    <div className={styles.disclaimer} onClick={e => e.stopPropagation()}>
+                        This site is protected by reCAPTCHA and the Google{" "}
+                        <a href="https://policies.google.com/privacy" target={"_blank"}>
+                            Privacy Policy
+                        </a>{" "}
+                        and{" "}
+                        <a href="https://policies.google.com/terms" target={"_blank"}>
+                            Terms of Service
+                        </a>{" "}
+                        apply.
+                    </div>
                 </div>
             </section>
         </>

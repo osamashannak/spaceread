@@ -1,4 +1,4 @@
-import {Fragment, useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {ReviewAPI, SimilarProfessors} from "../../typed/professor.ts";
 import styles from "../../styles/pages/professor.module.scss";
 import {pluralize} from "../../utils.tsx";
@@ -7,8 +7,6 @@ import reviewStyles from "../../styles/components/professor/review.module.scss";
 import SortReviews from "./sort_reviews.tsx";
 import RelatedReviews from "./related_reviews.tsx";
 
-const RELATED_REVIEWS_INLINE_THRESHOLD = 6;
-const RELATED_REVIEWS_INSERT_AFTER = 3;
 // Rendering hundreds of reviews at once makes every later tap slow on phones, so
 // reviews render 20 at a time and the next batch loads as the reader nears the end.
 const REVIEWS_PAGE_SIZE = 20;
@@ -20,8 +18,6 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
     const reviews = props.professorReviews;
     const reviewCount = reviews.length;
     const relatedReviews = props.relatedReviews || [];
-    const showRelatedReviews = relatedReviews.length > 0;
-    const showRelatedReviewsInline = showRelatedReviews && reviewCount >= RELATED_REVIEWS_INLINE_THRESHOLD;
 
     const [visibleCount, setVisibleCount] = useState(REVIEWS_PAGE_SIZE);
     // A review linked by #id must be rendered even when it is past the first page.
@@ -55,14 +51,14 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
 
     return (
         <div className={styles.commentsSection}>
-            <div className={styles.sortButtonWrapper}>
+            {reviewCount > 0 && <div className={styles.sortButtonWrapper}>
                 <div className={styles.commentsCount}>
-                    <span>{reviewCount} {pluralize(reviewCount, "Comment")}</span>
+                    <span>{reviewCount} {pluralize(reviewCount, "review")}</span>
                 </div>
-                <div>
+                {reviewCount > 1 && <div>
                     <SortReviews/>
-                </div>
-            </div>
+                </div>}
+            </div>}
 
 
             <div className={reviewStyles.commentsList}>
@@ -70,27 +66,24 @@ export default function ReviewSection(props: { professorReviews: ReviewAPI[], fo
                 {
                     reviewCount > 0 ?
                         <>
-                            {shownReviews.map((value, index) => (
-                                <Fragment key={value.id}>
-                                    <Review {...value} autoOpenReplies={props.focusedReviewId === value.id}/>
-                                    {showRelatedReviewsInline && index === RELATED_REVIEWS_INSERT_AFTER - 1 && (
-                                        <RelatedReviews reviews={relatedReviews}/>
-                                    )}
-                                </Fragment>
+                            {shownReviews.map((value) => (
+                                <Review key={value.id} {...value} autoOpenReplies={props.focusedReviewId === value.id}/>
                             ))}
                             {hiddenCount > 0 && (
                                 <div ref={loadMoreRef} className={reviewStyles.loadMoreReviews} aria-hidden="true"/>
                             )}
-                            {showRelatedReviews && !showRelatedReviewsInline && <RelatedReviews reviews={relatedReviews}/>}
                         </>
                         : (
-                            <>
-                                <div className={reviewStyles.noComments}><span>There are no comments.</span></div>
-                                {showRelatedReviews && <RelatedReviews reviews={relatedReviews}/>}
-                            </>
+                            // Older reviews may exist but aren't sent to the page, so this can't say "no reviews yet".
+                            <div className={reviewStyles.noReviews}>
+                                <h2>No recent reviews</h2>
+                                <p>Taken a class with this professor? Choose a star rating above to share your experience.</p>
+                            </div>
                         )
                 }
 
+                {/* Always in the page, even before every review has loaded, so search engines can follow the links. */}
+                {relatedReviews.length > 0 && <RelatedReviews reviews={relatedReviews}/>}
 
             </div>
         </div>
