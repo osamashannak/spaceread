@@ -13,6 +13,8 @@ export interface PlannerState {
     /** The term the selected courses are for. */
     term: string | null;
     selected: string[];
+    /** The color of each selected course, so it stays the same when others change. */
+    colors: Record<string, number>;
     /** How many credit hours the student wants to take. */
     credits: number;
     preferences: Preferences;
@@ -27,6 +29,7 @@ export const EMPTY_PLANNER: PlannerState = {
     passed: null,
     term: null,
     selected: [],
+    colors: {},
     credits: 12,
     preferences: {},
 };

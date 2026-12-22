@@ -27,10 +27,9 @@ type SetupStepProps = {
     state: PlannerState;
     onChange: (changes: Partial<PlannerState>) => void;
     onNext: () => void;
-    onSkip: () => void;
 };
 
-export default function SetupStep({term, degrees, state, onChange, onNext, onSkip}: SetupStepProps) {
+export default function SetupStep({term, degrees, state, onChange, onNext}: SetupStepProps) {
     const [college, setCollege] = useState(() => degrees.find(({id}) => id === state.degree)?.college);
     const chosen = COLLEGES.find((option) => option.college === college);
     const majors = degrees.filter((degree) => degree.college === college);
@@ -84,7 +83,6 @@ export default function SetupStep({term, degrees, state, onChange, onNext, onSki
 
             <div className={styles.tray}>
                 <button type="button" className={styles.primaryButton} disabled={!state.campus || !state.degree} onClick={onNext}>Let's go</button>
-                <button type="button" className={styles.linkButton} disabled={!state.campus} onClick={onSkip}>I already know my courses</button>
             </div>
         </section>
     );

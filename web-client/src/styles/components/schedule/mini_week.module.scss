@@ -1,0 +1,28 @@
+$spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+
+.week {
+  // One column for each day.
+  background: repeating-linear-gradient(90deg, #edf3f7 0 calc(20% - 2px), #fff calc(20% - 2px) 20%);
+  border: 5px solid #fff;
+  border-radius: 11px;
+  display: block;
+  flex-shrink: 0;
+  height: 62px;
+  overflow: hidden;
+  position: relative;
+  width: 104px;
+
+  span {
+    animation: pop 0.45s $spring;
+    background-color: var(--solid);
+    border-radius: 3px;
+    left: calc(var(--column) * 20%);
+    position: absolute;
+    transition: top 0.5s $spring, left 0.5s $spring;
+    width: calc(20% - 2px);
+  }
+}
+
+@keyframes pop {
+  from { transform: scale(0); }
+}

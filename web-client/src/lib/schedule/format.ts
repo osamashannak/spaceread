@@ -1,5 +1,5 @@
 import type {ScheduleSectionAPI} from "../../typed/schedule.ts";
-import type {Choice} from "./choices.ts";
+import type {Choice, Slot} from "./choices.ts";
 
 export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -47,9 +47,17 @@ export function describeExam(section: ScheduleSectionAPI): string | null {
     return `${day}, ${formatTime(exam.start!)}`;
 }
 
-/** Gives each course its own color, the same one on every screen. */
-export function courseColors(courses: string[]): Map<string, number> {
-    return new Map([...courses].sort((a, b) => a.localeCompare(b)).map((course, index) => [course, index % 8]));
+const COLORS = 8;
+
+/** Gives each course its own color, without changing the ones that already have one. */
+export function courseColors(courses: string[], current: Record<string, number> = {}): Record<string, number> {
+    const colors = Object.fromEntries(courses.filter((course) => course in current).map((course) => [course, current[course]]));
+    for (const course of courses) {
+        const used = Object.values(colors);
+        const free = Array.from({length: COLORS}, (_, color) => color).find((color) => !used.includes(color));
+        colors[course] ??= free ?? used.length % COLORS;
+    }
+    return colors;
 }
 
 /** Sorts choices by when a student first goes to them. */
@@ -66,5 +74,22 @@ export function listNames(names: string[], word = "and"): string {
 
 export const plural = (count: number, word: string) => `${count.toLocaleString("en")} ${word}${count === 1 ? "" : "s"}`;
 
-/** The element with a course's details, so the week can scroll to it. */
-export const classId = (course: string) => `class-${course}`;
+/** The room for one class, since a course can meet in several. */
+export function roomOf({sections}: Choice, {day, start}: Slot): string {
+    for (const {campus, meetings} of sections) {
+        const meeting = meetings.find((other) => other.kind === "class" && other.start === start && other.days.includes(day));
+        if (meeting) {
+            return campus === "Online" ? "Online" : [meeting.building, meeting.room].filter(Boolean).join(" ");
+        }
+    }
+    return "";
+}
+
+/** What to look for in registration, such as "Section 01 + lab 51". */
+export function describeSections({main, sections}: Choice): string {
+    return sections.map((section) => `${section === main ? "Section" : "lab"} ${section.sequence}`).join(" + ");
+}
+
+export const seatsLeft = ({sections}: Choice) => Math.min(...sections.map(({seats_available}) => seats_available));
+
+export const describeSeats = (choice: Choice) => seatsLeft(choice) > 0 ? `${plural(seatsLeft(choice), "seat")} left` : "Full";

@@ -279,17 +279,54 @@ test('credit hours outside the normal load are noted, never blocked', () => {
   assert.equal(plan([section('LAW401', 'MoWe 11:00-12:15')]).schedule.creditHours, 3);
 });
 
-test('an adjustment says what it moved', () => {
+test('a change says what got better and worse', () => {
   const sections = [
     section('GEIS101', 'MoWe 08:00-09:15', { professor: 'a', score: 5 }),
     section('GEIS101', 'MoWe 11:00-12:15', { professor: 'b', score: 2 }),
-    section('MATH105', 'TuTh 11:00-12:15', { professor: 'c', score: 5 }),
-    section('MATH105', 'TuTh 11:00-12:15', { professor: 'd', score: 4 }),
+    section('MATH105', 'TuTh 11:00-12:15', { professor: 'c', score: 4 }),
+    section('MATH105', 'TuTh 14:00-15:15', { professor: 'd', score: 4 }),
   ];
-  const adjusted = (preferences) => describeChange(plan(sections).schedule, plan(sections, { preferences }).schedule);
-  assert.equal(adjusted({ avoidEarly: true }), 'Moved GEIS101');
-  assert.equal(adjusted({ keepProfessors: { MATH105: 'd@uaeu.ac.ae' } }), 'New section for MATH105, same times');
-  assert.equal(adjusted({ dayOff: 5 }), 'Already the best for that, nothing had to move');
+  const week = (preferences) => plan(sections, { preferences }).schedule;
+  const adjusted = (from, to) => describeChange(week(from), week(to));
+  assert.equal(adjusted({}, { avoidEarly: true }), 'Now with no early starts, but lower-rated professors');
+  assert.equal(adjusted({ keepProfessors: { GEIS101: 'b@uaeu.ac.ae', MATH105: 'c@uaeu.ac.ae' } }, { keepProfessors: { GEIS101: 'b@uaeu.ac.ae', MATH105: 'd@uaeu.ac.ae' } }), 'Moved MATH105');
+  assert.equal(adjusted({}, { dayOff: 5 }), 'Already the best it can be for that');
+});
+
+test('a draft leaves room to improve, and only moves what it has to', () => {
+  const sections = ['A101', 'B101', 'C101', 'D101'].flatMap((course) => ['MoWe', 'TuTh'].flatMap((days) =>
+    ['08:00-09:15', '09:30-10:45', '11:00-12:15', '14:00-15:15', '16:00-17:15'].map((time, i) =>
+      section(course, `${days} ${time}`, { professor: `${course}${days}${i}`, score: 1 + i }))));
+  const week = (preferences = {}, courses = ['A101', 'B101', 'C101', 'D101']) => planSchedule({ courses, sections, preferences, draft: true }).schedule;
+  const measures = ({ earlyStarts, waiting, days, averageScore }) => ({ earlyStarts, waiting, days: days.length, averageScore });
+  const rough = measures(week());
+  const best = measures(week({ avoidEarly: true, bestProfessors: true, fewerDays: true, shortGaps: true }));
+  assert.ok(rough.earlyStarts > 0 && rough.waiting > 0 && rough.days === 4, JSON.stringify(rough));
+  assert.ok(best.earlyStarts === 0 && best.waiting < rough.waiting && best.averageScore > rough.averageScore, JSON.stringify(best));
+  assert.equal(measures(week({ fewerDays: true })).days, 2);
+  assert.ok(measures(week({ shortGaps: true })).waiting < rough.waiting);
+
+  // Classes that already start late stay where they are.
+  const late = new Set(crns({ choices: week().choices.filter(({ classes }) => classes.every(({ start }) => start >= 540)) }));
+  assert.ok(late.size && crns(week({ avoidEarly: true })).filter((crn) => late.has(crn)).length === late.size);
+  // Adding a course doesn't reshuffle the others.
+  const before = crns(week({}, ['A101', 'B101', 'C101']));
+  assert.deepEqual(crns(week()).filter((crn) => before.includes(crn)), before);
+});
+
+test('a day that cannot be free moves nothing', () => {
+  const stuck = section('A101', 'TuTh 11:00-12:15');
+  const sections = [stuck, section('B101', 'TuTh 12:30-13:45', { professor: 'a', score: 5 }), section('B101', 'MoWe 08:00-09:15', { professor: 'b', score: 1 })];
+  const { schedule } = plan(sections, { preferences: { dayOff: 2 } });
+  assert.deepEqual(crns(schedule), crns(plan(sections).schedule));
+  assert.deepEqual(schedule.unmetPreferences, [{ type: 'day_off' }]);
+  assert.deepEqual(plan(sections.slice(1), { preferences: { dayOff: 2 } }).schedule.days, [1, 3]);
+});
+
+test('a draft never starts with a section that can be avoided', () => {
+  const open = section('LAW101', 'MoWe 11:00-12:15', { professor: 'a', score: 5 });
+  const full = section('LAW101', 'MoWe 08:00-09:15', { professor: 'b', score: 1, seats_available: 0 });
+  assert.deepEqual(crns(planSchedule({ courses: ['LAW101'], sections: [open, full], draft: true }).schedule), [open.crn]);
 });
 
 test('shortened names are filled in, unless the code belongs to another course', () => {
@@ -307,7 +344,13 @@ test('days with the same time and room are listed together', () => {
 test('courses are listed in the order of the week, with those without a time last', () => {
   const { schedule } = plan([section('A101', ''), section('B101', 'TuTh 08:00-09:15'), section('C101', 'MoWe 11:00-12:15'), section('D101', 'MoWe 09:30-10:45'), section('E101', '')]);
   assert.deepEqual(inWeekOrder(schedule.choices).map(({ course }) => course), ['D101', 'C101', 'B101', 'A101', 'E101']);
-  assert.deepEqual([...courseColors(['C101', 'A101'])], [['A101', 0], ['C101', 1]]);
+});
+
+test('a course keeps its color when others come and go', () => {
+  const colors = courseColors(['C101', 'A101', 'B101']);
+  assert.deepEqual(colors, { C101: 0, A101: 1, B101: 2 });
+  assert.deepEqual(courseColors(['C101', 'B101', 'D101'], colors), { C101: 0, B101: 2, D101: 1 });
+  assert.ok(Object.values(courseColors(Array.from({ length: 12 }, (_, i) => `X${i}`))).every((color) => color >= 0 && color < 8));
 });
 
 test('suggestions aim for the credits a student wants', () => {

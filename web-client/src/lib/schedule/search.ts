@@ -4,6 +4,7 @@ export interface Preferences {
     avoidEarly?: boolean;
     fewerDays?: boolean;
     bestProfessors?: boolean;
+    shortGaps?: boolean;
     /** A weekday to keep free, where 0 is Sunday. */
     dayOff?: number;
     /** Professors to keep, by course. Use the `professor` of a choice. */
@@ -12,22 +13,27 @@ export interface Preferences {
 
 export const EARLY_BEFORE = 9 * 60;
 // An hour between classes is a break. Anything longer is waiting around.
-const COMFORTABLE_GAP = 60;
+const LONGEST_BREAK = 60;
 // More classes than this makes for a long day on campus.
 const COMFORTABLE_CLASSES = 3;
 
 // Schedules are compared by problems first, then by what the student asked to
 // avoid, then by how good they are. Each level outweighs everything below it.
-const PROBLEM = 1e6;
-const PREFERENCE = 1e4;
+const PROBLEM = 1e9;
+const PREFERENCE = 1e6;
 const UNREGISTRABLE = 10; // full, restricted, or missing its lab
 const EXAM_CLASH = 4;
 
-const DAY = {normal: 4, preferred: 100};
-const STAR = {normal: 10, preferred: 200};
+const DAY = {normal: 4, preferred: 5000};
+const STAR = {normal: 10, preferred: 10_000};
+const GAP_HOUR = {normal: 1.5, preferred: 1500};
 const EARLY_CLASS = 1.5;
-const GAP_HOUR = 1.5;
 const EXTRA_CLASS = 4;
+// Moving a course is worth it for what the student asked for, not for anything else.
+const MOVE = 200;
+// The most that days and gaps can add to how rough a week is.
+const ROUGHEST = 80;
+const ROUGH_STAR = 2.5;
 
 // Settles for what was found so far. Real course lists stay far below this.
 const MAX_STEPS = 500_000;
@@ -100,12 +106,62 @@ function seats(choice: Choice): number {
     return Math.min(...choice.sections.map((section) => section.seats_available));
 }
 
-/** Finds the best schedule, or null when the courses don't fit together. */
-export function findBest({courses, clashes, examClashes, size}: Problem, preferences: Preferences): Choice[] | null {
+/**
+ * Finds the best schedule, or null when the courses don't fit together. With a
+ * schedule to start from, it only moves the courses it has to.
+ */
+export function findBest(problem: Problem, preferences: Preferences, start?: Choice[]): Choice[] | null {
+    const best = findPreferred(problem, preferences, start);
+    const {dayOff} = preferences;
+    // A day with one class left isn't off, so if it can't be free it isn't worth moving anything.
+    return dayOff !== undefined && best?.some(({classes}) => classes.some(({day}) => day === dayOff))
+        ? findPreferred(problem, {...preferences, dayOff: undefined}, start)
+        : best;
+}
+
+function findPreferred(problem: Problem, preferences: Preferences, start?: Choice[]): Choice[] | null {
+    const starCost = (preferences.bestProfessors ? STAR.preferred : STAR.normal) / problem.courses.length;
     const dayCost = preferences.fewerDays ? DAY.preferred : DAY.normal;
-    const starCost = preferences.bestProfessors ? STAR.preferred : STAR.normal;
+    const gapCost = preferences.shortGaps ? GAP_HOUR.preferred : GAP_HOUR.normal;
+    return search(problem, {
+        ofChoice: (choice) => problemCost(choice) + unmetCost(choice, preferences) + moveCost(choice, start)
+            + (5 - choice.fairScore) * starCost + earlyClasses(choice.classes) * EARLY_CLASS,
+        ofWeek: (choices, days) => dayCost * days + gapCost * waitingHours(choices) + longDayCost(choices),
+        leastOfWeek: (days) => dayCost * days,
+    });
+}
+
+/**
+ * Finds a schedule that works but leaves a lot to improve: early starts, long
+ * waits, more days and lower scores. Courses are placed in the order they were
+ * added, so adding one doesn't reshuffle the rest.
+ */
+export function findRough(problem: Problem, order: string[]): Choice[] | null {
+    let rough: Choice[] | null = [];
+    for (let count = 1; count <= order.length && rough; count++) {
+        const start: Choice[] = rough;
+        const courses = problem.courses.filter(([{choice}]) => order.indexOf(choice.course) < count);
+        rough = search({...problem, courses}, {
+            ofChoice: (choice) => problemCost(choice) + (start.some(({course}) => course === choice.course) ? moveCost(choice, start) : 0)
+                - (5 - choice.fairScore) * ROUGH_STAR - earlyClasses(choice.classes) * EARLY_CLASS,
+            ofWeek: (choices, days) => -Math.min(ROUGHEST, DAY.normal * days + GAP_HOUR.normal * waitingHours(choices)),
+            leastOfWeek: () => -ROUGHEST,
+        });
+    }
+    return rough;
+}
+
+interface Costs {
+    ofChoice: (choice: Choice) => number;
+    /** What the choices cost together, on top of their own costs. */
+    ofWeek: (choices: Choice[], days: number) => number;
+    /** The least that any week can cost once it has this many days on campus. */
+    leastOfWeek: (days: number) => number;
+}
+
+function search({courses, clashes, examClashes, size}: Problem, {ofChoice, ofWeek, leastOfWeek}: Costs): Choice[] | null {
     const ranked = courses.map((candidates) => candidates
-        .map((candidate) => ({...candidate, cost: choiceCost(candidate.choice, preferences, starCost / courses.length)}))
+        .map((candidate) => ({...candidate, cost: ofChoice(candidate.choice)}))
         .sort((a, b) => a.cost - b.cost));
     // The least the remaining courses can add, used to abandon hopeless schedules.
     const remaining = new Array<number>(courses.length + 1).fill(0);
@@ -121,7 +177,7 @@ export function findBest({courses, clashes, examClashes, size}: Problem, prefere
     const visit = (depth: number, cost: number, days: number) => {
         if (depth === ranked.length) {
             const choices = picked.map(({choice}) => choice);
-            const total = cost + dayCost * bitCount(days) + gapCost(choices) + longDayCost(choices);
+            const total = cost + ofWeek(choices, bitCount(days));
             if (total < lowest) {
                 lowest = total;
                 best = choices;
@@ -130,7 +186,7 @@ export function findBest({courses, clashes, examClashes, size}: Problem, prefere
         }
         for (const candidate of ranked[depth]) {
             const minimum = cost + candidate.cost + remaining[depth + 1];
-            if (minimum + dayCost * bitCount(days) >= lowest || (++steps > MAX_STEPS && best)) {
+            if (minimum + leastOfWeek(bitCount(days)) >= lowest || (++steps > MAX_STEPS && best)) {
                 break;
             }
             let exams = 0;
@@ -142,7 +198,7 @@ export function findBest({courses, clashes, examClashes, size}: Problem, prefere
             }
             const nextDays = days | candidate.days;
             const examCost = exams * EXAM_CLASH * PROBLEM;
-            if (clashing || minimum + examCost + dayCost * bitCount(nextDays) >= lowest) {
+            if (clashing || minimum + examCost + leastOfWeek(bitCount(nextDays)) >= lowest) {
                 continue;
             }
             picked.push(candidate);
@@ -181,19 +237,18 @@ export function countSchedules({courses, clashes, size}: Problem, limit: number)
     return visit(0);
 }
 
-function choiceCost(choice: Choice, preferences: Preferences, star: number): number {
-    const unregistrable = Number(choice.full) + Number(choice.restriction !== null) + Number(choice.missingLink);
-    const early = earlyClasses(choice.classes);
-    const kept = preferences.keepProfessors?.[choice.course];
-    const unmet = (preferences.avoidEarly ? early : 0)
-        + (preferences.dayOff === undefined ? 0 : choice.classes.filter(({day}) => day === preferences.dayOff).length)
-        + (kept !== undefined && kept !== choice.professor ? 20 : 0);
-    return unregistrable * UNREGISTRABLE * PROBLEM + unmet * PREFERENCE + (5 - choice.fairScore) * star + early * EARLY_CLASS;
+function problemCost(choice: Choice): number {
+    return (Number(choice.full) + Number(choice.restriction !== null) + Number(choice.missingLink)) * UNREGISTRABLE * PROBLEM;
 }
 
-function gapCost(choices: Choice[]): number {
-    return campusGaps(choices).reduce((total, gap) => total + Math.max(0, gap - COMFORTABLE_GAP) / 60, 0) * GAP_HOUR;
+function unmetCost(choice: Choice, {avoidEarly, dayOff, keepProfessors}: Preferences): number {
+    const kept = keepProfessors?.[choice.course];
+    return ((avoidEarly ? earlyClasses(choice.classes) : 0)
+        + (dayOff === undefined ? 0 : choice.classes.filter(({day}) => day === dayOff).length)
+        + (kept !== undefined && kept !== choice.professor ? 20 : 0)) * PREFERENCE;
 }
+
+const moveCost = (choice: Choice, start: Choice[] | undefined) => start && !start.includes(choice) ? MOVE : 0;
 
 function longDayCost(choices: Choice[]): number {
     const perDay = new Array<number>(7).fill(0);
@@ -207,17 +262,16 @@ export function earlyClasses(classes: Slot[]): number {
     return classes.filter(({start}) => start < EARLY_BEFORE).length;
 }
 
-/** Minutes between consecutive classes on campus, across the week. */
-function campusGaps(choices: Choice[]): number[] {
-    const gaps: number[] = [];
-    const classes = choices.flatMap((choice) => choice.classes).filter(({onCampus}) => onCampus);
-    for (let day = 0; day < 7; day++) {
-        const today = classes.filter((slot) => slot.day === day).sort((a, b) => a.start - b.start);
-        for (let i = 1; i < today.length; i++) {
-            gaps.push(Math.max(0, today[i].start - today[i - 1].end));
-        }
+/** Hours spent on campus in the long waits between classes, across the week. */
+export function waitingHours(choices: Choice[]): number {
+    const classes = choices.flatMap((choice) => choice.classes).filter(({onCampus}) => onCampus)
+        .sort((a, b) => a.day - b.day || a.start - b.start);
+    let minutes = 0;
+    for (let i = 1; i < classes.length; i++) {
+        const gap = classes[i].day === classes[i - 1].day ? classes[i].start - classes[i - 1].end : 0;
+        minutes += gap > LONGEST_BREAK ? gap : 0;
     }
-    return gaps;
+    return minutes / 60;
 }
 
 /** The days a student has to be on campus, one bit per day. */

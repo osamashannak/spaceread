@@ -5,12 +5,21 @@ $hours-width: 38px;
 $gap: 4px;
 
 .grid {
-  margin: 18px 0 26px;
+  // Stretches to the bottom of the screen, as far as classes stay readable.
+  --hour: clamp(47px, calc((100vh - var(--around)) / var(--hours)), 66px);
+  --around: 440px;
+  flex-shrink: 0;
+  margin: 12px 0 0;
+
+  @media (min-width: 769px) {
+    --hour: clamp(52px, calc((100vh - var(--around)) / var(--hours)), 66px);
+    --around: 470px;
+  }
 }
 
 .days {
   display: flex;
-  height: 44px;
+  height: 40px;
   padding-left: $hours-width;
   text-align: center;
 
@@ -45,6 +54,8 @@ $gap: 4px;
   background-image: linear-gradient(rgb(232, 238, 242) 1px, transparent 1px);
   background-origin: content-box;
   background-repeat: repeat-y;
+  background-size: 100% var(--hour);
+  height: calc(var(--hour) * var(--hours));
   padding-left: $hours-width;
   position: relative;
   transition: height 0.5s ease;
@@ -59,6 +70,7 @@ $gap: 4px;
   margin-top: -5px;
   position: absolute;
   text-align: right;
+  top: calc(var(--hour) * var(--start));
   white-space: nowrap;
   width: $hours-width - 6px;
 }
@@ -69,7 +81,7 @@ $gap: 4px;
   padding-right: $gap;
   position: absolute;
   top: 0;
-  transform: translate(calc(var(--column) * 100%), var(--top, 0));
+  transform: translate(calc(var(--column) * 100%), calc(var(--hour) * var(--start, 0)));
   width: calc((100% - #{$hours-width}) / var(--days));
 }
 
@@ -97,6 +109,8 @@ $gap: 4px;
 
 // Only this wrapper moves, one column per day, so sliding stays smooth.
 .block {
+  container-type: size;
+  height: calc(var(--hour) * var(--length) - 2px);
   transition: transform 0.7s $spring var(--delay), height 0.4s ease var(--delay);
 }
 
@@ -111,9 +125,9 @@ $gap: 4px;
   font-size: 10px;
   font-weight: 600;
   height: 100%;
-  line-height: 1.25;
+  line-height: 1.2;
   overflow: hidden;
-  padding: 6px 5px 4px;
+  padding: 5px 4px 4px;
   text-align: left;
   width: 100%;
 
@@ -124,11 +138,11 @@ $gap: 4px;
 
   @media (max-width: 360px) {
     font-size: 8.5px;
-    padding: 6px 3px 4px;
+    padding: 5px 3px 4px;
   }
 
   @media (min-width: 769px) {
-    font-size: 11.5px;
+    font-size: 11px;
     padding: 5px 6px 4px;
   }
 }
@@ -145,26 +159,72 @@ $gap: 4px;
   display: none;
 }
 
+.room,
+.score {
+  display: none;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.end {
+  display: none;
+}
+
+// Longer classes have room for more.
+@container (min-height: 46px) {
+  .end {
+    display: inline-block;
+  }
+}
+
+@container (min-height: 56px) {
+  .room {
+    display: block;
+  }
+}
+
+@container (min-height: 70px) {
+  .score {
+    display: block;
+  }
+}
+
 @media (min-width: 769px) {
-  .code {
+  .code,
+  .room,
+  .score {
     display: none;
   }
 
   .title {
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: var(--title-lines);
+    -webkit-line-clamp: 1;
     display: -webkit-box;
     flex-shrink: 0;
     overflow: hidden;
   }
-}
 
-.end {
-  display: inline-block;
+  .end {
+    display: inline;
+  }
 
-  @media (max-width: 768px) {
-    &[data-short="true"] {
-      display: none;
+  @container (min-height: 50px) {
+    .title {
+      -webkit-line-clamp: 2;
+    }
+  }
+
+  @container (min-height: 60px) {
+    .room {
+      display: block;
+    }
+  }
+
+  @container (min-height: 76px) {
+    .score {
+      display: block;
     }
   }
 }

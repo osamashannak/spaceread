@@ -1,0 +1,96 @@
+@use "chunky";
+
+.tiles {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 12px;
+
+  button {
+    @include chunky.tile;
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 1px 7px;
+
+    &:is([aria-pressed="true"], [data-active="true"]) img {
+      animation: cheer 0.5s cubic-bezier(0.34, 1.45, 0.5, 1);
+    }
+  }
+
+  strong {
+    align-items: center;
+    display: flex;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    // Room for two lines, so every tile lines up.
+    min-height: 25px;
+  }
+
+  // How the week does now.
+  span {
+    background-color: #ffe9b0;
+    border-radius: 9999px;
+    color: #6b3a00;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 4px 6px;
+    transition: background-color 0.4s, color 0.4s;
+    white-space: nowrap;
+
+    &[data-good="true"] {
+      background-color: #16803c;
+      color: #fff;
+    }
+  }
+
+  @media (max-width: 360px) {
+    span {
+      font-size: 9px;
+      padding: 4px;
+    }
+  }
+
+  @media (min-width: 769px) {
+    gap: 10px;
+
+    strong {
+      font-size: 13px;
+      min-height: 0;
+    }
+
+    span {
+      font-size: 12px;
+      padding: 4px 9px;
+    }
+  }
+}
+
+.days {
+  animation: open 0.3s ease;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 10px;
+
+  button {
+    @include chunky.tile;
+    font-size: 13px;
+    min-height: 44px;
+  }
+}
+
+@keyframes cheer {
+  40% { transform: scale(1.3) rotate(-10deg); }
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}

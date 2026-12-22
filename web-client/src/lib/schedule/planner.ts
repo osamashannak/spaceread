@@ -1,7 +1,7 @@
 import type {ScheduleSectionAPI} from "../../typed/schedule.ts";
 import {average, buildChoices, overlaps, type Choice, type UnavailableReason} from "./choices.ts";
 import {describeYears, type Student} from "./eligibility.ts";
-import {campusDays, compatible, countSchedules, earlyClasses, findBest, prepare, type Preferences} from "./search.ts";
+import {campusDays, compatible, countSchedules, earlyClasses, findBest, findRough, prepare, waitingHours, type Preferences} from "./search.ts";
 
 export interface PlanRequest {
     /** Course tags, such as ACCT111. */
@@ -10,6 +10,8 @@ export interface PlanRequest {
     sections: ScheduleSectionAPI[];
     student?: Student;
     preferences?: Preferences;
+    /** Starts from a rough week, and only improves what the preferences ask for. */
+    draft?: boolean;
 }
 
 export interface Plan {
@@ -27,6 +29,10 @@ export interface Schedule {
     creditHours: number;
     /** Weekdays with a class on campus, where 0 is Sunday. */
     days: number[];
+    /** Classes that start before 9 AM. */
+    earlyStarts: number;
+    /** Hours of long waits between classes on campus. */
+    waiting: number;
     /** The average score of the professors with reviews. */
     averageScore: number | null;
     reviewedCourses: number;
@@ -55,7 +61,7 @@ export interface Conflict {
 
 export const MAX_COUNT = 10_000;
 
-export function planSchedule({courses, sections, student = {}, preferences = {}}: PlanRequest): Plan {
+export function planSchedule({courses, sections, student = {}, preferences = {}, draft = false}: PlanRequest): Plan {
     const sectionsByCrn = new Map(sections.map((section) => [section.crn, section]));
     const unavailable: Plan["unavailable"] = [];
     const available: Choice[][] = [];
@@ -72,7 +78,8 @@ export function planSchedule({courses, sections, student = {}, preferences = {}}
     }
 
     const problem = prepare(available);
-    const best = findBest(problem, preferences);
+    const start = draft ? findRough(problem, available.map(([{course}]) => course)) ?? undefined : undefined;
+    const best = findBest(problem, preferences, start);
     if (!best) {
         return {schedule: null, total: 0, unavailable, conflict: explainConflict(available)};
     }
@@ -136,6 +143,8 @@ function describe(choices: Choice[], available: Choice[][], preferences: Prefere
         choices: ordered,
         creditHours: ordered.reduce((sum, choice) => sum + choice.creditHours, 0),
         days,
+        earlyStarts: earlyClasses(classes),
+        waiting: waitingHours(ordered),
         averageScore: average(reviewed),
         reviewedCourses: reviewed.length,
         warnings,

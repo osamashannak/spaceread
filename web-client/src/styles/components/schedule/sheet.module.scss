@@ -1,0 +1,219 @@
+@use "chunky";
+
+$muted: rgb(83, 100, 113);
+$blue: var(--color-action);
+
+.sheet {
+  animation: slide 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  background-color: #fff;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  color: #15202b;
+  margin: auto 0 0;
+  max-height: 88vh;
+  max-height: 88dvh;
+  max-width: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+
+  &::backdrop {
+    animation: fade 0.3s ease;
+    background-color: rgba(21, 32, 43, 0.5);
+  }
+
+  @media (min-width: 769px) {
+    border-radius: 24px;
+    margin: auto;
+    width: 460px;
+  }
+
+  // Keeps the page behind from scrolling along.
+  @media (max-width: 768px) {
+    :global(html):has(&[open]) {
+      overflow: hidden;
+    }
+  }
+}
+
+.content {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 0 18px calc(20px + var(--mobile-safe-bottom));
+}
+
+.header {
+  align-items: flex-start;
+  background-color: #fff;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0 -18px;
+  padding: 18px 18px 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+
+  h2 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    padding-top: 4px;
+  }
+}
+
+.close {
+  background-color: rgba(21, 32, 43, 0.08);
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  height: 40px;
+  width: 40px;
+}
+
+// The header takes the color of the course.
+.colored .header {
+  background-color: var(--solid);
+  color: #fff;
+
+  .close {
+    background-color: rgba(255, 255, 255, 0.22);
+  }
+}
+
+.code {
+  background-color: var(--solid);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0 -18px;
+  padding: 0 18px 14px;
+}
+
+.facts {
+  display: grid;
+  gap: 11px 0;
+  grid-template-columns: 34px 1fr;
+  margin-top: 18px;
+
+  img {
+    display: block;
+    margin-top: 1px;
+  }
+
+  dd > span {
+    display: block;
+  }
+
+  a {
+    color: $blue;
+    font-weight: 700;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+}
+
+.muted {
+  color: $muted;
+  font-size: 13px;
+}
+
+.warning {
+  background-color: #ffe9b0;
+  border-radius: 12px;
+  color: #6b3a00;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 14px;
+  padding: 9px 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px 10px;
+  margin-top: 20px;
+
+  button {
+    @include chunky.tile;
+    flex: 1;
+    font-size: 14px;
+    min-height: 48px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .swap {
+    @include chunky.button(#ffcb2e, #cf9500, #15202b);
+    align-items: center;
+    display: flex;
+    flex-basis: 100%;
+    font-size: 16px;
+    gap: 10px;
+    justify-content: center;
+  }
+}
+
+.register {
+  list-style: none;
+  margin: 14px 0;
+
+  li {
+    background-color: var(--solid);
+    border-radius: 16px;
+    color: #fff;
+    display: grid;
+    font-size: 14px;
+    font-weight: 700;
+    gap: 0 10px;
+    grid-template-columns: 1fr auto;
+    margin-top: 10px;
+    padding: 12px 14px;
+
+    > strong {
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    > :nth-child(even) {
+      text-align: right;
+    }
+  }
+
+  li p {
+    background-color: var(--tint);
+    border-radius: 10px;
+    color: #15202b;
+    font-size: 12px;
+    font-weight: 500;
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    padding: 8px 10px;
+    text-align: left;
+  }
+
+  li .few {
+    background-color: #ffcb2e;
+    border-radius: 9999px;
+    color: #15202b;
+    padding: 1px 10px;
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateY(60px);
+  }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}

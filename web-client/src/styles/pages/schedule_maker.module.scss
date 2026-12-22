@@ -10,13 +10,31 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   color: $text;
   margin: 0 auto;
   max-width: 600px;
-  min-height: 100vh;
-  padding-bottom: 80px;
   scroll-margin-top: 80px;
 
+  // Fills the screen exactly, so short steps don't scroll and the main button stays at the bottom.
+  @media (max-width: 768px) {
+    display: flex;
+    flex-direction: column;
+    // The space that pages leave at their end.
+    margin-bottom: -24px;
+    min-height: calc(100vh - 12px - var(--mobile-shell-top-height) - var(--mobile-shell-bottom-height) - var(--mobile-safe-top) - var(--mobile-safe-bottom));
+    min-height: calc(100svh - 12px - var(--mobile-shell-top-height) - var(--mobile-shell-bottom-height) - var(--mobile-safe-top) - var(--mobile-safe-bottom));
+  }
+
   @media (min-width: 769px) {
-    // Clears the fixed title bar.
-    padding-top: 16px;
+    padding: 16px 0 24px;
+  }
+
+  // Room for the courses and the week next to each other. Same width as WIDE_SCREEN.
+  @media (min-width: 1200px) {
+    &:has(.plan) {
+      max-width: 1000px;
+
+      .pageTitle > * {
+        width: 1000px;
+      }
+    }
   }
 
   strong {
@@ -32,7 +50,22 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   }
 }
 
-:where(.planner) :where(button, select, input) {
+// Otherwise the top bar's height is added to a full screen.
+:global(body):has(.planner) {
+  height: auto;
+}
+
+@media (min-width: 1200px) {
+  :global(main):has(.planner) {
+    flex: 0 1 1000px;
+  }
+
+  :global(#root):has(.planner) :global(footer) {
+    display: none;
+  }
+}
+
+:where(.planner) :where(button, input) {
   color: inherit;
   cursor: pointer;
   font-family: inherit;
@@ -63,8 +96,12 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   display: flex;
   gap: 10px;
   // Keeps the bar in place when the back button shows up.
-  min-height: 52px;
-  padding: 12px 16px 0;
+  min-height: 40px;
+  padding: 0 16px;
+
+  @media (min-width: 769px) {
+    margin-top: 12px;
+  }
 }
 
 .back {
@@ -100,14 +137,58 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   }
 }
 
-.panel {
-  padding: 18px 16px 0;
+.panel,
+.pickerPane,
+.weekPane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 16px 0;
+}
+
+.stepContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 // Each step glides in as the last one leaves.
 .stepContent,
 .reveal {
   animation: rise 0.4s ease backwards;
+}
+
+.plan {
+  display: flex;
+  flex: 1;
+
+  @media (max-width: 1199px) {
+    &[data-view="courses"] .weekPane,
+    &[data-view="schedules"] .pickerPane {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .pickerPane {
+      flex: 0 0 400px;
+    }
+
+    .weekPane {
+      align-self: flex-start;
+      // Always fits the window, next to a much longer list of courses.
+      max-height: calc(100vh - 130px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      position: sticky;
+      top: 60px;
+    }
+
+    .phoneOnly {
+      display: none;
+    }
+  }
 }
 
 .heading {
@@ -165,6 +246,15 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
 
 .primaryButton {
   @include chunky.button($blue, $blue-edge);
+  width: 100%;
+}
+
+.magicButton {
+  @include chunky.button(#ffcb2e, #cf9500, $text);
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
   width: 100%;
 }
 
@@ -333,6 +423,7 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
 
 .search {
   align-items: center;
+  flex-shrink: 0;
   background-color: #edf3f7;
   border-radius: 16px;
   display: flex;
@@ -368,7 +459,7 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
     margin-top: 16px;
   }
 
-  @media (min-width: 769px) {
+  @media (min-width: 769px) and (max-width: 1199px) {
     grid-template-columns: repeat(3, 1fr);
   }
 }
@@ -437,7 +528,11 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
 }
 
 .need {
-  margin-top: 30px;
+  margin-top: 28px;
+
+  > .question {
+    margin-top: 0;
+  }
 }
 
 .unavailable {
@@ -460,9 +555,9 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  // A little wider than the tiles that scroll behind it.
-  margin: 26px -6px 0;
-  padding: 8px 6px 14px;
+  // A little wider than the tiles that scroll behind it, and at the bottom of short pages.
+  margin: auto -6px 0;
+  padding: 14px 6px;
   position: sticky;
   z-index: 10;
 
@@ -472,22 +567,39 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   }
 }
 
+.trayButtons {
+  flex-direction: row;
+  gap: 10px;
+
+  button {
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+
+  .secondaryButton {
+    flex: 0 0 104px;
+    margin: 0;
+    min-height: 52px;
+    padding: 0;
+  }
+}
+
 .notice {
   animation: rise 0.3s ease;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
+  margin: -4px 0 16px;
   text-align: center;
 }
 
 .chips {
+  align-items: center;
   display: flex;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 10px 7px;
   list-style: none;
-  overflow-x: auto;
-  padding: 2px 0 5px;
-  scrollbar-width: none;
-  width: 100%;
+  margin-bottom: 18px;
 
   li {
     animation: pop 0.4s $spring backwards;
@@ -513,14 +625,62 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   }
 }
 
+.clearButton {
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: #b3261e;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 34px;
+  padding: 0 8px;
+}
+
+// Opens the week, with a thumbnail that fills up along the way.
+.weekButton {
+  @include chunky.button($blue, $blue-edge);
+  align-items: center;
+  border-radius: 20px;
+  display: flex;
+  font-size: 18px;
+  gap: 14px;
+  padding: 8px 18px 8px 8px;
+  text-align: left;
+  width: 100%;
+
+  > span:last-child {
+    flex: 1;
+  }
+
+  small {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  &::after {
+    content: "›";
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  &[data-conflict="true"] {
+    background-color: #ffcb2e;
+    box-shadow: 0 4px 0 #cf9500;
+    color: $text;
+  }
+}
+
 // Schedule
 
 .result {
   color: $muted;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.4;
   margin-top: 4px;
-  min-height: 23px;
+  // Two lines, so the week stays put when the text changes.
+  min-height: 40px;
 
   // Replaces the count after an adjustment, to say what it did.
   span {
@@ -530,74 +690,30 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   }
 }
 
-.adjustments {
-  display: grid;
-  gap: 11px 9px;
-  grid-template-columns: 1fr 1fr;
-  margin-top: 14px;
-}
+.notes {
+  list-style: none;
+  margin-top: 16px;
 
-.adjustment {
-  @include chunky.tile;
-  align-items: center;
-  cursor: pointer;
-  display: flex;
-  font-size: 13px;
-  gap: 8px;
-  min-height: 46px;
-  padding: 0 11px;
-  text-align: left;
-
-  &:is([aria-pressed="true"], [data-active="true"]) img {
-    animation: cheer 0.5s $spring;
-  }
-
-  select {
-    appearance: none;
-    background: none;
+  button,
+  p {
+    align-items: center;
+    background-color: #ffe9b0;
     border: 0;
-    color: inherit;
-    flex: 1;
-    font-size: 13px;
-    font-weight: 700;
-    height: 42px;
-    outline: none;
-  }
-
-  &:focus-within {
-    outline: 3px solid #049ae5;
-    outline-offset: 3px;
-  }
-
-  &:is(label)::after {
-    content: "▾";
-  }
-}
-
-.stats {
-  display: grid;
-  gap: 9px;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  margin-top: 20px;
-
-  div {
+    border-radius: 14px;
+    color: #6b3a00;
     display: flex;
-    flex-direction: column;
-    text-align: center;
-  }
-
-  dd {
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.1;
-  }
-
-  dt {
-    color: $muted;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
+    gap: 10px;
+    line-height: 1.4;
+    margin-top: 8px;
+    padding: 9px 12px;
+    text-align: left;
+    width: 100%;
+  }
+
+  img {
+    flex-shrink: 0;
   }
 }
 

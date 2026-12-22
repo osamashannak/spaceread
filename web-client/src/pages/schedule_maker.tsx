@@ -1,9 +1,8 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import styles from "../styles/pages/schedule_maker.module.scss";
 import {getDegreeCatalog, getScheduleCatalog} from "../api/schedule.ts";
-import CoursesStep from "../components/schedule/courses_step.tsx";
 import PassedStep from "../components/schedule/passed_step.tsx";
-import SchedulesStep from "../components/schedule/schedules_step.tsx";
+import PlanStep from "../components/schedule/plan_step.tsx";
 import SetupStep from "../components/schedule/setup_step.tsx";
 import LoadingSuspense from "../components/loading_suspense.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
@@ -14,7 +13,9 @@ import {withFullTitles} from "../lib/schedule/titles.ts";
 import type {DegreeCatalog} from "../typed/degree.ts";
 import type {ScheduleCatalogAPI} from "../typed/schedule.ts";
 
-const STEPS: PlannerStep[] = ["setup", "passed", "courses", "schedules"];
+// Phones split the last step in two. Same width as in schedule_maker.module.scss.
+const STEPS: PlannerStep[] = ["setup", "passed", "courses"];
+const WIDE_SCREEN = "(min-width: 1200px)";
 
 export default function ScheduleMaker() {
     const [state, setState] = useState(loadPlanner);
@@ -22,11 +23,19 @@ export default function ScheduleMaker() {
     const [offered, setOffered] = useState<ScheduleCatalogAPI>();
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    const [wide, setWide] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
     const topRef = useRef<HTMLDivElement>(null);
 
     const update = (changes: Partial<PlannerState>) => setState((current) => ({...current, ...changes}));
 
     useEffect(() => savePlanner(state), [state]);
+
+    useEffect(() => {
+        const screen = window.matchMedia(WIDE_SCREEN);
+        const update = () => setWide(screen.matches);
+        screen.addEventListener("change", update);
+        return () => screen.removeEventListener("change", update);
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -65,10 +74,11 @@ export default function ScheduleMaker() {
         topRef.current?.scrollIntoView();
     };
 
-    const step = !state.campus ? "setup" : state.step === "passed" && !degree ? "courses" : state.step;
-    const current = STEPS.indexOf(step);
-    // The passed courses step needs a degree to list courses from.
-    const previous = STEPS[current - (step === "courses" && !degree ? 2 : 1)];
+    const step = !state.campus || !degree ? "setup"
+        : state.step === "schedules" && (wide || !state.selected.length) ? "courses" : state.step;
+    const current = step === "schedules" ? STEPS.length : STEPS.indexOf(step);
+    const previous = STEPS[current - 1];
+    const progress = Math.min(current + 1, STEPS.length);
     const term = offered?.terms.find(({code}) => code === offered.term)?.name ?? "";
 
     return (
@@ -95,15 +105,16 @@ export default function ScheduleMaker() {
                             <button type="button" className={styles.back} aria-label="Back" disabled={!previous}
                                     onClick={() => goTo(previous)}>←</button>
                             <div className={styles.track} role="progressbar" aria-label="Progress" aria-valuemin={1}
-                                 aria-valuemax={STEPS.length} aria-valuenow={current + 1}>
-                                <span style={{width: `${(current + 1) / STEPS.length * 100}%`}}/>
+                                 aria-valuemax={STEPS.length} aria-valuenow={progress}>
+                                <span style={{width: `${progress / STEPS.length * 100}%`}}/>
                             </div>
                         </div>
 
-                        <div key={step} className={styles.stepContent}>
+                        <div key={progress} className={styles.stepContent}>
                             {step === "setup" && (
                                 <SetupStep term={term} degrees={degrees.degrees} state={state} onChange={update}
-                                           onNext={() => goTo("passed")} onSkip={() => goTo("courses")}/>
+                                           // Every run starts with an empty week.
+                                           onNext={() => goTo("passed", {selected: [], preferences: {}})}/>
                             )}
                             {step === "passed" && degree && (
                                 <PassedStep degree={degree} catalog={degrees} passed={state.passed ?? []}
@@ -111,19 +122,9 @@ export default function ScheduleMaker() {
                                             onNext={() => goTo("courses", {passed: state.passed ?? []})}
                                             onSkip={() => goTo("courses", {passed: null})}/>
                             )}
-                            {step === "courses" && (
-                                <CoursesStep term={term} degree={degree} catalog={degrees} offered={offered} student={student}
-                                             passed={state.passed} selected={state.selected} credits={state.credits}
-                                             onChange={(selected) => update({selected})}
-                                             onCredits={(credits) => update({credits})}
-                                             onNext={() => goTo("schedules")}/>
-                            )}
-                            {step === "schedules" && (
-                                <SchedulesStep term={term} offered={offered} student={student} selected={state.selected}
-                                               preferences={state.preferences}
-                                               onSelect={(selected) => selected.length ? update({selected}) : goTo("courses", {selected})}
-                                               onPreferences={(preferences) => update({preferences})}
-                                               onEdit={() => goTo("courses")}/>
+                            {(step === "courses" || step === "schedules") && degree && (
+                                <PlanStep view={step} term={term} degree={degree} catalog={degrees} offered={offered} student={student}
+                                          state={state} onChange={update} onView={goTo}/>
                             )}
                         </div>
                     </>

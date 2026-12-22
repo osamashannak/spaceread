@@ -1,27 +1,37 @@
-import type {Choice} from "./choices.ts";
+import {average, type Choice} from "./choices.ts";
 import {listNames} from "./format.ts";
 import type {Schedule} from "./planner.ts";
 
 /** When a choice meets, to tell whether it moved. */
 export const timesOf = (choice: Choice) => choice.classes.map(({day, start, end}) => `${day} ${start} ${end}`).sort().join();
 
-/** Says what adjusting a schedule did, such as "Moved GEIS101 and MATH105". */
+/** Says what a change did to the week, such as "Now with no early starts, but more days on campus". */
 export function describeChange(before: Schedule, after: Schedule): string {
-    const previous = new Map(before.choices.map((choice) => [choice.course, choice]));
-    const changed = (differs: (choice: Choice, old: Choice) => boolean) => after.choices
-        .filter((choice) => {
-            const old = previous.get(choice.course);
-            return old && differs(choice, old);
-        })
-        .map(({course}) => course);
+    const better: string[] = [];
+    const worse: string[] = [];
+    const compare = (difference: number, gain: string, loss: string) => {
+        if (Math.abs(difference) > 0.05) {
+            (difference > 0 ? better : worse).push(difference > 0 ? gain : loss);
+        }
+    };
+    compare(before.earlyStarts - after.earlyStarts, after.earlyStarts ? "fewer early starts" : "no early starts", "more early starts");
+    compare(before.days.length - after.days.length, "fewer days on campus", "more days on campus");
+    compare(Math.round(before.waiting) - Math.round(after.waiting), after.waiting ? "less waiting" : "no long waits", "more waiting");
+    compare(quality(after) - quality(before), "better professors", "lower-rated professors");
 
-    const moved = changed((choice, old) => timesOf(choice) !== timesOf(old));
-    if (moved.length) {
-        return `Moved ${moved.length > 3 ? `${moved.length} courses` : listNames(moved)}`;
+    if (better.length) {
+        return `Now with ${listNames(better)}${worse.length ? `, but ${listNames(worse)}` : ""}`;
     }
-    const switched = changed((choice, old) => choice.main.crn !== old.main.crn);
-    if (switched.length) {
-        return `New section for ${switched.length > 3 ? `${switched.length} courses` : listNames(switched)}, same times`;
+    if (worse.length) {
+        return `That means ${listNames(worse)}`;
     }
-    return "Already the best for that, nothing had to move";
+    const previous = new Map(before.choices.map((choice) => [choice.course, choice]));
+    const moved = after.choices.filter((choice) => {
+        const old = previous.get(choice.course);
+        return old && timesOf(old) !== timesOf(choice);
+    }).map(({course}) => course);
+    return moved.length ? `Moved ${moved.length > 3 ? `${moved.length} courses` : listNames(moved)}` : "Already the best it can be for that";
 }
+
+/** Uses the scores that courses are compared by, so a professor with one review doesn't mislead. */
+const quality = ({choices}: Schedule) => average(choices.map(({fairScore}) => fairScore)) ?? 0;
