@@ -2,7 +2,7 @@ import styles from "../../styles/components/schedule/sheet.module.scss";
 import colors from "../../styles/components/schedule/colors.module.scss";
 import Sheet from "./sheet.tsx";
 import type {Choice} from "../../lib/schedule/choices.ts";
-import {describeMeetings, describeSeats, describeSections, formatProfessor, inWeekOrder, plural, seatsLeft} from "../../lib/schedule/format.ts";
+import {describeMeetings, describeSeats, describeSections, formatProfessor, inWeekOrder, seatsLeft} from "../../lib/schedule/format.ts";
 import type {Schedule} from "../../lib/schedule/planner.ts";
 
 const FEW_SEATS = 5;
@@ -10,12 +10,11 @@ const FEW_SEATS = 5;
 type RegisterSheetProps = {
     schedule: Schedule;
     colorOf: Record<string, number>;
-    updatedAt: string;
     onClose: () => void;
 };
 
 /** What to do in UAEU's registration, with everything that has to be looked up there. */
-export default function RegisterSheet({schedule, colorOf, updatedAt, onClose}: RegisterSheetProps) {
+export default function RegisterSheet({schedule, colorOf, onClose}: RegisterSheetProps) {
     return (
         <Sheet title="Ready to register?" onClose={onClose}>
             <p>
@@ -35,9 +34,6 @@ export default function RegisterSheet({schedule, colorOf, updatedAt, onClose}: R
                     );
                 })}
             </ol>
-            <p className={styles.muted}>
-                Seats and times were copied from UAEU {describeAge(updatedAt)}. Check your degree plan and prerequisites before you register.
-            </p>
         </Sheet>
     );
 }
@@ -51,13 +47,4 @@ function describeBackup(choice: Choice): string {
         ...sections.flatMap(describeMeetings).map(({days, times}) => `${days} ${times}`),
         teacher && formatProfessor(teacher.name),
     ].filter(Boolean).join(" · ");
-}
-
-function describeAge(updatedAt: string): string {
-    const minutes = Math.max(0, Math.round((Date.now() - new Date(updatedAt).getTime()) / 60_000));
-    if (minutes < 60) {
-        return minutes < 2 ? "just now" : `${minutes} minutes ago`;
-    }
-    const hours = Math.round(minutes / 60);
-    return hours < 48 ? `${plural(hours, "hour")} ago` : `${Math.round(hours / 24)} days ago`;
 }

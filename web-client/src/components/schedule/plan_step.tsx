@@ -22,6 +22,14 @@ import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../../typed/schedule.
 // The most the schedule API accepts, and more than anyone can register for.
 const MAX_COURSES = 12;
 
+/** What the last change replaced, to show what moved. A null note says nothing about it. */
+interface Change {
+    before: Schedule;
+    /** The preferences the week had before. */
+    asked: Preferences;
+    note?: string | null;
+}
+
 type PlanStepProps = {
     /** What phones show. Larger screens have room for both. */
     view: "courses" | "schedules";
@@ -41,8 +49,7 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
     const [loaded, setLoaded] = useState<{courses: string[]; sections: ScheduleSectionAPI[]}>();
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    // What the last change replaced, to show what moved. A null note says nothing about it.
-    const [change, setChange] = useState<{before: Schedule; note?: string | null}>();
+    const [change, setChange] = useState<Change>();
     const [filling, setFilling] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [open, setOpen] = useState<string | null>(null);
@@ -82,12 +89,12 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
 
     const select = (next: string[], note: string | null = null) => {
         setNotice(null);
-        setChange(schedule && {before: schedule, note});
+        setChange(schedule && {before: schedule, asked: preferences, note});
         // An empty week is a fresh start.
         onChange({selected: next, colors: courseColors(next, colorOf), ...(!next.length && {preferences: {}})});
     };
     const adjust = (next: Preferences, note?: string) => {
-        setChange(schedule && {before: schedule, note});
+        setChange(schedule && {before: schedule, asked: preferences, note});
         onChange({preferences: next});
     };
     const toggle = (tag: string) => {
@@ -152,7 +159,7 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
         } else if (schedule) {
             // Next time, start again from the first suggestion.
             swappedAway.current.clear();
-            setChange({before: schedule, note: picked ? "No other suggested course fits here" : "We couldn't load the class times. Try again."});
+            setChange({before: schedule, asked: preferences, note: picked ? "No other suggested course fits here" : "We couldn't load the class times. Try again."});
         }
     };
 
@@ -224,7 +231,7 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
                              }}
                              onClose={() => setOpen(null)}/>
             )}
-            {registering && schedule && <RegisterSheet schedule={schedule} colorOf={colorOf} updatedAt={offered.updated_at} onClose={() => setRegistering(false)}/>}
+            {registering && schedule && <RegisterSheet schedule={schedule} colorOf={colorOf} onClose={() => setRegistering(false)}/>}
         </div>
     );
 }
@@ -236,7 +243,7 @@ const isRough = ({avoidEarly, bestProfessors, fewerDays, shortGaps, dayOff}: Pre
 type WeekProps = {
     schedule: Schedule;
     total: number;
-    change: {before: Schedule; note?: string | null} | undefined;
+    change: Change | undefined;
     titles: Map<string, string>;
     colorOf: Record<string, number>;
     preferences: Preferences;
@@ -251,10 +258,12 @@ function Week({schedule, total, change, titles, colorOf, preferences, onAdjust, 
     const load = creditLoadNote(creditHours);
     const rough = isRough(preferences);
     const unmet = unmetPreferences.map((preference) => describeUnmet(preference, preferences));
-    // A request that couldn't be met matters more than what else changed.
-    const missed = change && unmetPreferences.findIndex(({type}) => !change.before.unmetPreferences.some((old) => old.type === type));
-    const note = !change || change.note === null ? null
-        : change.note ?? (missed !== undefined && missed >= 0 ? unmet[missed] : describeChange(change.before, schedule));
+    // A new request that couldn't be met matters more than what else changed.
+    const known = change?.before.unmetPreferences.map((preference) => describeUnmet(preference, change.asked));
+    const missed = unmet.find((text) => !known?.includes(text));
+    // Without a change to talk about, such as after a refresh, what couldn't be met still shows.
+    const note = !change || change.note === null ? unmet[0] ?? null
+        : change.note ?? missed ?? describeChange(change.before, schedule);
     const count = `${total.toLocaleString("en")}${total >= MAX_COUNT ? "+" : ""}`;
 
     return (
@@ -272,11 +281,8 @@ function Week({schedule, total, change, titles, colorOf, preferences, onAdjust, 
             </p>
             {total > 1 && <Improvements schedule={schedule} preferences={preferences} onChange={onAdjust}/>}
 
-            <WeekGrid schedule={schedule} titles={titles} colorOf={colorOf} previous={change?.before} onSelect={onOpen}/>
-
-            {warnings.length + unmet.length > 0 && (
+            {warnings.length > 0 && (
                 <ul className={styles.notes}>
-                    {unmet.map((text) => <li key={text}><p><Emoji code="1f937"/>{text}</p></li>)}
                     {warnings.map((warning) => {
                         const about = "course" in warning ? warning.course : warning.courses[0];
                         return (
@@ -290,6 +296,9 @@ function Week({schedule, total, change, titles, colorOf, preferences, onAdjust, 
                     })}
                 </ul>
             )}
+
+            <WeekGrid schedule={schedule} titles={titles} colorOf={colorOf} previous={change?.before} onSelect={onOpen}/>
+
             {load && (
                 <p className={styles.note}>
                     {load === "below_normal"

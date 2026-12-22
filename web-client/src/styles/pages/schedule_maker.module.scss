@@ -147,6 +147,15 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
   padding: 10px 16px 0;
 }
 
+// Keeps the last line clear of the fade above the buttons.
+.panel,
+.pickerPane,
+.weekPane {
+  > :nth-last-child(2) {
+    margin-bottom: 18px;
+  }
+}
+
 .stepContent {
   display: flex;
   flex: 1;
@@ -692,10 +701,9 @@ $spring: cubic-bezier(0.34, 1.45, 0.5, 1);
 
 .notes {
   list-style: none;
-  margin-top: 16px;
+  margin-top: 4px;
 
-  button,
-  p {
+  button {
     align-items: center;
     background-color: #ffe9b0;
     border: 0;
