@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
-import { remainingNeeds, suggestionOrder } from '../src/lib/schedule/needs.ts';
+import { describeOffered, remainingNeeds, suggestionOrder } from '../src/lib/schedule/needs.ts';
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
 
@@ -134,6 +134,31 @@ test('a lab goes with its lecture instead of after it', () => {
   const lab = (passed) => remainingNeeds({ ...request, passed: new Set(passed) })[0].courses.find(({ tag }) => tag === 'PHYS135');
   assert.deepEqual([lab([]).missing, lab([]).together], [[], ['PHYS105']]);
   assert.deepEqual(lab(['PHYS105']).together, []);
+});
+
+test('a lab waits until its lecture can be taken', () => {
+  const prerequisites = {
+    PHYS140: 'PHYS110&PHYS135', PHYS110: 'PHYS105', PHYS135: 'PHYS105', PETE520: 'PETE315&PETE519', BIOL114: '(BIOC205|BIOL105)',
+    ISEC322: 'ISEC312&ISEC324', ISEC324: 'ISEC322', CSBP221: 'CSBP121&CSBP219', CSBP319: 'CSBP219',
+  };
+  const tags = [...Object.keys(prerequisites), 'PHYS105', 'BIOL105'];
+  const courses = tags.map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }], prerequisites: prerequisites[tag] }));
+  const describe = (tag, ...passed) => {
+    const { missing, together, labs } = describeOffered(courses.find((course) => course.tag === tag), { ...offered, courses }, {}, new Set(passed));
+    return { missing, together, labs };
+  };
+  assert.deepEqual(describe('PHYS140', 'PHYS135'), { missing: [['PHYS105']], together: [], labs: [] });
+  assert.deepEqual(describe('PHYS140', 'PHYS105', 'PHYS135'), { missing: [], together: ['PHYS110'], labs: [] });
+  // The lecture isn't offered, so it can't be taken in the same semester.
+  assert.deepEqual(describe('PETE520', 'PETE315'), { missing: [['PETE519']], together: [], labs: [] });
+  // Another course counts instead of the lecture.
+  assert.deepEqual(describe('BIOL114', 'BIOC205'), { missing: [], together: [], labs: [] });
+  // These list each other as prerequisites.
+  assert.deepEqual(describe('ISEC322', 'ISEC312'), { missing: [], together: [], labs: ['ISEC324'] });
+  assert.deepEqual(describe('ISEC324', 'ISEC312'), { missing: [], together: ['ISEC322'], labs: [] });
+  assert.deepEqual(describe('ISEC324'), { missing: [['ISEC312']], together: [], labs: [] });
+  // The class schedule doesn't mention this lecture.
+  assert.deepEqual(describe('CSBP221', 'CSBP121', 'CSBP219'), { missing: [], together: ['CSBP319'], labs: [] });
 });
 
 test('required lists with a few alternatives still count as required', () => {

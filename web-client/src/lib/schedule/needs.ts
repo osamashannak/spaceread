@@ -1,7 +1,7 @@
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 import type {ScheduleCatalogAPI, ScheduleCourseAPI} from "../../typed/schedule.ts";
 import {describeYears, likelyRestriction, reservedCampus, type Student} from "./eligibility.ts";
-import {COREQUISITES, missingPrerequisites} from "./prerequisites.ts";
+import {COREQUISITES, missingPrerequisites, requiredLabs} from "./prerequisites.ts";
 
 export interface OfferedCourse {
     tag: string;
@@ -17,6 +17,8 @@ export interface OfferedCourse {
     missing: string[][];
     /** Lectures to take in the same semester, unless they were passed before. */
     together: string[];
+    /** For a lecture, the labs it can't be taken without. */
+    labs: string[];
 }
 
 export interface NeedSection {
@@ -124,7 +126,7 @@ export function describeOffered(
     if (!options.length) {
         return null;
     }
-    const lectures = COREQUISITES[course.tag] ?? [];
+    const {missing, together, labs} = describeRequirements(course, offered, student, passed);
     const allowed = options.filter(({restriction}) => !restriction);
     const restriction = allowed.length ? null : options[0].restriction;
     return {
@@ -134,9 +136,42 @@ export function describeOffered(
         open: (allowed.length ? allowed : options).some(({open}) => open),
         restriction,
         years: restriction === "year" ? describeYears(options[0].section) : undefined,
-        missing: passed ? missingPrerequisites(course.prerequisites, new Set([...passed, ...lectures])) : [],
-        together: lectures.filter((tag) => !passed?.has(tag)),
+        missing,
+        together,
+        labs,
     };
+}
+
+function describeRequirements(
+    {tag, prerequisites}: ScheduleCourseAPI,
+    offered: ScheduleCatalogAPI,
+    student: Student,
+    passed: ReadonlySet<string> | null,
+): Pick<OfferedCourse, "missing" | "together" | "labs"> {
+    const lectures = (COREQUISITES[tag] ?? []).filter((lecture) => !passed?.has(lecture));
+    const labs = requiredLabs(tag, prerequisites).filter((lab) => !passed?.has(lab));
+    if (!passed) {
+        return {missing: [], together: lectures, labs};
+    }
+    // Another course can count instead of the lecture.
+    if (prerequisites && lectures.some((lecture) => prerequisites.includes(lecture)) && !missingPrerequisites(prerequisites, passed).length) {
+        return {missing: [], together: [], labs};
+    }
+    const missing = missingPrerequisites(prerequisites, new Set([...passed, ...lectures, ...labs]));
+    const together: string[] = [];
+    for (const lecture of lectures) {
+        const course = offered.courses.find((other) => other.tag === lecture);
+        const described = course && describeOffered(course, offered, student, passed);
+        if (!described) {
+            missing.push([lecture]);
+        } else if (described.missing.length) {
+            // They can only be taken together once the lecture can be taken.
+            missing.push(...described.missing.filter((options) => !missing.some((other) => other.join() === options.join())));
+        } else {
+            together.push(lecture);
+        }
+    }
+    return {missing, together, labs};
 }
 
 /** Courses the student can register in now come first, then the earliest in the degree. */
@@ -193,7 +228,7 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
             rest.splice(Math.max(...lectures) + 1, 0, lab);
         }
     }
-    return rest;
+    return rest.filter(({labs: required}) => required.every((lab) => rest.some(({tag}) => tag === lab)));
 }
 
 // Students arrange these with their department, and some take a whole semester.

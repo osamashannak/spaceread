@@ -12,7 +12,7 @@ const NORMAL_MAXIMUM = 19;
  * the credit hours the student wants. It only goes over when it would fall short.
  */
 export function pickFittingCourses(
-    candidates: Pick<OfferedCourse, "tag" | "together">[],
+    candidates: Pick<OfferedCourse, "tag" | "together" | "labs">[],
     sections: ScheduleSectionAPI[],
     student: Student,
     selected: string[],
@@ -21,16 +21,17 @@ export function pickFittingCourses(
     const picked = [...selected];
     let creditHours = selected.length ? planSchedule({courses: selected, sections, student}).schedule?.creditHours ?? 0 : 0;
     for (const limit of [target, Math.max(target, Math.min(target + OVERSHOOT, NORMAL_MAXIMUM))]) {
-        for (const {tag: course, together} of candidates) {
+        for (const {tag: course, together, labs} of candidates) {
             if (creditHours >= target) {
                 return picked;
             }
             if (picked.includes(course) || !together.every((lecture) => picked.includes(lecture))) {
                 continue;
             }
-            const {schedule, unavailable} = planSchedule({courses: [...picked, course], sections, student});
+            const added = [course, ...labs.filter((lab) => !picked.includes(lab))];
+            const {schedule, unavailable} = planSchedule({courses: [...picked, ...added], sections, student});
             if (schedule && !unavailable.length && schedule.creditHours <= limit && !schedule.warnings.some(({type}) => type !== "no_time")) {
-                picked.push(course);
+                picked.push(...added);
                 creditHours = schedule.creditHours;
             }
         }
