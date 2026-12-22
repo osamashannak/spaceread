@@ -1,7 +1,9 @@
 package schedule
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/osamashannak/uaeu-space/services/pkg/schedule/models"
@@ -39,4 +41,38 @@ func termEnd(code string) (time.Time, bool) {
 		return time.Date(year, time.August, 1, 0, 0, 0, 0, time.UTC), true
 	}
 	return time.Time{}, false
+}
+
+// PlanningTerms sorts the terms students can still plan for, starting with the
+// one they are most likely registering in.
+func PlanningTerms(terms []models.Term, now time.Time) []models.Term {
+	planning := upcomingTerms(terms, now)
+	slices.SortFunc(planning, func(a, b models.Term) int {
+		aClosed, bClosed := registrationClosed(a.Code, now), registrationClosed(b.Code, now)
+		if aClosed != bClosed {
+			if aClosed {
+				return 1
+			}
+			return -1
+		}
+		return strings.Compare(a.Code, b.Code)
+	})
+	return planning
+}
+
+// registrationClosed reports whether a term's add and drop week is over, which
+// is a few weeks after classes start.
+func registrationClosed(code string, now time.Time) bool {
+	end, ok := termEnd(code)
+	if !ok {
+		return true
+	}
+	switch code[4:] {
+	case "10":
+		return now.After(time.Date(end.Year(), time.September, 10, 0, 0, 0, 0, time.UTC))
+	case "20":
+		return now.After(time.Date(end.Year(), time.January, 31, 0, 0, 0, 0, time.UTC))
+	default:
+		return now.After(time.Date(end.Year(), time.June, 15, 0, 0, 0, 0, time.UTC))
+	}
 }

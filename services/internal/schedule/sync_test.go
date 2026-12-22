@@ -248,6 +248,27 @@ func TestUpcomingTerms(t *testing.T) {
 	}
 }
 
+func TestPlanningTermsStartWithTheOneBeingRegistered(t *testing.T) {
+	saved := []models.Term{{Code: "202730"}, {Code: "202720"}, {Code: "202710"}, {Code: "202810"}}
+	for _, test := range []struct {
+		now  time.Time
+		want string
+	}{
+		{time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC), "202710 202720 202730 202810"},
+		{time.Date(2026, time.October, 20, 0, 0, 0, 0, time.UTC), "202720 202730 202810 202710"},
+		{time.Date(2027, time.January, 20, 0, 0, 0, 0, time.UTC), "202720 202730 202810"},
+		{time.Date(2027, time.April, 20, 0, 0, 0, 0, time.UTC), "202730 202810 202720"},
+	} {
+		var codes []string
+		for _, term := range PlanningTerms(saved, test.now) {
+			codes = append(codes, term.Code)
+		}
+		if got := strings.Join(codes, " "); got != test.want {
+			t.Errorf("%s: got %s, want %s", test.now.Format(time.DateOnly), got, test.want)
+		}
+	}
+}
+
 func TestProfessorMatching(t *testing.T) {
 	index := newProfessorIndex([]Professor{
 		{Email: "Hisham.Yaacob@uaeu.ac.ae", Name: "Dr. Hisham Yaacob"},

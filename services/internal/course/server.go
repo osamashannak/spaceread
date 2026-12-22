@@ -16,6 +16,7 @@ type Server struct {
 	db        *database.CourseDB
 	generator *snowflake.Generator
 	cache     *cache.Cache[[]v1.CourseInList]
+	catalogs  *cache.Cache[v1.ScheduleCatalogResponse]
 	storage   *blobstorage.BlobStorage
 	gateway   *gateway.Gateway
 }
@@ -25,6 +26,7 @@ func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *b
 		db:        db,
 		generator: generator,
 		cache:     cache.New[[]v1.CourseInList](24 * time.Hour),
+		catalogs:  cache.New[v1.ScheduleCatalogResponse](scheduleCatalogTTL),
 		storage:   storage,
 		gateway:   gateway,
 	}, nil
@@ -40,6 +42,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /course/report", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.ReportCourseFile())))
 	mux.Handle("GET /course/download", s.DownloadCourseFile())
 	mux.Handle("GET /course/preview", s.PreviewCourseFile())
+	mux.Handle("GET /schedule/courses", s.GetScheduleCatalog())
+	mux.Handle("GET /schedule/sections", s.GetScheduleSections())
 
 	return middleware.CORS(mux)
 }
