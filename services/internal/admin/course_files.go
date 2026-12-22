@@ -126,6 +126,30 @@ func (s *Server) SetCourseFileVisibility() http.Handler {
 	})
 }
 
+func (s *Server) ReopenCourseFile() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fileID, ok := parsePathID(w, r, "fileID")
+		if !ok {
+			return
+		}
+		var request v1.AdminCourseFileReopenRequest
+		if code, err := jsonutil.Unmarshal(w, r, &request); err != nil {
+			jsonutil.MarshalResponse(w, code, v1.ErrorResponse{Error: code, Message: err.Error()})
+			return
+		}
+		file, err := s.db.ReopenCourseFile(r.Context(), fileID, *request.Visible, s.actorUserID(r.Context()))
+		if err != nil {
+			s.writeCourseFileDecisionError(w, r, err, "failed to reopen course file")
+			return
+		}
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminCourseFileDecisionResponse{
+			Success: true,
+			File:    *file,
+			Action:  "reopen",
+		})
+	})
+}
+
 func (s *Server) RescanCourseFile() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fileID, ok := parsePathID(w, r, "fileID")

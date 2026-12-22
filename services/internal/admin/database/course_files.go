@@ -250,6 +250,59 @@ func (db *AdminDB) SaveCourseFileNote(ctx context.Context, decision CourseFileNo
 	return db.courseFileDecisionResult(ctx, decision.FileID, "note")
 }
 
+// ReopenCourseFile undoes a review decision: the file returns to the review
+// queue with the visibility it had before. Making it public again follows the
+// same scan rule as approving it.
+func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible bool, actorUserID *int64) (*v1.AdminCourseFileSummary, error) {
+	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		var (
+			scanStatus    string
+			previousState []byte
+			nextState     []byte
+		)
+		err := tx.QueryRow(ctx, `
+			SELECT scan_status, jsonb_build_object(
+				'visible', visible, 'reviewed', reviewed, 'reviewed_at', reviewed_at,
+				'reviewer_user_id', reviewer_user_id, 'moderation_reason_code', moderation_reason_code)
+			FROM course.file WHERE id = $1 FOR UPDATE`, fileID).Scan(&scanStatus, &previousState)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if visible && scanStatus != scanStatusClean {
+			return ErrCourseFileNotClean
+		}
+		if err := tx.QueryRow(ctx, `
+			UPDATE course.file
+			SET visible = $2, reviewed = false, reviewed_at = NULL,
+				reviewer_user_id = NULL, moderation_reason_code = NULL
+			WHERE id = $1
+			RETURNING jsonb_build_object('visible', visible, 'reviewed', reviewed)`, fileID, visible).Scan(&nextState); err != nil {
+			return err
+		}
+		note := "Decision undone; returned to the review queue."
+		return insertActionLog(ctx, tx, actionLogInput{
+			ActorUserID:   actorUserID,
+			TargetType:    "course_file",
+			TargetID:      strconv.FormatInt(fileID, 10),
+			Action:        "edit",
+			Note:          &note,
+			PreviousState: previousState,
+			NextState:     nextState,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	file, err := db.GetCourseFile(ctx, fileID)
+	if err == nil && file == nil {
+		err = ErrNotFound
+	}
+	return file, err
+}
+
 // RescanCourseFile queues a file for the next scan. A public file stays public
 // unless the new scan finds malware.
 func (db *AdminDB) RescanCourseFile(ctx context.Context, fileID int64) (*v1.AdminCourseFileSummary, error) {

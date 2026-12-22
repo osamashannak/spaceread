@@ -60,6 +60,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /reviews/{reviewID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetReviewVisibility())))
 	mux.Handle("POST /reviews/{reviewID}/note", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SaveReviewNote())))
 	mux.Handle("POST /course-files/{fileID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetCourseFileVisibility())))
+	mux.Handle("POST /course-files/{fileID}/reopen", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.ReopenCourseFile())))
 	mux.Handle("POST /course-files/{fileID}/rescan", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.RescanCourseFile())))
 	mux.Handle("POST /course-files/{fileID}/note", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SaveCourseFileNote())))
 	mux.Handle("POST /review-replies/{replyID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetReviewReplyVisibility())))

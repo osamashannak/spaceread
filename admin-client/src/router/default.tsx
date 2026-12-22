@@ -5,6 +5,7 @@ import {ReasonsPage} from "@/pages/reasons";
 import {SuspiciousReviewsPage} from "@/pages/suspicious_reviews";
 import {SuspiciousReviewRatingsPage} from "@/pages/suspicious_review_ratings";
 import {CourseFilesPage} from "@/pages/course_files";
+import {CourseFileReviewPage} from "@/pages/course_file_review";
 import {ProfessorRequestsPage} from "@/pages/professor_requests";
 import {StatisticsPage} from "@/pages/statistics";
 import {ProfessorsPage} from "@/pages/professors";
@@ -20,6 +21,7 @@ export const router = createBrowserRouter([
             {path: "reviews/suspicious", element: <SuspiciousReviewsPage/>},
             {path: "review-ratings/suspicious", element: <SuspiciousReviewRatingsPage/>},
             {path: "course-files", element: <CourseFilesPage/>},
+            {path: "course-files/review", element: <CourseFileReviewPage/>},
             {path: "professor-requests", element: <ProfessorRequestsPage/>},
             {path: "reasons", element: <ReasonsPage/>},
             {path: "statistics", element: <StatisticsPage/>},

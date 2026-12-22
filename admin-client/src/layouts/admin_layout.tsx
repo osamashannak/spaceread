@@ -3,6 +3,7 @@ import {Outlet, useLocation} from "react-router-dom";
 import {
     BookOpen,
     ChartLine,
+    FileCheck,
     FileText,
     GraduationCap,
     MessageSquareText,
@@ -28,6 +29,7 @@ function buildNavSections(counts: AdminQueueCounts | null): NavSection[] {
                 {to: "/reviews/suspicious", label: "Suspicious reviews", icon: ShieldAlert},
                 {to: "/review-ratings/suspicious", label: "Suspicious ratings", icon: ThumbsUp},
                 {to: "/course-files", label: "Course files", icon: FileText, badge: counts?.course_files},
+                {to: "/course-files/review", label: "Fast file review", icon: FileCheck},
                 {to: "/reasons", label: "Reasons", icon: SlidersHorizontal},
             ],
         },

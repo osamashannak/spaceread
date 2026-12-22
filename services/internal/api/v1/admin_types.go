@@ -367,6 +367,10 @@ type AdminCourseFileVisibilityRequest struct {
 	Note       *string `json:"note"`
 }
 
+type AdminCourseFileReopenRequest struct {
+	Visible *bool `json:"visible" required:"true"`
+}
+
 type AdminCourseFileNoteRequest struct {
 	Note *string `json:"note" required:"true"`
 }

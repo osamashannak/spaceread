@@ -978,6 +978,12 @@ export async function deleteAdminReviewRatings(
     });
 }
 
+// Files that passed the malware scan and still need a decision.
+export async function listCourseFilesReadyForReview(offset: number, signal?: AbortSignal) {
+    const params = new URLSearchParams({needs_attention: "true", scan_status: "clean", limit: "50", offset: String(offset)});
+    return adminFetch<AdminCourseFileListResponse>(`/course-files?${params.toString()}`, {signal});
+}
+
 export async function listAdminCourseFiles(signal?: AbortSignal, filters?: AdminCourseFileFilters) {
     const params = new URLSearchParams({limit: "100"});
     if (filters) {
@@ -1107,6 +1113,14 @@ export async function setCourseFileVisibility(
     return adminFetch<AdminCourseFileDecisionResponse>(`/course-files/${encodeURIComponent(fileId)}/visibility`, {
         method: "POST",
         body: JSON.stringify(body),
+    });
+}
+
+// Undoes a decision and returns the file to the queue.
+export async function reopenCourseFile(fileId: string, visible: boolean) {
+    return adminFetch<AdminCourseFileDecisionResponse>(`/course-files/${encodeURIComponent(fileId)}/reopen`, {
+        method: "POST",
+        body: JSON.stringify({visible}),
     });
 }
 
