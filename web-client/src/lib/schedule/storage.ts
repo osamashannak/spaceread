@@ -1,7 +1,7 @@
 import type {Campus} from "./eligibility.ts";
 import type {Preferences} from "./search.ts";
 
-export type PlannerStep = "setup" | "passed" | "courses" | "schedules";
+export type PlannerStep = "welcome" | "setup" | "passed" | "courses" | "schedules";
 
 /** What a student told the planner. It only ever stays on their device. */
 export interface PlannerState {
@@ -18,12 +18,14 @@ export interface PlannerState {
     /** How many credit hours the student wants to take. */
     credits: number;
     preferences: Preferences;
+    /** CRNs of the sections that were already added in UAEU registration. */
+    registered: string[];
 }
 
 const STORAGE_KEY = "schedulePlanner";
 
 export const EMPTY_PLANNER: PlannerState = {
-    step: "setup",
+    step: "welcome",
     degree: null,
     campus: null,
     passed: null,
@@ -32,6 +34,7 @@ export const EMPTY_PLANNER: PlannerState = {
     colors: {},
     credits: 12,
     preferences: {},
+    registered: [],
 };
 
 export function loadPlanner(): PlannerState {

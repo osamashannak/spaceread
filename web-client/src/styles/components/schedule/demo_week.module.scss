@@ -1,0 +1,126 @@
+@use "chunky";
+
+.demo {
+  border: 2px solid #dde7ee;
+  border-radius: 24px;
+  box-shadow: 0 4px 0 #dde7ee;
+  margin-top: 22px;
+  padding: 14px;
+}
+
+.improvements {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+
+  // By the length of each name, which only just fit.
+  @media (max-width: 420px) {
+    gap: 6px;
+    grid-template-columns: repeat(3, auto);
+  }
+
+  span {
+    align-items: center;
+    background-color: #edf3f7;
+    border-radius: 12px;
+    color: rgb(83, 100, 113);
+    display: flex;
+    font-size: 13px;
+    font-weight: 700;
+    gap: 6px;
+    justify-content: center;
+    min-height: 36px;
+    transition: background-color 0.4s, color 0.4s;
+    white-space: nowrap;
+
+    @media (max-width: 420px) {
+      font-size: 12px;
+      gap: 4px;
+    }
+
+    @media (max-width: 360px) {
+      font-size: 10px;
+      gap: 2px;
+    }
+  }
+
+  span[data-on="true"] {
+    background-color: #16803c;
+    color: #fff;
+  }
+}
+
+.week {
+  // From 8 AM to 4 PM.
+  --hour: 22px;
+  --days: 24px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin-top: 12px;
+  position: relative;
+
+  @media (min-width: 1200px) {
+    --hour: 24px;
+  }
+
+  // Leaves room for the steps below it on short phones.
+  @media (max-width: 768px) and (max-height: 740px) {
+    --hour: 15px;
+  }
+}
+
+.day {
+  padding: 0 3px;
+  text-align: center;
+
+  strong {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    height: var(--days);
+  }
+
+  > span {
+    align-items: center;
+    background-color: #f3f7fa;
+    border-radius: 12px;
+    display: flex;
+    height: calc(var(--hour) * 8);
+    justify-content: center;
+    transition: background-color 0.5s;
+  }
+
+  img {
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+
+  &[data-free="true"] {
+    > span {
+      background-color: #e4f7ea;
+    }
+
+    img {
+      opacity: 1;
+    }
+  }
+}
+
+.class {
+  height: calc(var(--hour) * 1.25);
+  left: 0;
+  padding: 0 6px;
+  position: absolute;
+  top: var(--days);
+  transform: translate(calc(var(--day) * 100%), calc(var(--start) * var(--hour)));
+  transition: transform 0.7s chunky.$ease;
+  width: 20%;
+
+  > span {
+    background-color: var(--solid);
+    border-radius: 8px;
+    box-shadow: 0 3px 0 var(--edge);
+    display: block;
+    height: calc(100% - 3px);
+  }
+}

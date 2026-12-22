@@ -167,49 +167,144 @@ $blue: var(--color-action);
   }
 }
 
+.guide {
+  strong {
+    font-weight: 700;
+  }
+
+  img {
+    vertical-align: -3px;
+  }
+}
+
 .register {
   list-style: none;
-  margin: 14px 0;
+  margin-top: 10px;
 
   li {
+    border-top: 1px solid #e4ebf0;
+    padding: 4px 0;
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+}
+
+.course {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  display: flex;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+  text-align: left;
+  width: 100%;
+
+  // Keeps its color, so it's easy to match with the week.
+  .tick {
+    align-items: center;
+    border: 3px solid var(--solid);
+    border-radius: 50%;
+    box-sizing: border-box;
+    color: transparent;
+    display: flex;
+    flex-shrink: 0;
+    font-size: 15px;
+    font-weight: 800;
+    height: 28px;
+    justify-content: center;
+    transition: background-color 0.2s, color 0.2s;
+    width: 28px;
+  }
+
+  &[aria-checked="true"] .tick {
     background-color: var(--solid);
-    border-radius: 16px;
     color: #fff;
-    display: grid;
-    font-size: 14px;
-    font-weight: 700;
-    gap: 0 10px;
-    grid-template-columns: 1fr auto;
-    margin-top: 10px;
-    padding: 12px 14px;
+  }
+}
 
-    > strong {
-      font-size: 16px;
-      font-weight: 800;
-    }
+.name {
+  flex: 1;
+  min-width: 0;
 
-    > :nth-child(even) {
-      text-align: right;
-    }
+  strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.3;
   }
 
-  li p {
-    background-color: var(--tint);
-    border-radius: 10px;
-    color: #15202b;
-    font-size: 12px;
-    font-weight: 500;
-    grid-column: 1 / -1;
-    margin-top: 8px;
-    padding: 8px 10px;
-    text-align: left;
+  span {
+    color: $muted;
+    display: block;
+    font-size: 13px;
+    line-height: 1.35;
   }
+}
 
-  li .few {
-    background-color: #ffcb2e;
-    border-radius: 9999px;
+.section {
+  color: $muted;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 45%;
+  text-align: right;
+
+  strong {
     color: #15202b;
-    padding: 1px 10px;
+    display: block;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+}
+
+.name,
+.section {
+  transition: opacity 0.2s;
+
+  [data-ticked="true"] & {
+    opacity: 0.45;
+  }
+}
+
+.name .few {
+  background-color: #ffe9b0;
+  border-radius: 7px;
+  color: #6b3a00;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
+  padding: 1px 8px;
+  width: fit-content;
+}
+
+.cantGetIn {
+  background: none;
+  border: 0;
+  color: $blue;
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 6px auto -8px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+// Lines up with the name.
+.backup {
+  background-color: var(--tint);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0 0 8px 40px;
+  padding: 8px 12px;
+
+  strong {
+    font-weight: 800;
   }
 }
 

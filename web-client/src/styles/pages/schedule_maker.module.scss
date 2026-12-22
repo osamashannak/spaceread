@@ -57,15 +57,12 @@ $blue-edge: #034a70;
   :global(main):has(.planner) {
     flex: 0 1 920px;
   }
-
 }
 
-// The site's side panel only fits next to the courses and the week on big screens.
-// Below that, the menu links to Instagram instead (see header.module.scss).
-@media (max-width: 1599px) {
-  :global(#root):has(.planner) :global(footer) {
-    display: none;
-  }
+// The week needs the space of the site's side panel. The welcome screen has its
+// links, and the menu links to Instagram (see header.module.scss).
+:global(#root):has(.planner) :global(footer) {
+  display: none;
 }
 
 :where(.planner) :where(button, input) {
@@ -117,10 +114,6 @@ $blue-edge: #034a70;
   margin-left: -8px;
   width: 40px;
 
-  // Stays in place on the first step, so the bar keeps its width.
-  &:disabled {
-    opacity: 0.25;
-  }
 }
 
 .track {
@@ -339,6 +332,85 @@ $blue-edge: #034a70;
     display: block;
     font-size: 13px;
     font-weight: 600;
+  }
+}
+
+// Welcome
+
+.welcome {
+  h2 {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+    text-align: center;
+    text-wrap: balance;
+
+    @media (min-width: 769px) {
+      font-size: 44px;
+      margin-top: 14px;
+    }
+  }
+
+  .intro {
+    font-size: 16px;
+    margin-top: 10px;
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+
+.welcome > .tray {
+  @media (max-width: 768px) {
+    margin-top: 0;
+    order: 2;
+  }
+}
+
+.steps {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+  margin: 22px 0;
+
+  li {
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    font-weight: 700;
+    gap: 8px;
+    line-height: 1.3;
+    text-align: center;
+    text-wrap: balance;
+  }
+}
+
+.about {
+  color: $muted;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 14px;
+  text-align: center;
+
+  p + p {
+    display: flex;
+    font-weight: 600;
+    gap: 18px;
+    justify-content: center;
+    margin-top: 6px;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  // Above the button on phones, which stays at the bottom of the screen.
+  @media (max-width: 768px) {
+    margin: auto 0 16px;
+    order: 1;
   }
 }
 

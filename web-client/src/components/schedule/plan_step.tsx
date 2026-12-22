@@ -255,7 +255,8 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
                              }}
                              closing={closing} onClose={closeSheet}/>
             )}
-            {registering && schedule && <RegisterSheet schedule={schedule} colorOf={colorOf} closing={closing} onClose={closeSheet}/>}
+            {registering && schedule && <RegisterSheet schedule={schedule} titles={titles} colorOf={colorOf} added={state.registered}
+                                                         onAdded={(registered) => onChange({registered})} closing={closing} onClose={closeSheet}/>}
         </div>
     );
 }
