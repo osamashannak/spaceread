@@ -89,6 +89,20 @@ func validateCourseMaterial(fileName string, contents []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return validateMaterialContents(ext, contents)
+}
+
+// ValidateStoredMaterial applies the current upload rules to a file that is
+// already stored, which may predate them.
+func ValidateStoredMaterial(fileName string, contents []byte) error {
+	if len(contents) == 0 {
+		return fmt.Errorf("file must not be empty")
+	}
+	_, err := validateMaterialContents(strings.ToLower(filepath.Ext(fileName)), contents)
+	return err
+}
+
+func validateMaterialContents(ext string, contents []byte) (string, error) {
 	allowed, ok := allowedCourseMaterialTypes[ext]
 	if !ok {
 		return "", fmt.Errorf("file type is not allowed")

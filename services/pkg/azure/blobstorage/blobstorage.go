@@ -1,11 +1,15 @@
 package blobstorage
 
 import (
+	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/blob"
+	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/bloberror"
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob/sas"
 	"github.com/osamashannak/uaeu-space/services/pkg/utils"
+	"io"
 	"mime"
 	"net"
 	"os"
@@ -13,6 +17,11 @@ import (
 	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
+)
+
+var (
+	ErrObjectNotFound = errors.New("blob not found")
+	ErrObjectTooLarge = errors.New("blob exceeds the size limit")
 )
 
 type BlobStorage struct {
@@ -76,6 +85,40 @@ func (s *BlobStorage) CreateObject(ctx context.Context, name string, contentType
 	)
 
 	return err
+}
+
+// ReadObject returns a blob as a browser would save it: gzip content encoding
+// is removed. maxBytes applies to the decompressed size.
+func (s *BlobStorage) ReadObject(ctx context.Context, name string, maxBytes int64) ([]byte, error) {
+	response, err := s.accountClient.DownloadStream(ctx, s.containerName, name, nil)
+	if err != nil {
+		if bloberror.HasCode(err, bloberror.BlobNotFound) {
+			return nil, ErrObjectNotFound
+		}
+		return nil, fmt.Errorf("download blob: %w", err)
+	}
+	defer response.Body.Close()
+
+	// Go's HTTP transport may already have decompressed the body, in which case
+	// it also removes the Content-Encoding header.
+	var body io.Reader = response.Body
+	if response.ContentEncoding != nil && strings.EqualFold(*response.ContentEncoding, "gzip") {
+		decompressed, err := gzip.NewReader(response.Body)
+		if err != nil {
+			return nil, fmt.Errorf("decompress blob: %w", err)
+		}
+		defer decompressed.Close()
+		body = decompressed
+	}
+
+	contents, err := io.ReadAll(io.LimitReader(body, maxBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read blob: %w", err)
+	}
+	if int64(len(contents)) > maxBytes {
+		return nil, ErrObjectTooLarge
+	}
+	return contents, nil
 }
 
 func (s *BlobStorage) GenerateSASToken(blobName string, ipAddress net.IP, expiresOn time.Time) (string, error) {

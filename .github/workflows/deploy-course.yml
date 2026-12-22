@@ -20,7 +20,6 @@ on:
       - 'services/pkg/server/**'
       - 'services/pkg/snowflake/**'
       - 'services/pkg/utils/**'
-      - 'services/pkg/virustotal/**'
       - 'services/Dockerfile'
       - 'services/go.mod'
       - 'services/go.sum'

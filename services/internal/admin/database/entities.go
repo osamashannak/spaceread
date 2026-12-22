@@ -1027,7 +1027,7 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 			cf.reviewer_user_id,
 			cf.moderation_reason_code,
 			cf.moderation_note,
-			cf.blob_name
+			cf.blob_name,`+courseFileScanColumns+`
 		FROM course.file cf
 		LEFT JOIN course.course c ON c.tag = cf.course_tag
 		WHERE %s
@@ -1040,8 +1040,11 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 
 	files := []v1.AdminCourseFileSummary{}
 	for rows.Next() {
-		var file v1.AdminCourseFileSummary
-		if err := rows.Scan(
+		var (
+			file v1.AdminCourseFileSummary
+			scan courseFileScanRow
+		)
+		if err := rows.Scan(append([]any{
 			&file.ID,
 			&file.Name,
 			&file.Type,
@@ -1059,7 +1062,10 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 			&file.ModerationReasonCode,
 			&file.ModerationNote,
 			&file.BlobName,
-		); err != nil {
+		}, scan.targets()...)...); err != nil {
+			return nil, err
+		}
+		if file.Scan, err = scan.result(); err != nil {
 			return nil, err
 		}
 		file.URL = db.formatCourseFileURL(file.BlobName)

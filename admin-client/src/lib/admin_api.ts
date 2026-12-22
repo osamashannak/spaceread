@@ -162,6 +162,7 @@ export type AdminCourseFileFilters = {
     needs_attention: boolean;
     visible: "any" | "visible" | "hidden";
     reviewed: "any" | "reviewed" | "not_reviewed";
+    scan_status: "any" | AdminCourseFileScanStatus;
     has_session: "any" | "has" | "none";
     has_user: "any" | "has" | "none";
     search: string;
@@ -632,6 +633,17 @@ export type AdminProfessorMatch = {
     name_similarity: number;
 };
 
+export type AdminCourseFileScanStatus = "pending" | "clean" | "suspicious" | "malicious" | "error";
+
+export type AdminCourseFileScan = {
+    status: AdminCourseFileScanStatus;
+    scanned_at?: string;
+    findings: { code: string; message: string; severity: "suspicious" | "malicious" }[];
+    error?: string;
+    sha256?: string;
+    duplicate_count: number;
+};
+
 export type AdminCourseFileSummary = {
     id: string;
     name: string;
@@ -651,6 +663,7 @@ export type AdminCourseFileSummary = {
     moderation_note?: string;
     blob_name: string;
     url?: string;
+    scan: AdminCourseFileScan;
     action_history?: AdminModerationAction[];
 };
 
@@ -1094,6 +1107,13 @@ export async function setCourseFileVisibility(
     return adminFetch<AdminCourseFileDecisionResponse>(`/course-files/${encodeURIComponent(fileId)}/visibility`, {
         method: "POST",
         body: JSON.stringify(body),
+    });
+}
+
+export async function rescanCourseFile(fileId: string) {
+    return adminFetch<AdminCourseFileDecisionResponse>(`/course-files/${encodeURIComponent(fileId)}/rescan`, {
+        method: "POST",
+        body: JSON.stringify({}),
     });
 }
 

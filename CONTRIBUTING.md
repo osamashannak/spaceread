@@ -104,6 +104,20 @@ Use `gofmt` on changed Go files before submitting:
 gofmt -w path\to\file.go
 ```
 
+## Course File Scanning
+
+Uploaded course files start with `scan_status = 'pending'` and can't be approved until `services/cmd/coursescan` marks them `clean`. The command scans pending files once and exits, so it is meant to run on a schedule. It checks each file's structure, scans it with ClamAV and sends it to VirusTotal.
+
+Build the image, which includes ClamAV, with:
+
+```powershell
+docker build -f services/Dockerfile.coursescan services
+```
+
+It needs about 4 GB of memory, the usual `DB_*`, `AZURE_STORAGE_*` and `MATERIALS_CONTAINER` variables, and `VIRUSTOTAL_API_KEY`. `SCAN_MAX_DURATION` (default `2h30m`) limits each run; unfinished files wait for the next one.
+
+Two tests need real services and are skipped unless `TEST_DATABASE_URL` (a migrated, disposable database) or `TEST_CLAMD_ADDRESS` is set.
+
 ## Database Migrations
 
 Database migrations live in `services/migrations/` and are run through the Go helper in `services/cmd/migrate`.
