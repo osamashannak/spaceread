@@ -118,6 +118,24 @@ test('suggestions are ready to take, mixed, and leave out internships', () => {
   assert.deepEqual(suggestionOrder([], null), []);
 });
 
+test('a lab goes with its lecture instead of after it', () => {
+  const courses = { PHYS135: ['Physics Lab I', 1], CHEM115: ['Chemistry Lab', 1], MATH105: ['Calculus I', 3], CHEM113: ['Chemistry', 3], PHYS105: ['Physics I', 3] };
+  const list = Object.keys(courses);
+  const science = { ...degree, groups: [{ title: 'College Requirements', blocks: [{ title: '', hours: 11, courses: list }] }] };
+  const request = {
+    degree: science, catalog: { courses, degrees: [science] }, student: {},
+    offered: { ...offered, courses: list.map((tag) => ({ tag, title: courses[tag][0], credit_hours: courses[tag][1], options: [{ campus: 'Online', open: true, rules: 0 }], prerequisites: { PHYS135: 'PHYS105', CHEM115: 'CHEM113' }[tag] })) },
+  };
+  const suggested = (passed) => suggestionOrder(remainingNeeds({ ...request, passed }), passed).map(({ tag }) => tag);
+  const first = suggested(new Set());
+  assert.deepEqual([...first].sort(), ['CHEM113', 'MATH105', 'PHYS105', 'PHYS135']);
+  assert.equal(first.indexOf('PHYS135'), first.indexOf('PHYS105') + 1);
+  assert.ok(suggested(new Set(['PHYS105'])).includes('PHYS135'));
+  const lab = (passed) => remainingNeeds({ ...request, passed: new Set(passed) })[0].courses.find(({ tag }) => tag === 'PHYS135');
+  assert.deepEqual([lab([]).missing, lab([]).together], [[], ['PHYS105']]);
+  assert.deepEqual(lab(['PHYS105']).together, []);
+});
+
 test('required lists with a few alternatives still count as required', () => {
   const engineering = { ...degree, groups: [{ title: 'College Requirements', blocks: [block('', 9, 'PRVT113', 'PRVT214', 'PRVT302', 'PUBL401')] }] };
   const list = (passed) => remainingNeeds({ degree: engineering, catalog, offered, student: {}, passed: new Set(passed) });

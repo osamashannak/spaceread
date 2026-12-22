@@ -17,17 +17,15 @@
 }
 
 .bar {
-  align-items: baseline;
+  align-items: center;
   background-color: var(--color-action);
   border-radius: 20px;
   color: #fff;
   display: flex;
-  flex-wrap: wrap;
   font-size: 15px;
   font-weight: 700;
-  gap: 8px 20px;
-  justify-content: space-between;
-  padding: 10px 18px 16px;
+  gap: 16px;
+  padding: 10px 20px;
 
   strong {
     font-size: 32px;
@@ -35,33 +33,14 @@
     letter-spacing: -0.03em;
     line-height: 1.1;
   }
-
-  // The number of credits on one side, what's left on the other, and the way there in between.
-  @media (min-width: 1200px) {
-    align-items: center;
-    flex-wrap: nowrap;
-    padding: 12px 24px 14px;
-
-    strong {
-      font-size: 40px;
-    }
-
-    .left {
-      order: 1;
-    }
-  }
 }
 
 .meter {
   background-color: rgba(0, 0, 0, 0.22);
   border-radius: 9999px;
-  flex: 1 0 100%;
+  flex: 1;
   height: 14px;
   overflow: hidden;
-
-  @media (min-width: 1200px) {
-    flex: 1;
-  }
 
   span {
     background-color: #ffcb2e;

@@ -1,4 +1,18 @@
 /**
+ * Lectures that go with a lab in the same semester. The class schedule calls
+ * them prerequisites, but UAEU's course catalog lists them as corequisites. Not
+ * every lab is like that (CHEM115 comes after its lecture), so only add labs
+ * that were looked up: https://www.uaeu.ac.ae/en/catalog/courses/
+ */
+export const COREQUISITES: Record<string, string[]> = {
+    CHEM175: ["CHEM111"],
+    PHYS135: ["PHYS105"],
+    PHYS140: ["PHYS110"],
+    PHYS205: ["PHYS235"],
+    PHYS210: ["PHYS220", "PHYS250"],
+};
+
+/**
  * Finds what is missing from a prerequisite expression such as
  * "(MATH105|MATH115)&PHYS105". Each entry is a list of courses where any one is
  * enough. Requirements that can't be checked, written "?", count as met.

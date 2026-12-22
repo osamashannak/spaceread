@@ -5,10 +5,11 @@ import Emoji from "./emoji.tsx";
 import {creditLoadNote} from "../../lib/schedule/eligibility.ts";
 import {plural} from "../../lib/schedule/format.ts";
 
-// Most courses are 3 credits, so that is one course at a time. UAEU's limit is 22.
-const STEP = 3;
+// What most courses are worth. Labs are often 1 credit, so any number can be a goal.
+const COURSE = 3;
 const LOWEST = 3;
-const HIGHEST = 21;
+// The most that UAEU allows.
+const HIGHEST = 22;
 
 type CreditGoalProps = {
     goal: number;
@@ -32,9 +33,9 @@ export default function CreditGoal({goal, picked, selected, colorOf, canFill, bu
     return (
         <section className={styles.card} aria-label="Credits">
             <div className={styles.picker}>
-                <button type="button" aria-label="Fewer credits" disabled={goal <= LOWEST} onClick={() => onGoal(goal - STEP)}>−</button>
+                <button type="button" aria-label="Fewer credits" disabled={goal <= LOWEST} onClick={() => onGoal(goal - 1)}>−</button>
                 <p aria-live="polite"><strong key={goal}>{goal}</strong> credits</p>
-                <button type="button" aria-label="More credits" disabled={goal >= HIGHEST} onClick={() => onGoal(goal + STEP)}>+</button>
+                <button type="button" aria-label="More credits" disabled={goal >= HIGHEST} onClick={() => onGoal(goal + 1)}>+</button>
             </div>
             <p className={styles.load}>{load && `${load === "below_normal" ? "Under 12" : "Over 19"} usually needs approval`}</p>
 
@@ -46,7 +47,7 @@ export default function CreditGoal({goal, picked, selected, colorOf, canFill, bu
                         </button>
                     </li>
                 ))}
-                {Array.from({length: Math.max(0, Math.ceil(left / STEP))}, (_, i) => <li key={i} aria-hidden="true"/>)}
+                {Array.from({length: Math.max(0, Math.ceil(left / COURSE))}, (_, i) => <li key={i} aria-hidden="true"/>)}
             </ul>
 
             {left > 0 && canFill ? (
@@ -56,7 +57,7 @@ export default function CreditGoal({goal, picked, selected, colorOf, canFill, bu
                 </button>
             ) : (
                 <p className={styles.done}>
-                    {left > 0 ? `${plural(left, "credit")} to go` : -left < STEP
+                    {left > 0 ? `${plural(left, "credit")} to go` : -left < COURSE
                         ? <><Emoji code="1f389" size={24}/> <span><AnimatedNumber value={picked}/> credits, you're set!</span></>
                         : `You picked ${-left} more than that`}
                 </p>

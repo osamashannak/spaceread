@@ -69,7 +69,7 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
     const colorOf = useMemo(() => courseColors(selected, state.colors), [selected, state.colors]);
     const passed = useMemo(() => state.passed && new Set(state.passed), [state.passed]);
     const needs = useMemo(() => remainingNeeds({degree, catalog, offered, student, passed}), [degree, catalog, offered, student, passed]);
-    const suggestions = useMemo(() => suggestionOrder(needs, passed).map(({tag}) => tag), [needs, passed]);
+    const suggestions = useMemo(() => suggestionOrder(needs, passed), [needs, passed]);
     const hoursOf = (courses: string[]) => courses.reduce((sum, tag) => sum + (creditsByTag.get(tag) ?? 0), 0);
 
     useEffect(() => {
@@ -127,12 +127,12 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
 
     /** Adds suggested courses that fit, up to the credit hours. Undefined when their times can't be loaded. */
     const addFitting = async (courses: string[], goal: number, skip?: ReadonlySet<string>) => {
-        const candidates = suggestions.filter((tag) => !courses.includes(tag) && !skip?.has(tag));
+        const candidates = suggestions.filter(({tag}) => !courses.includes(tag) && !skip?.has(tag));
         let picked = courses;
         // A fuller semester can take more candidates than the API sends at once.
         for (let from = 0; from < candidates.length && hoursOf(picked) < goal && picked.length < MAX_COURSES; from += MAX_COURSES) {
             const batch = candidates.slice(from, from + MAX_COURSES);
-            const [own, sections] = await Promise.all([picked, batch].map((tags) => getScheduleSections(offered.term, tags)));
+            const [own, sections] = await Promise.all([picked, batch.map(({tag}) => tag)].map((tags) => getScheduleSections(offered.term, tags)));
             if (!own || !sections) {
                 return undefined;
             }

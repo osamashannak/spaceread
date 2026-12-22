@@ -1,7 +1,7 @@
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 import type {ScheduleCatalogAPI, ScheduleCourseAPI} from "../../typed/schedule.ts";
 import {describeYears, likelyRestriction, reservedCampus, type Student} from "./eligibility.ts";
-import {missingPrerequisites} from "./prerequisites.ts";
+import {COREQUISITES, missingPrerequisites} from "./prerequisites.ts";
 
 export interface OfferedCourse {
     tag: string;
@@ -15,6 +15,8 @@ export interface OfferedCourse {
     list?: string;
     /** What the student hasn't passed yet. In each list, any one course is enough. */
     missing: string[][];
+    /** Lectures to take in the same semester, unless they were passed before. */
+    together: string[];
 }
 
 export interface NeedSection {
@@ -122,6 +124,7 @@ export function describeOffered(
     if (!options.length) {
         return null;
     }
+    const lectures = COREQUISITES[course.tag] ?? [];
     const allowed = options.filter(({restriction}) => !restriction);
     const restriction = allowed.length ? null : options[0].restriction;
     return {
@@ -131,7 +134,8 @@ export function describeOffered(
         open: (allowed.length ? allowed : options).some(({open}) => open),
         restriction,
         years: restriction === "year" ? describeYears(options[0].section) : undefined,
-        missing: passed ? missingPrerequisites(course.prerequisites, passed) : [],
+        missing: passed ? missingPrerequisites(course.prerequisites, new Set([...passed, ...lectures])) : [],
+        together: lectures.filter((tag) => !passed?.has(tag)),
     };
 }
 
@@ -178,7 +182,18 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
     }
     const nextLevel = 1 + Math.max(0, ...Array.from(passed ?? [], courseLevel));
     const tooEarly = (course: OfferedCourse) => passed !== null && courseLevel(course.tag) > nextLevel;
-    return [...order.filter((course) => !tooEarly(course)), ...order.filter(tooEarly)];
+    const sorted = [...order.filter((course) => !tooEarly(course)), ...order.filter(tooEarly)];
+
+    // A lab comes right after its lecture, or not at all.
+    const labs = sorted.filter(({together}) => together.length);
+    const rest = sorted.filter(({together}) => !together.length);
+    for (const lab of labs) {
+        const lectures = lab.together.map((tag) => rest.findIndex((course) => course.tag === tag));
+        if (!lectures.includes(-1)) {
+            rest.splice(Math.max(...lectures) + 1, 0, lab);
+        }
+    }
+    return rest;
 }
 
 // Students arrange these with their department, and some take a whole semester.
