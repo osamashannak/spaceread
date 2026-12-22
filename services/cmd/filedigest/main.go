@@ -20,7 +20,7 @@ import (
 type config struct {
 	Database database.Config
 	To       string `env:"DIGEST_EMAIL_TO, required"`
-	From     string `env:"DIGEST_EMAIL_FROM, default=SpaceRead <noreply@auth.spaceread.net>"`
+	From     string `env:"DIGEST_EMAIL_FROM, default=SpaceRead <noreply@spaceread.net>"`
 	Region   string `env:"DIGEST_AWS_REGION, required"`
 	RoleARN  string `env:"DIGEST_AWS_ROLE_ARN, required"`
 	Audience string `env:"DIGEST_AWS_AUDIENCE, default=spaceread-ses"`
