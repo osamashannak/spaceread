@@ -20,6 +20,19 @@ export function canPreviewCourseFile(type: string) {
     return PREVIEWABLE_TYPES.has(type.split(";", 1)[0].trim().toLowerCase());
 }
 
+const OFFICE_TYPES = new Set([
+    "application/msword",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+]);
+
+/** Office files are shown as PDF copies made by the preview job. */
+export function isOfficeFile(type: string) {
+    return OFFICE_TYPES.has(type.split(";", 1)[0].trim().toLowerCase());
+}
+
 type Mode = "preview" | "download";
 
 /** Call this directly from a click or key press, or the browser may block the new tab. */

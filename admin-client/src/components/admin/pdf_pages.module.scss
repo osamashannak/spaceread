@@ -19,6 +19,25 @@
   }
 }
 
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+  width: 100%;
+
+  .page {
+    cursor: pointer;
+    margin: 0;
+    scroll-margin: 16px;
+
+    &[aria-current] {
+      outline: 4px solid hsl(var(--ring));
+      outline-offset: 2px;
+    }
+  }
+}
+
 .number,
 .failed {
   font-size: 12px;

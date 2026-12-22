@@ -661,6 +661,22 @@ type AdminCourseFileScan struct {
 	// waiting for review.
 	CopyCount       int `json:"copy_count"`
 	PublicCopyCount int `json:"public_copy_count"`
+	// Preview is missing until the preview job has handled the file.
+	Preview *AdminCourseFilePreview `json:"preview,omitempty"`
+}
+
+type AdminCourseFilePreview struct {
+	Status string `json:"status"`
+	// Converted means a PDF copy is available from the preview endpoint.
+	Converted  bool                           `json:"converted"`
+	Hidden     []AdminCourseFileHiddenContent `json:"hidden"`
+	MoreHidden int                            `json:"more_hidden,omitempty"`
+}
+
+type AdminCourseFileHiddenContent struct {
+	Kind string `json:"kind"`
+	Page int    `json:"page,omitempty"`
+	Text string `json:"text,omitempty"`
 }
 
 type AdminCourseFileScanFinding struct {

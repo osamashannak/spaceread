@@ -106,6 +106,11 @@ func realMain(ctx context.Context) error {
 		return fmt.Errorf("blobstorage.New materials: %w", err)
 	}
 
+	previewStorage, err := blobstorage.New(cfg.Azure.PreviewsContainer)
+	if err != nil {
+		return fmt.Errorf("blobstorage.New previews: %w", err)
+	}
+
 	adminStore := adminDB.New(db,
 		adminDB.WithAttachmentURLFormatter(func(blobName string) string {
 			return blobStorage.FormatSASURL(blobName, "")
@@ -122,7 +127,7 @@ func realMain(ctx context.Context) error {
 
 	logger.Info("setting up admin server")
 
-	adminServer, err := admin.NewServer(adminStore, gatewayClient, materialStorage)
+	adminServer, err := admin.NewServer(adminStore, gatewayClient, materialStorage, previewStorage)
 	if err != nil {
 		return fmt.Errorf("admin.NewServer: %w", err)
 	}

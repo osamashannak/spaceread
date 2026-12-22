@@ -645,6 +645,16 @@ export type AdminCourseFileScan = {
     /** Identical uploads in the same course that are public or waiting for review. */
     copy_count: number;
     public_copy_count: number;
+    /** Missing until the preview job has handled the file. */
+    preview?: AdminCourseFilePreview;
+};
+
+export type AdminCourseFilePreview = {
+    status: "ready" | "failed";
+    /** A PDF copy is available from getAdminCourseFilePreview. */
+    converted: boolean;
+    hidden: { kind: string; page?: number; text?: string }[];
+    more_hidden?: number;
 };
 
 export type AdminCourseFileReport = {
@@ -1060,6 +1070,12 @@ export async function getAdminCourseFileLink(fileId: string, mode: "preview" | "
 
 export async function getAdminCourseFileContent(fileId: string) {
     const response = await adminRequest(`/course-files/${encodeURIComponent(fileId)}/content`);
+    return response.arrayBuffer();
+}
+
+/** The PDF copy of an Office file. */
+export async function getAdminCourseFilePreview(fileId: string) {
+    const response = await adminRequest(`/course-files/${encodeURIComponent(fileId)}/preview`);
     return response.arrayBuffer();
 }
 

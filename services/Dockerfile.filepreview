@@ -1,0 +1,27 @@
+FROM docker.io/library/golang:1.23-alpine AS builder
+
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOARCH=amd64
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN go build -o bin/filepreview ./cmd/filepreview
+
+FROM docker.io/library/debian:trixie-slim
+
+# The fonts stand in for the ones in Office, and cover Arabic, symbols and emoji.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui poppler-utils \
+        fonts-noto-core fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
+        fonts-opensymbol fonts-droid-fallback fonts-noto-color-emoji ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/bin/filepreview /app/filepreview
+
+# Starts as root so it can run LibreOffice as a user with no network or secrets.
+ENTRYPOINT ["/app/filepreview"]

@@ -9,6 +9,7 @@ on:
       - 'services/internal/admin/**'
       - 'services/internal/api/v1/admin_types.go'
       - 'services/internal/api/v1/error_types.go'
+      - 'services/internal/filepreview/**'
       - 'services/internal/middleware/**'
       - 'services/pkg/authsession/**'
       - 'services/pkg/azure/blobstorage/**'
