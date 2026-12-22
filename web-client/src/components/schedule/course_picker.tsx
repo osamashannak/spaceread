@@ -1,6 +1,7 @@
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useMemo, useState} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import colors from "../../styles/components/schedule/colors.module.scss";
+import Collapse from "./collapse.tsx";
 import CreditGoal from "./credit_goal.tsx";
 import Emoji from "./emoji.tsx";
 import MiniWeek from "./mini_week.tsx";
@@ -41,13 +42,6 @@ type CoursePickerProps = {
 export default function CoursePicker(props: CoursePickerProps) {
     const {term, offered, student, passed, needs, selected, colorOf, credits, creditHours, schedule, conflict} = props;
     const [query, setQuery] = useState("");
-    const chips = useRef<HTMLUListElement>(null);
-
-    // The newest course is at the end, which can be out of sight on phones.
-    useEffect(() => {
-        // Newer browsers return a promise here, which React would mistake for a cleanup function.
-        chips.current?.scrollTo?.({left: chips.current.scrollWidth, behavior: "smooth"});
-    }, [selected.length]);
 
     const searchIndex = useMemo(
         () => createSearchIndex(offered.courses.map(({tag, title}) => ({tag, name: title})), "course"),
@@ -70,20 +64,9 @@ export default function CoursePicker(props: CoursePickerProps) {
                 <button type="button" className={styles.clearButton} disabled={!selected.length} onClick={props.onClear}>Clear all</button>
             </div>
 
-            {props.canFill && (
-                <CreditGoal goal={credits} picked={creditHours} busy={props.filling} onGoal={props.onCredits} onFill={props.onFill}/>
-            )}
-            {props.notice && <p className={styles.notice} role="status">{props.notice}</p>}
-            <ul ref={chips} className={styles.chips} aria-label="Your courses">
-                {selected.map((tag) => (
-                    <li key={tag}>
-                        <button type="button" className={`${styles.chip} ${colors.course}`} data-color={colorOf[tag]}
-                                aria-label={`Remove ${tag}`} onClick={() => props.onToggle(tag)}>
-                            {tag} <span aria-hidden="true">✕</span>
-                        </button>
-                    </li>
-                ))}
-            </ul>
+            <CreditGoal goal={credits} picked={creditHours} selected={selected} colorOf={colorOf} canFill={props.canFill} busy={props.filling}
+                        onGoal={props.onCredits} onFill={props.onFill} onRemove={props.onToggle}/>
+            <Collapse open={Boolean(props.notice)}><p className={styles.notice} role="status">{props.notice}</p></Collapse>
 
             <label className={styles.search}>
                 <Emoji code="1f50d"/>

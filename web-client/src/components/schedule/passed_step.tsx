@@ -1,5 +1,6 @@
 import {useMemo} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
+import card from "../../styles/components/schedule/credit_goal.module.scss";
 import AnimatedNumber from "./animated_number.tsx";
 import {courseLevel} from "../../lib/schedule/needs.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
@@ -34,37 +35,47 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
 
     return (
         <section className={styles.panel}>
-            <h2 className={styles.heading}>What's done already?</h2>
-            <p className={styles.intro}>Tap what you passed or are taking now.</p>
+            <div className={styles.side}>
+                <h2 className={styles.heading}>What's done already?</h2>
+                <p className={styles.intro}>Tap what you passed or are taking now.</p>
+                <div className={`${card.card} ${styles.wideOnly}`}>
+                    <p className={card.total}><strong><AnimatedNumber value={creditHours}/></strong> of {degree.credits} credits</p>
+                    <div className={card.meter}><span style={{width: `${Math.min(100, creditHours / degree.credits * 100)}%`}}/></div>
+                </div>
+            </div>
 
-            {groups.map(({title, open, courses}) => {
-                const count = courses.filter((tag) => done.has(tag)).length;
-                const all = count === courses.length;
-                return (
-                    <details key={title} className={styles.group} open={open}>
-                        <summary>{title}<span className={styles.count} data-active={count > 0}>{count}/{courses.length}</span></summary>
-                        <div className={styles.pills}>
-                            {courses.length > 1 && (
-                                <button type="button" className={styles.allPill} onClick={() => toggle(courses, !all)}>
-                                    {all ? "Clear" : "All of these"}
-                                </button>
-                            )}
-                            {courses.map((tag) => (
-                                <button key={tag} type="button" className={styles.donePill} aria-pressed={done.has(tag)}
-                                        onClick={() => toggle([tag], !done.has(tag))}>
-                                    {catalog.courses[tag][0] || tag} <small>{tag}</small>
-                                </button>
-                            ))}
-                        </div>
-                    </details>
-                );
-            })}
+            <div className={styles.content}>
+                {groups.map(({title, open, courses}) => {
+                    const count = courses.filter((tag) => done.has(tag)).length;
+                    const all = count === courses.length;
+                    return (
+                        <details key={title} className={styles.group} open={open}>
+                            <summary>{title}<span className={styles.count} data-active={count > 0}>{count}/{courses.length}</span></summary>
+                            <div className={styles.pills}>
+                                {courses.length > 1 && (
+                                    <button type="button" className={styles.allPill} onClick={() => toggle(courses, !all)}>
+                                        {all ? "Clear" : "All of these"}
+                                    </button>
+                                )}
+                                {courses.map((tag) => (
+                                    <button key={tag} type="button" className={styles.donePill} aria-pressed={done.has(tag)}
+                                            onClick={() => toggle([tag], !done.has(tag))}>
+                                        {catalog.courses[tag][0] || tag} <small>{tag}</small>
+                                    </button>
+                                ))}
+                            </div>
+                        </details>
+                    );
+                })}
 
-            <div className={styles.tray}>
-                <button type="button" className={styles.primaryButton} onClick={onNext}>
-                    {listed.length ? <><AnimatedNumber value={creditHours}/> credits done, next</> : "Nothing yet, next"}
-                </button>
-                <button type="button" className={styles.linkButton} onClick={onSkip}>Skip this</button>
+                <div className={styles.tray}>
+                    <button type="button" className={styles.primaryButton} onClick={onNext}>
+                        {listed.length ? (
+                            <><span className={styles.phoneOnly}><AnimatedNumber value={creditHours}/> credits done, next</span><span className={styles.wideOnly}>Next</span></>
+                        ) : "Nothing yet, next"}
+                    </button>
+                    <button type="button" className={styles.linkButton} onClick={onSkip}>Skip this</button>
+                </div>
             </div>
         </section>
     );

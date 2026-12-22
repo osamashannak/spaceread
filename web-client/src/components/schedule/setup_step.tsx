@@ -43,19 +43,21 @@ export default function SetupStep({term, degrees, state, onChange, onNext}: Setu
 
     return (
         <section className={styles.panel}>
-            <h2 className={styles.heading}>Let's build your {term}</h2>
-
-            <div className={styles.pair} role="group" aria-label="I'm a">
-                {STUDENTS.map(({campus, label, emoji}) => (
-                    <button key={campus} type="button" className={styles.bigTile} aria-pressed={state.campus === campus}
-                            onClick={() => onChange({campus})}>
-                        <Emoji code={emoji} size={48}/>{label}
-                    </button>
-                ))}
+            <div className={styles.side}>
+                <h2 className={styles.heading}>Let's build your {term}</h2>
+                <div className={styles.pair} role="group" aria-label="I'm a">
+                    {STUDENTS.map(({campus, label, emoji}) => (
+                        <button key={campus} type="button" className={styles.bigTile} aria-pressed={state.campus === campus}
+                                onClick={() => onChange({campus})}>
+                            <Emoji code={emoji} size={48}/>{label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
-            {state.campus && (
-                <div className={styles.reveal}>
+            <div className={styles.content}>
+                {/* Phones ask one thing at a time. */}
+                <div className={styles.reveal} data-next={!state.campus}>
                     <h3 className={styles.question}>What do you study?</h3>
                     {chosen ? (
                         <button type="button" className={styles.chosen} data-active="true" onClick={() => pickCollege(undefined)}>
@@ -79,10 +81,10 @@ export default function SetupStep({term, degrees, state, onChange, onNext}: Setu
                         </div>
                     )}
                 </div>
-            )}
 
-            <div className={styles.tray}>
-                <button type="button" className={styles.primaryButton} disabled={!state.campus || !state.degree} onClick={onNext}>Let's go</button>
+                <div className={styles.tray}>
+                    <button type="button" className={styles.primaryButton} disabled={!state.campus || !state.degree} onClick={onNext}>Let's go</button>
+                </div>
             </div>
         </section>
     );

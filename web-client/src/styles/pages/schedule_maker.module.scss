@@ -25,14 +25,12 @@ $blue-edge: #034a70;
     padding: 16px 0 24px;
   }
 
-  // Room for the courses and the week next to each other. Same width as WIDE_SCREEN.
+  // Room for two columns, which every step keeps so nothing shifts between them. Same width as WIDE_SCREEN.
   @media (min-width: 1200px) {
-    &:has(.plan) {
-      max-width: 1000px;
+    max-width: 1000px;
 
-      .pageTitle > * {
-        width: 1000px;
-      }
+    .pageTitle > * {
+      width: 1000px;
     }
   }
 
@@ -113,8 +111,9 @@ $blue-edge: #034a70;
   margin-left: -8px;
   width: 40px;
 
+  // Stays in place on the first step, so the bar keeps its width.
   &:disabled {
-    display: none;
+    opacity: 0.25;
   }
 }
 
@@ -146,8 +145,60 @@ $blue-edge: #034a70;
   padding: 10px 16px 0;
 }
 
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wideOnly {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .panel {
+    flex-direction: row;
+    padding: 0;
+  }
+
+  // What to do stays in sight, next to a longer list of answers.
+  .side {
+    align-self: flex-start;
+    position: sticky;
+    top: 60px;
+  }
+
+  .side,
+  .pickerPane {
+    flex: 0 0 400px;
+  }
+
+  .side,
+  .content {
+    padding: 10px 16px 0;
+  }
+
+  // Tall enough that the button stays put while a major is being picked.
+  .content {
+    min-height: 526px;
+
+    > .group:first-child {
+      margin-top: 0;
+    }
+  }
+
+  .wideOnly {
+    display: block;
+  }
+
+  .planner .phoneOnly {
+    display: none;
+  }
+}
+
 // Keeps the last line clear of the fade above the buttons.
-.panel,
+.content,
 .pickerPane,
 .weekPane {
   > :has(+ .tray) {
@@ -167,6 +218,28 @@ $blue-edge: #034a70;
   animation: rise 0.35s chunky.$ease;
 }
 
+.reveal {
+  @media (max-width: 1199px) {
+    &[data-next="true"] {
+      display: none;
+    }
+  }
+
+  // The heading of its column, as tall as the one next to it so the buttons line up.
+  @media (min-width: 1200px) {
+    animation: none;
+
+    > .question {
+      align-items: flex-start;
+      font-size: 28px;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin: 0 0 18px;
+      min-height: 64px;
+    }
+  }
+}
+
 .plan {
   display: flex;
   flex: 1;
@@ -184,10 +257,6 @@ $blue-edge: #034a70;
   }
 
   @media (min-width: 1200px) {
-    .pickerPane {
-      flex: 0 0 400px;
-    }
-
     .weekPane {
       align-self: flex-start;
       // Always fits the window, next to a much longer list of courses.
@@ -196,10 +265,6 @@ $blue-edge: #034a70;
       overscroll-behavior: contain;
       position: sticky;
       top: 60px;
-    }
-
-    .phoneOnly {
-      display: none;
     }
   }
 }
@@ -613,50 +678,6 @@ $blue-edge: #034a70;
   line-height: 1.4;
   margin: -4px 0 16px;
   text-align: center;
-}
-
-.chips {
-  align-items: center;
-  display: flex;
-  flex-shrink: 0;
-  gap: 10px 7px;
-  list-style: none;
-  // Keeps its place while empty, so the courses below don't move when one is picked.
-  margin: 0 -16px 14px;
-  min-height: 41px;
-  overflow-x: auto;
-  padding: 0 16px 4px;
-  scrollbar-width: none;
-
-  @media (min-width: 1200px) {
-    align-content: flex-start;
-    flex-wrap: wrap;
-    min-height: 88px;
-    overflow: visible;
-  }
-
-  li {
-    animation: pop 0.25s chunky.$ease;
-  }
-}
-
-.chip {
-  background-color: var(--solid);
-  border: 0;
-  border-radius: 11px;
-  box-shadow: 0 3px 0 var(--edge);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-  min-height: 34px;
-  padding: 0 11px;
-  white-space: nowrap;
-  @include chunky.press(3px);
-
-  span {
-    font-size: 11px;
-    margin-left: 3px;
-  }
 }
 
 .titleRow {

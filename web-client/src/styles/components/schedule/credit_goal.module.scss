@@ -45,15 +45,69 @@
 .load {
   font-size: 13px;
   font-weight: 600;
-  margin-top: 8px;
-  min-height: 19px;
+  line-height: 18px;
+  margin: 2px 0 9px;
+  min-height: 18px;
+}
+
+// One for each course. They're already there while empty, so nothing moves when one is picked.
+.slots {
+  display: grid;
+  gap: 11px 8px;
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+  margin-bottom: 18px;
+
+  li {
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 11px;
+    height: 36px;
+    min-width: 0;
+  }
+
+  button {
+    animation: pop 0.25s chunky.$ease;
+    background-color: var(--solid);
+    border: 2px solid #fff;
+    border-radius: inherit;
+    box-shadow: 0 3px 0 var(--edge);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    height: 100%;
+    padding: 0;
+    white-space: nowrap;
+    width: 100%;
+    @include chunky.press(3px);
+
+    @media (max-width: 360px) {
+      font-size: 11px;
+    }
+  }
+
+  span {
+    font-size: 11px;
+  }
+}
+
+.total {
+  font-size: 15px;
+  font-weight: 700;
+
+  strong {
+    display: block;
+    font-size: 60px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
 }
 
 .meter {
   background-color: rgba(0, 0, 0, 0.22);
   border-radius: 9999px;
   height: 14px;
-  margin: 16px 0;
+  margin-top: 16px;
   overflow: hidden;
 
   span {
@@ -107,6 +161,13 @@
 }
 
 @keyframes bump {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes pop {
   from {
     opacity: 0;
     transform: scale(0.9);
