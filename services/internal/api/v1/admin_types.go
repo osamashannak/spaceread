@@ -632,7 +632,25 @@ type AdminCourseFileSummary struct {
 	ModerationNote       *string                 `json:"moderation_note,omitempty"`
 	BlobName             string                  `json:"blob_name"`
 	URL                  string                  `json:"url,omitempty"`
+	Scan                 AdminCourseFileScan     `json:"scan"`
 	ActionHistory        []AdminModerationAction `json:"action_history,omitempty"`
+}
+
+// AdminCourseFileScan is the result of the malware scan. Only files with
+// status "clean" can be approved.
+type AdminCourseFileScan struct {
+	Status         string                       `json:"status"`
+	ScannedAt      *time.Time                   `json:"scanned_at,omitempty"`
+	Findings       []AdminCourseFileScanFinding `json:"findings"`
+	Error          string                       `json:"error,omitempty"`
+	SHA256         *string                      `json:"sha256,omitempty"`
+	DuplicateCount int                          `json:"duplicate_count"`
+}
+
+type AdminCourseFileScanFinding struct {
+	Code     string `json:"code"`
+	Message  string `json:"message"`
+	Severity string `json:"severity"`
 }
 
 type AdminSessionDetailResponse struct {

@@ -1,0 +1,181 @@
+package database
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strconv"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/osamashannak/uaeu-space/services/internal/coursescan"
+	"github.com/osamashannak/uaeu-space/services/pkg/database"
+	"github.com/osamashannak/uaeu-space/services/pkg/virustotal"
+)
+
+type ScanDB struct {
+	db *database.DB
+}
+
+func New(db *database.DB) *ScanDB {
+	return &ScanDB{db: db}
+}
+
+// UnscannedFiles puts public files first, then the review queue, then files
+// that were already rejected. Files that failed before go last.
+func (db *ScanDB) UnscannedFiles(ctx context.Context) ([]coursescan.File, error) {
+	return db.listFiles(ctx, `
+		SELECT id, name, blob_name, '', NULL::text
+		FROM course.file
+		WHERE scan_status = 'pending' AND vt_analysis_id IS NULL
+		ORDER BY scan_attempts, visible DESC, reviewed, created_at DESC`)
+}
+
+func (db *ScanDB) AwaitingAnalysis(ctx context.Context) ([]coursescan.File, error) {
+	return db.listFiles(ctx, `
+		SELECT id, name, blob_name, vt_analysis_id, scan_report::text
+		FROM course.file
+		WHERE scan_status = 'pending' AND vt_analysis_id IS NOT NULL
+		ORDER BY visible DESC, reviewed, created_at DESC`)
+}
+
+func (db *ScanDB) listFiles(ctx context.Context, query string) ([]coursescan.File, error) {
+	rows, err := db.db.Pool.Query(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (coursescan.File, error) {
+		var (
+			file   coursescan.File
+			report *string
+		)
+		if err := row.Scan(&file.ID, &file.Name, &file.BlobName, &file.AnalysisID, &report); err != nil {
+			return file, err
+		}
+		if report != nil {
+			if err := json.Unmarshal([]byte(*report), &file.Report); err != nil {
+				return file, err
+			}
+		}
+		return file, nil
+	})
+}
+
+// FindCopy prefers a finished result over an analysis that is still running.
+// Old results are ignored because detection improves over time.
+func (db *ScanDB) FindCopy(ctx context.Context, fileID int64, sha256 string) (*coursescan.Copy, error) {
+	var (
+		analysisID *string
+		stats      *string
+	)
+	err := db.db.Pool.QueryRow(ctx, `
+		SELECT vt_analysis_id, vt_report::text
+		FROM course.file
+		WHERE sha256 = $1
+		  AND id <> $2
+		  AND (
+			(scan_status IN ('clean', 'suspicious', 'malicious') AND vt_report IS NOT NULL
+				AND scanned_at > now() - interval '30 days')
+			OR (scan_status = 'pending' AND vt_analysis_id IS NOT NULL)
+		  )
+		ORDER BY (scan_status <> 'pending') DESC, scanned_at DESC NULLS LAST
+		LIMIT 1`, sha256, fileID).Scan(&analysisID, &stats)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	result := &coursescan.Copy{}
+	if stats != nil {
+		result.VirusTotal = &virustotal.Stats{}
+		if err := json.Unmarshal([]byte(*stats), result.VirusTotal); err != nil {
+			return nil, err
+		}
+	} else if analysisID != nil {
+		result.AnalysisID = *analysisID
+	}
+	return result, nil
+}
+
+func (db *ScanDB) SaveHash(ctx context.Context, fileID int64, sha256 string) error {
+	_, err := db.db.Pool.Exec(ctx, `UPDATE course.file SET sha256 = $2 WHERE id = $1`, fileID, sha256)
+	return err
+}
+
+func (db *ScanDB) SaveAnalysis(ctx context.Context, fileID int64, analysisID string, report coursescan.Report) error {
+	encoded, err := json.Marshal(report)
+	if err != nil {
+		return err
+	}
+	// Clear old VirusTotal results so a rescan can't be mistaken for a finished one.
+	_, err = db.db.Pool.Exec(ctx, `
+		UPDATE course.file
+		SET vt_analysis_id = $2, scan_report = $3::jsonb, vt_report = NULL
+		WHERE id = $1`, fileID, analysisID, string(encoded))
+	return err
+}
+
+// SaveResult also takes down a public file that turns out to be malicious and
+// puts it back in the review queue.
+func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursescan.Result) error {
+	report, err := json.Marshal(result.Report)
+	if err != nil {
+		return err
+	}
+	var stats *string
+	if result.VirusTotal != nil {
+		encoded, err := json.Marshal(result.VirusTotal)
+		if err != nil {
+			return err
+		}
+		text := string(encoded)
+		stats = &text
+	}
+
+	return pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			UPDATE course.file
+			SET scan_status = $2,
+				scan_report = $3::jsonb,
+				vt_report = $4::json,
+				vt_analysis_id = NULL,
+				scan_attempts = 0,
+				scanned_at = now()
+			WHERE id = $1`, fileID, result.Status, string(report), stats); err != nil {
+			return err
+		}
+		if result.Status != coursescan.StatusMalicious {
+			return nil
+		}
+
+		hidden, err := tx.Exec(ctx, `
+			UPDATE course.file SET visible = false, reviewed = false WHERE id = $1 AND visible`, fileID)
+		if err != nil || hidden.RowsAffected() == 0 {
+			return err
+		}
+		_, err = tx.Exec(ctx, `
+			INSERT INTO moderation.action_log (target_type, target_id, action, note, previous_state, next_state)
+			VALUES ('course_file', $1, 'hide', 'Hidden automatically: the malware scan flagged this file.',
+				'{"visible": true}'::jsonb, '{"visible": false, "reviewed": false}'::jsonb)`,
+			strconv.FormatInt(fileID, 10))
+		return err
+	})
+}
+
+func (db *ScanDB) SaveFailure(ctx context.Context, fileID int64, reason string, maxAttempts int) error {
+	report, err := json.Marshal(coursescan.Report{Error: reason})
+	if err != nil {
+		return err
+	}
+	_, err = db.db.Pool.Exec(ctx, `
+		UPDATE course.file
+		SET scan_attempts = scan_attempts + 1,
+			scan_status = CASE WHEN scan_attempts + 1 >= $2 THEN 'error' ELSE 'pending' END,
+			scanned_at = CASE WHEN scan_attempts + 1 >= $2 THEN now() ELSE scanned_at END,
+			scan_report = $3::jsonb,
+			vt_report = NULL,
+			vt_analysis_id = NULL
+		WHERE id = $1`, fileID, maxAttempts, string(report))
+	return err
+}

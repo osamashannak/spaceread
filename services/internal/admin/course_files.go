@@ -28,6 +28,7 @@ func (s *Server) ListCourseFiles() http.Handler {
 			NeedsAttention:       parseBoolQuery(r, "needs_attention", true),
 			Visible:              parseBoolChoiceQuery(r, "visible", "visible", "hidden"),
 			Reviewed:             parseBoolChoiceQuery(r, "reviewed", "reviewed", "not_reviewed"),
+			ScanStatus:           parseChoiceQuery(r, "scan_status", "any", "any", "pending", "clean", "suspicious", "malicious", "error"),
 			HasSession:           parseChoiceQuery(r, "has_session", "any", "any", "has", "none"),
 			HasUser:              parseChoiceQuery(r, "has_user", "any", "any", "has", "none"),
 			Search:               strings.TrimSpace(r.URL.Query().Get("search")),
@@ -125,6 +126,25 @@ func (s *Server) SetCourseFileVisibility() http.Handler {
 	})
 }
 
+func (s *Server) RescanCourseFile() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fileID, ok := parsePathID(w, r, "fileID")
+		if !ok {
+			return
+		}
+		file, err := s.db.RescanCourseFile(r.Context(), fileID)
+		if err != nil {
+			s.writeCourseFileDecisionError(w, r, err, "failed to queue course file for scanning")
+			return
+		}
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminCourseFileDecisionResponse{
+			Success: true,
+			File:    *file,
+			Action:  "rescan",
+		})
+	})
+}
+
 func (s *Server) SaveCourseFileNote() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -161,6 +181,10 @@ func (s *Server) SaveCourseFileNote() http.Handler {
 func (s *Server) writeCourseFileDecisionError(w http.ResponseWriter, r *http.Request, err error, message string) {
 	if errors.Is(err, admindb.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "course file not found")
+		return
+	}
+	if errors.Is(err, admindb.ErrCourseFileNotClean) {
+		writeError(w, http.StatusConflict, "this file can't be approved until it passes the malware scan")
 		return
 	}
 

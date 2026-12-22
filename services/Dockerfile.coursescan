@@ -1,0 +1,26 @@
+FROM docker.io/library/golang:1.23-alpine AS builder
+
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOARCH=amd64
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN go build -o bin/coursescan ./cmd/coursescan
+
+# This image comes with virus signatures, so each run only downloads updates.
+FROM docker.io/clamav/clamav:1.4
+
+WORKDIR /app
+
+COPY --from=builder /app/bin/coursescan /app/coursescan
+COPY --chmod=644 deploy/coursescan/clamd.conf /app/
+COPY --chmod=755 deploy/coursescan/entrypoint.sh /app/
+
+USER clamav
+
+ENTRYPOINT ["/app/entrypoint.sh"]

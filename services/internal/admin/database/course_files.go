@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -20,6 +21,7 @@ type ListCourseFileOptions struct {
 	NeedsAttention       bool
 	Visible              *bool
 	Reviewed             *bool
+	ScanStatus           string
 	HasSession           string
 	HasUser              string
 	Search               string
@@ -41,6 +43,10 @@ type ListCourseFileOptions struct {
 	ReviewedFrom         *time.Time
 	ReviewedTo           *time.Time
 }
+
+// ErrCourseFileNotClean means a file can't be made public because it hasn't
+// passed the malware scan.
+var ErrCourseFileNotClean = errors.New("course file has not passed the malware scan")
 
 type CourseFileVisibilityDecision struct {
 	FileID      int64
@@ -87,6 +93,19 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
+
+	// Lock the row so a scan can't change the result while this commits.
+	var scanStatus string
+	err = tx.QueryRow(ctx, `SELECT scan_status FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).Scan(&scanStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if decision.Visible && scanStatus != scanStatusClean {
+		return nil, ErrCourseFileNotClean
+	}
 
 	var (
 		previousVisible  bool
@@ -231,6 +250,27 @@ func (db *AdminDB) SaveCourseFileNote(ctx context.Context, decision CourseFileNo
 	return db.courseFileDecisionResult(ctx, decision.FileID, "note")
 }
 
+// RescanCourseFile queues a file for the next scan. A public file stays public
+// unless the new scan finds malware.
+func (db *AdminDB) RescanCourseFile(ctx context.Context, fileID int64) (*v1.AdminCourseFileSummary, error) {
+	tag, err := db.db.Pool.Exec(ctx, `
+		UPDATE course.file
+		SET scan_status = 'pending', scan_attempts = 0, scan_report = NULL,
+			vt_analysis_id = NULL, vt_report = NULL, scanned_at = NULL
+		WHERE id = $1`, fileID)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, ErrNotFound
+	}
+	file, err := db.GetCourseFile(ctx, fileID)
+	if err == nil && file == nil {
+		err = ErrNotFound
+	}
+	return file, err
+}
+
 func (db *AdminDB) courseFileDecisionResult(ctx context.Context, fileID int64, action string) (*CourseFileDecisionResult, error) {
 	file, err := db.GetCourseFile(ctx, fileID)
 	if err != nil {
@@ -319,6 +359,9 @@ func buildCourseFileIDsQuery(opts ListCourseFileOptions) (string, []any) {
 	}
 	if opts.Reviewed != nil {
 		add(fmt.Sprintf("cf.reviewed = %s", nextArg(*opts.Reviewed)))
+	}
+	if opts.ScanStatus != "" && opts.ScanStatus != "any" {
+		add(fmt.Sprintf("cf.scan_status = %s", nextArg(opts.ScanStatus)))
 	}
 	switch opts.HasSession {
 	case "has":
@@ -444,7 +487,7 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			cf.reviewer_user_id,
 			cf.moderation_reason_code,
 			cf.moderation_note,
-			cf.blob_name
+			cf.blob_name,`+courseFileScanColumns+`
 		FROM course.file cf
 		LEFT JOIN course.course c ON c.tag = cf.course_tag
 		WHERE cf.id = ANY($1::bigint[])`,
@@ -457,8 +500,11 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 
 	filesByID := make(map[int64]*v1.AdminCourseFileSummary, len(ids))
 	for rows.Next() {
-		var file v1.AdminCourseFileSummary
-		if err := rows.Scan(
+		var (
+			file v1.AdminCourseFileSummary
+			scan courseFileScanRow
+		)
+		if err := rows.Scan(append([]any{
 			&file.ID,
 			&file.Name,
 			&file.Type,
@@ -476,7 +522,10 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			&file.ModerationReasonCode,
 			&file.ModerationNote,
 			&file.BlobName,
-		); err != nil {
+		}, scan.targets()...)...); err != nil {
+			return nil, err
+		}
+		if file.Scan, err = scan.result(); err != nil {
 			return nil, err
 		}
 		file.URL = db.formatCourseFileURL(file.BlobName)
@@ -550,6 +599,38 @@ func (db *AdminDB) attachCourseFileActions(ctx context.Context, ids []int64, fil
 		}
 	}
 	return rows.Err()
+}
+
+const scanStatusClean = "clean"
+
+// courseFileScanColumns expects course.file to be aliased as cf.
+const courseFileScanColumns = `
+			cf.scan_status,
+			cf.scanned_at,
+			cf.scan_report::text,
+			cf.sha256,
+			(SELECT count(*) FROM course.file other WHERE other.sha256 = cf.sha256 AND other.id <> cf.id)`
+
+// courseFileScanRow holds the courseFileScanColumns of one row.
+type courseFileScanRow struct {
+	scan   v1.AdminCourseFileScan
+	report *string
+}
+
+func (r *courseFileScanRow) targets() []any {
+	return []any{&r.scan.Status, &r.scan.ScannedAt, &r.report, &r.scan.SHA256, &r.scan.DuplicateCount}
+}
+
+func (r *courseFileScanRow) result() (v1.AdminCourseFileScan, error) {
+	if r.report != nil {
+		if err := json.Unmarshal([]byte(*r.report), &r.scan); err != nil {
+			return r.scan, fmt.Errorf("decode scan report: %w", err)
+		}
+	}
+	if r.scan.Findings == nil {
+		r.scan.Findings = []v1.AdminCourseFileScanFinding{}
+	}
+	return r.scan, nil
 }
 
 func courseFileVisibilityAction(previousVisible, previousReviewed, nextVisible bool) string {

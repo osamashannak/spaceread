@@ -24,9 +24,11 @@ import {Textarea} from "@/components/ui/textarea";
 import {
     AdminApiError,
     type AdminCourseFileFilters,
+    type AdminCourseFileScanStatus,
     type AdminCourseFileSummary,
     type AdminReason,
     listAdminCourseFiles,
+    rescanCourseFile,
     saveCourseFileNote,
     setCourseFileVisibility,
 } from "@/lib/admin_api";
@@ -48,6 +50,7 @@ const defaultCourseFileFilters: AdminCourseFileFilters = {
     needs_attention: true,
     visible: "any",
     reviewed: "any",
+    scan_status: "any",
     has_session: "any",
     has_user: "any",
     search: "",
@@ -78,6 +81,7 @@ const stateFilters: {
     {key: "sort", label: "Sort", options: [{label: "Newest first", value: "newest"}, {label: "Oldest first", value: "oldest"}, {label: "Largest files", value: "largest"}, {label: "Most downloads", value: "most_downloads"}]},
     {key: "visible", label: "Visibility", options: [{label: "Any", value: "any"}, {label: "Visible", value: "visible"}, {label: "Hidden", value: "hidden"}]},
     {key: "reviewed", label: "Reviewed", options: [{label: "Any", value: "any"}, {label: "Reviewed", value: "reviewed"}, {label: "Not reviewed", value: "not_reviewed"}]},
+    {key: "scan_status", label: "Malware scan", options: [{label: "Any", value: "any"}, {label: "Not scanned yet", value: "pending"}, {label: "Passed", value: "clean"}, {label: "Suspicious", value: "suspicious"}, {label: "Malware found", value: "malicious"}, {label: "Scan failed", value: "error"}]},
     {key: "has_session", label: "Session", options: [{label: "Any", value: "any"}, {label: "Has session", value: "has"}, {label: "No session", value: "none"}]},
     {key: "has_user", label: "User", options: [{label: "Any", value: "any"}, {label: "Has user", value: "has"}, {label: "No user", value: "none"}]},
 ];
@@ -101,6 +105,14 @@ const rangeFilters: { label: string; minKey: SelectFilterKey; maxKey: SelectFilt
     {label: "Created", minKey: "created_from", maxKey: "created_to", type: "date"},
     {label: "Reviewed at", minKey: "reviewed_from", maxKey: "reviewed_to", type: "date"},
 ];
+
+const scanLabels: Record<AdminCourseFileScanStatus, { label: string; tone: Tone }> = {
+    pending: {label: "Not scanned yet", tone: "default"},
+    clean: {label: "Scan passed", tone: "success"},
+    suspicious: {label: "Suspicious", tone: "warning"},
+    malicious: {label: "Malware found", tone: "danger"},
+    error: {label: "Scan failed", tone: "danger"},
+};
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -206,6 +218,7 @@ export function CourseFilesPage() {
     const fileGroups = useMemo(() => groupCourseFiles(orderedFiles), [orderedFiles]);
     const visibleFileIds = useMemo(() => orderedFiles.map(file => file.id), [orderedFiles]);
     const selectedVisibleCount = visibleFileIds.filter(id => selectedFileIds.has(id)).length;
+    const selectedUnsafeCount = orderedFiles.filter(file => selectedFileIds.has(file.id) && file.scan.status !== "clean").length;
     const allVisibleFilesSelected = visibleFileIds.length > 0 && selectedVisibleCount === visibleFileIds.length;
     const reasonOptions = useMemo(() => activeReasonOptions(reasons), [reasons]);
     const defaultFiltersSelected = filtersEqual(filters, defaultCourseFileFilters);
@@ -534,6 +547,11 @@ export function CourseFilesPage() {
                         <div className={styles.bulkSheetBody}>
                             {bulkMessage && <p className={styles.bulkSuccess}>{bulkMessage}</p>}
                             {bulkError && <p className={styles.bulkError}>{bulkError}</p>}
+                            {selectedUnsafeCount > 0 && (
+                                <p className={styles.bulkError}>
+                                    {selectedUnsafeCount} of {selectedFileIds.size} selected files {selectedUnsafeCount === 1 ? "hasn't" : "haven't"} passed the malware scan, so this selection can't be approved.
+                                </p>
+                            )}
                             <FilterGroup title="Decision details">
                                 <label className={styles.filterField}>
                                     <span>Reason</span>
@@ -565,7 +583,7 @@ export function CourseFilesPage() {
                                 {bulkPendingAction === "note" ? <LoaderCircle className={styles.spin} size={15}/> : <StickyNote size={15}/>}
                                 Save note
                             </Button>
-                            <Button disabled={Boolean(bulkPendingAction)} size="sm" type="button" variant="outline" onClick={() => void runBulkAction("approve")}>
+                            <Button disabled={selectedUnsafeCount > 0 || Boolean(bulkPendingAction)} size="sm" type="button" variant="outline" onClick={() => void runBulkAction("approve")}>
                                 {bulkPendingAction === "approve" ? <LoaderCircle className={styles.spin} size={15}/> : <CheckCircle2 size={15}/>}
                                 Approve selected
                             </Button>
@@ -790,6 +808,9 @@ function CourseFileQueueItem({
                         >
                             {file.reviewed ? <CheckCircle2 size={13}/> : <StickyNote size={13}/>}
                         </Badge>
+                        <Badge className={styles.compactBadge} title={file.scan.findings.map(finding => finding.message).join("\n") || undefined} variant={scanLabels[file.scan.status].tone}>
+                            {scanLabels[file.scan.status].label}
+                        </Badge>
                         <Badge className={styles.compactBadge} title={file.type} variant="info">{mimeLabel(file.type)}</Badge>
                         <Badge className={styles.compactBadge} variant="default">{formatBytes(file.size)}</Badge>
                         {file.download_count > 0 && <Badge className={styles.compactBadge} variant="success">{file.download_count} downloads</Badge>}
@@ -881,6 +902,37 @@ function CourseFilePanel({
                     </div>
                     <div className={styles.relatedPanel}>
                         <div className={styles.boxHead}>
+                            <span>Malware scan</span>
+                            <Badge className={styles.compactBadge} variant={scanLabels[file.scan.status].tone}>{scanLabels[file.scan.status].label}</Badge>
+                        </div>
+                        {file.scan.findings.length > 0 && (
+                            <div className={styles.reportList}>
+                                {file.scan.findings.map(finding => (
+                                    <div className={styles.reportItem} key={finding.code + finding.message}>
+                                        <div><strong>{finding.message}</strong></div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {file.scan.error && <p className={styles.emptyLine}>{file.scan.status === "pending" ? "Last attempt failed: " : ""}{file.scan.error}</p>}
+                        <p className={styles.emptyLine}>
+                            {file.scan.scanned_at ? `Scanned ${formatDateTime(file.scan.scanned_at)}.` : "Waiting for the next scan."}
+                            {file.scan.duplicate_count > 0 && ` Same contents as ${file.scan.duplicate_count} other ${file.scan.duplicate_count === 1 ? "upload" : "uploads"}.`}
+                            {file.scan.status !== "clean" && " This file can't be approved until it passes."}
+                        </p>
+                        {file.scan.status !== "pending" && (
+                            <div className={styles.mediaActions}>
+                                <Button disabled={Boolean(pendingAction)} size="sm" type="button" variant="outline" onClick={() => {
+                                    void runAction("rescan", async () => (await rescanCourseFile(file.id)).file, "File will be checked in the next scan.");
+                                }}>
+                                    {pendingAction === "rescan" ? <LoaderCircle className={styles.spin} size={15}/> : <RefreshCw size={15}/>}
+                                    Scan again
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                    <div className={styles.relatedPanel}>
+                        <div className={styles.boxHead}>
                             <span>Identity</span>
                         </div>
                         <div className={styles.replyMeta}>
@@ -950,7 +1002,7 @@ function CourseFilePanel({
                         {pendingAction === "save-note" ? <LoaderCircle className={styles.spin} size={15}/> : <StickyNote size={15}/>}
                         Save note
                     </Button>
-                    <Button disabled={Boolean(pendingAction)} size="sm" type="button" variant="outline" onClick={() => {
+                    <Button disabled={file.scan.status !== "clean" || Boolean(pendingAction)} size="sm" type="button" variant="outline" onClick={() => {
                         void runAction("approve", async () => {
                             const response = await setCourseFileVisibility(file.id, {visible: true, note: note || undefined});
                             return response.file;
@@ -1039,6 +1091,7 @@ function courseFileMatchesFilters(file: AdminCourseFileSummary, filters: AdminCo
 
     if (!matchesChoice(filters.visible, file.visible, "visible", "hidden")) return false;
     if (!matchesChoice(filters.reviewed, file.reviewed, "reviewed", "not_reviewed")) return false;
+    if (filters.scan_status !== "any" && file.scan.status !== filters.scan_status) return false;
     if (!matchesPresence(filters.has_session, file.session_id)) return false;
     if (!matchesPresence(filters.has_user, file.user_id)) return false;
 

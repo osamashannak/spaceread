@@ -69,6 +69,21 @@ func validateLegacyOffice(contents []byte, mainStream string) error {
 	return nil
 }
 
+// CheckCompoundFile rejects OLE objects that contain macros, packaged files or
+// encryption, and data that isn't a readable compound file.
+func CheckCompoundFile(contents []byte) error {
+	entries, err := readCFBDirectory(contents)
+	if err != nil {
+		return fmt.Errorf("unreadable OLE object")
+	}
+	for _, entry := range entries {
+		if reason, blocked := blockedLegacyOfficeEntries[strings.ToLower(entry.name)]; blocked {
+			return fmt.Errorf("OLE object with %s", reason)
+		}
+	}
+	return nil
+}
+
 func readCFBDirectory(data []byte) ([]cfbEntry, error) {
 	if len(data) < 512 || string(data[:8]) != string(cfbMagic) {
 		return nil, fmt.Errorf("not a compound file")
