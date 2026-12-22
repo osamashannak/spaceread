@@ -1,3 +1,5 @@
+// First: it has to run before the router is created.
+import './lib/scroll_memory.ts'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './styles/global.scss'
@@ -8,6 +10,7 @@ import {Provider} from "react-redux";
 import {HelmetProvider} from "@dr.pogodin/react-helmet";
 import * as Sentry from "@sentry/react";
 import {startTheme} from "./lib/theme.ts";
+import {fontsReady} from "./lib/fonts.ts";
 import {skipTransitionsAfterSwipe} from "./lib/view_transition.ts";
 
 Sentry.init({
@@ -26,7 +29,7 @@ Sentry.init({
 startTheme();
 skipTransitionsAfterSwipe();
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+fontsReady().then(() => ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
         <Provider store={store}>
             <HelmetProvider>
@@ -34,4 +37,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             </HelmetProvider>
         </Provider>
     </React.StrictMode>,
-)
+));

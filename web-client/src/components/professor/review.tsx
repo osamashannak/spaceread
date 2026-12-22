@@ -38,10 +38,12 @@ export default memo(function Review(review: ReviewProps) {
     const [replyCompose, showReplyCompose] = useState(false);
     const [translatedText, setTranslatedText] = useState<string | null>(null);
     const [showOriginalText, setShowOriginalText] = useState(false);
+    const [isTranslating, setIsTranslating] = useState(false);
     const [gifPreview, setGifPreview] = useState<GifPreview | null>(null);
 
     const originalText = review.text.trim();
-    const displayText = translatedText && !showOriginalText ? translatedText : originalText;
+    const isTranslated = translatedText !== null && !showOriginalText;
+    const displayText = isTranslated ? translatedText : originalText;
     const courseName = review.course_name?.trim() || review.course_taken;
 
     useEffect(() => {
@@ -69,43 +71,73 @@ export default memo(function Review(review: ReviewProps) {
         }
     }, [review.gif]);
 
+    const onTranslateClick = async () => {
+        if (translatedText) {
+            setShowOriginalText(!showOriginalText);
+            return;
+        }
+
+        setIsTranslating(true);
+        try {
+            const response = await translateReview(review.id);
+            if (response) setTranslatedText(decodeHtmlEntities(response.content));
+        } finally {
+            setIsTranslating(false);
+        }
+    };
+
+    const hasTitle = Boolean(courseName || review.grade_received);
+    const verdict = (
+        <div className={card.verdict}>
+            <Stars score={review.score}/>
+            <span>
+                {review.positive ? "Recommended" : "Not recommended"}
+                {" · "}
+                <time
+                    dateTime={review.created_at.toString()}
+                    title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
+                >{formatRelativeTime(new Date(review.created_at))}</time>
+            </span>
+            {review.verified && <span className={card.verified}
+                                      title={"The author of this review is verified as a student at UAEU."}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="currentColor"
+                          d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
+                </svg>
+                UAEU Student
+            </span>}
+            {review.uaeu_origin &&
+                <span className={styles.uaeuOrigin} title={"This review was posted from UAEU internet."}>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24">
+                        <path fill="currentColor"
+                              d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2"/>
+                    </svg>
+                    <span>UAEU</span>
+                </span>}
+        </div>
+    );
+
     return (
         <div id={`review-${review.id}`} className={`${card.card} ${review.fadeIn ? card.justPosted : ""}`}>
             <article>
                 <div className={card.heading}>
                     <div className={card.about}>
-                        {(courseName || review.grade_received) && <div className={card.course}>
+                        {hasTitle && <div className={card.course}>
                             {courseName && <h3 title={review.course_taken}>{courseName}</h3>}
                             {review.grade_received && <span className={card.grade}>
                                 <span className={card.srOnly}>Grade </span>{review.grade_received}
                             </span>}
                         </div>}
 
-                        <div className={card.verdict}>
-                            <Stars score={review.score}/>
-                            <span>
-                                {review.positive ? "Recommended" : "Not recommended"}
-                                {" · "}
-                                <time
-                                    dateTime={review.created_at.toString()}
-                                    title={dayjs(review.created_at).format("MMM D, YYYY h:mm A")}
-                                >{formatRelativeTime(new Date(review.created_at))}</time>
-                            </span>
-                            {review.verified && <span className={card.verified}
-                                                      title={"The author of this review is verified as a student at UAEU."}>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path fill="currentColor"
-                                          d="m23 12l-2.44-2.79l.34-3.69l-3.61-.82l-1.89-3.2L12 2.96L8.6 1.5L6.71 4.69L3.1 5.5l.34 3.7L1 12l2.44 2.79l-.34 3.7l3.61.82L8.6 22.5l3.4-1.47l3.4 1.46l1.89-3.19l3.61-.82l-.34-3.69zm-12.91 4.72l-3.8-3.81l1.48-1.48l2.32 2.33l5.85-5.87l1.48 1.48z"/>
-                                </svg>
-                                UAEU Student
-                            </span>}
-                        </div>
+                        {!hasTitle && verdict}
                     </div>
 
                     <div className={card.menu}>
                         <ReviewOptions review={review}/>
                     </div>
                 </div>
+
+                {hasTitle && verdict}
 
                 <div className={card.body}>
 
@@ -121,7 +153,7 @@ export default memo(function Review(review: ReviewProps) {
                     {gifPreview && <ReviewImage url={gifPreview.url} width={gifPreview.width} height={gifPreview.height}
                                              previewable={false}/>}
 
-                    {translatedText && !showOriginalText && <GoogleAttribution/>}
+                    {isTranslated && <GoogleAttribution/>}
 
                 </div>
 
@@ -152,29 +184,14 @@ export default memo(function Review(review: ReviewProps) {
                         {review.reply_count > 0 && <span className={styles.commentCount}>{review.reply_count}</span>}
                     </button>
 
-                    {review.uaeu_origin &&
-                        <div className={styles.uaeuOrigin} title={"This review was posted from UAEU internet."}>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="1.1em" height="1.1em" viewBox="0 0 24 24">
-                                <path fill="currentColor"
-                                      d="M16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2m-5.15 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56M14.34 14H9.66c-.1-.66-.16-1.32-.16-2s.06-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2M12 19.96c-.83-1.2-1.5-2.53-1.91-3.96h3.82c-.41 1.43-1.08 2.76-1.91 3.96M8 8H5.08A7.92 7.92 0 0 1 9.4 4.44C8.8 5.55 8.35 6.75 8 8m-2.92 8H8c.35 1.25.8 2.45 1.4 3.56A8 8 0 0 1 5.08 16m-.82-2C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2M12 4.03c.83 1.2 1.5 2.54 1.91 3.97h-3.82c.41-1.43 1.08-2.77 1.91-3.97M18.92 8h-2.95a15.7 15.7 0 0 0-1.38-3.56c1.84.63 3.37 1.9 4.33 3.56M12 2C6.47 2 2 6.5 2 12a10 10 0 0 0 10 10a10 10 0 0 0 10-10A10 10 0 0 0 12 2"/>
-                            </svg>
-                            <span>UAEU</span>
-                        </div>}
-
-                    {review.language !== "en" && <button type="button" className={card.translate} onClick={() => {
-                        if (translatedText) {
-                            setShowOriginalText(!showOriginalText);
-                            return;
-                        }
-
-                        translateReview(review.id).then((response) => {
-                            if (!response) return;
-
-                            setTranslatedText(decodeHtmlEntities(response.content));
-                            setShowOriginalText(false);
-                        })
-                    }}>
-                        {translatedText ? (showOriginalText ? "Show translation" : "Show original") : "Translate"}
+                    {review.language !== "en" && <button type="button" className={card.translate} disabled={isTranslating}
+                                                         aria-label={isTranslated ? "Show original text" : "Translate review"}
+                                                         onClick={onTranslateClick}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor"
+                                  d="m12.87 15.07l-2.54-2.51l.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35C8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5l3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7l1.62-4.33L19.12 17z"/>
+                        </svg>
+                        {isTranslated ? "Original" : "Translate"}
                     </button>}
                 </div>
 

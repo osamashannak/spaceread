@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
+    <!-- Fetched right away, so the page can be drawn in its own font from the start. See src/lib/fonts.ts. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-regular.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-500.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-700.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-800.woff2"/>
     <style>
         @font-face {
             font-display: swap;

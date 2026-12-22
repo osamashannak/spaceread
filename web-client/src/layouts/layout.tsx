@@ -14,12 +14,14 @@ import {setUser} from "../redux/slice/user_slice.ts";
 import {recaptchaDisabled} from "../lib/recaptcha.ts";
 import NotificationSummaryPoller from "../components/notification_summary_poller.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
+import {useScrollMemory} from "../lib/scroll_memory.ts";
 import {SITE_DESCRIPTION, SITE_TITLE} from "../lib/metadata.ts";
 
 export default function Layout() {
 
     const [width, setWidth] = useState(window.innerWidth);
     const dispatch = useAppDispatch();
+    useScrollMemory();
 
     useEffect(() => {
         const handleResize = () => {

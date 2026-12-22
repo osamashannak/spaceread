@@ -1,0 +1,103 @@
+// The opened list of a drop-down. Its button is styled by whoever uses it.
+.menu {
+  background-color: var(--color-surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow-popup);
+  color: var(--color-text);
+  left: 0;
+  list-style: none;
+  margin: 0;
+  max-height: min(340px, 60vh);
+  max-width: 100%;
+  min-width: 170px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: max-content;
+  z-index: 50;
+
+  &:focus {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: open 0.14s ease-out;
+    transform-origin: top;
+  }
+}
+
+.alignRight {
+  left: auto;
+  right: 0;
+}
+
+.closed {
+  display: none;
+}
+
+.option {
+  align-items: center;
+  border-radius: 9px;
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 12px;
+  line-height: 20px;
+  min-height: 42px;
+  padding: 10px 12px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.highlighted {
+  background-color: var(--color-fill);
+}
+
+.selected {
+  color: var(--color-link);
+  font-weight: 700;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tick {
+  flex-shrink: 0;
+}
+
+.label {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.arrow {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.arrowOpen {
+  transform: rotate(180deg);
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}

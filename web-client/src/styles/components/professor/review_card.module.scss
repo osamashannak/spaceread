@@ -120,19 +120,49 @@
   flex-wrap: wrap;
   font-size: 13px;
   // Lines the first icon up with the text above it.
-  margin: 20px 0 0 -2px;
-  row-gap: 14px;
+  margin: 16px 0 0 -2px;
+  // As tall as the Translate button, so every review ends the same way with or without one.
+  min-height: 34px;
+  row-gap: 10px;
 }
 
 .translate {
   @include button.reset;
+  align-items: center;
+  background-color: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
+  border-radius: 10px;
+  color: var(--color-link);
+  display: flex;
   font-size: 13px;
   font-weight: 600;
-  line-height: 20px;
+  gap: 6px;
+  height: 34px;
   margin-left: auto;
+  padding: 0 12px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
 
-  &:hover {
-    color: var(--color-link);
+  &:focus-visible {
+    border-radius: 10px;
+    outline-offset: 1px;
+  }
+
+  // Leaves room for the button beside the icons on the smallest phones.
+  @media (max-width: 340px) {
+    svg {
+      display: none;
+    }
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--color-accent-border);
+    }
   }
 }
 

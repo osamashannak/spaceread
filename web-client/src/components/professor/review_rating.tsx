@@ -142,11 +142,8 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
                         </svg>}
                     <span id={`bg-like-${props.id}`} className={styles.ratingIconBg}></span>
                 </button>
-                <div className={styles.ratingCountWrapper}>
-                    {likeCount > 0 ?
-                        <span className={styles.ratingCount} {...hoverShowBg(`bg-like-${props.id}`)} onClick={onLikeClick} {...likeRatingClick(props.id)}>{likeCount || ""}</span> :
-                        <span className={styles.emptyRatingCount}></span>}
-                </div>
+                {likeCount > 0 &&
+                    <span className={styles.ratingCount} {...hoverShowBg(`bg-like-${props.id}`)} onClick={onLikeClick} {...likeRatingClick(props.id)}>{likeCount}</span>}
             </div>
             {!props.restricted && <div className={styles.dislike} title={"Dislike"}>
                 <button type="button" aria-label="Dislike" aria-pressed={liked === false}
@@ -168,8 +165,6 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
                         </svg>}
                     <span id={`bg-dislike-${props.id}`} className={styles.ratingIconBg}></span>
                 </button>
-                <div className={styles.ratingCountWrapper}>
-                </div>
             </div>}
         </div>
     );

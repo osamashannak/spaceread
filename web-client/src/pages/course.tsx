@@ -1,5 +1,5 @@
 import {CourseAPI} from "../typed/course.ts";
-import {lazy, useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {useLocation, useParams} from "react-router-dom";
 import {getCourse} from "../api/course.ts";
 import Skeleton from "react-loading-skeleton";
@@ -9,18 +9,14 @@ import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
 import {headingFromState} from "../lib/view_transition.ts";
 import {coursePageText} from "../lib/page_metadata_text.ts";
+import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
+import FileSkeleton from "../components/skeletons/file.tsx";
+import FileUpload from "../components/course/file_upload.tsx";
+import File from "../components/course/file.tsx";
 
 
-const FileSkeleton = lazy(
-    async () => await import("../components/skeletons/file.tsx")
-);
-const FileUpload = lazy(
-    async () => await import("../components/course/file_upload.tsx")
-);
-const File = lazy(
-    async () => await import("../components/course/file.tsx")
-);
-
+// The least height a row of files takes up.
+const FILE_HEIGHT = 75;
 
 export default function Course() {
     const [result, setResult] = useState<{
@@ -29,6 +25,7 @@ export default function Course() {
     }>();
     const {tag} = useParams();
     const heading = headingFromState(useLocation().state);
+    const rowsToKeepPlace = useRowsToKeepPlace(FILE_HEIGHT);
     const course = result && result.tag === tag ? result.course : undefined;
 
     useEffect(() => {
@@ -60,19 +57,24 @@ export default function Course() {
                     description="Find notes, slides, videos, and files for courses at United Arab Emirates University (UAEU)."
                 />
                 <BackArrow text={"Course"}/>
-                <section className={styles.courseInfoHead} style={{width: "100%", borderBottom: 0}}>
+                <section className={styles.courseInfoHead}>
                     <h2 style={{width: "100px"}}><Skeleton/></h2>
                     {heading
                         ? <h1 className="gliding-heading">{heading}</h1>
                         : <h1 style={{width: "200px"}}><Skeleton/></h1>}
                 </section>
 
+                <section>
+                    <FileUpload courseTag={tag ?? ""}/>
+                </section>
+
                 <section className={styles.fileList}>
+                    <div className={styles.fileListHeader}>
+                        <h2>Files</h2>
+                        <span style={{width: "40px"}}><Skeleton/></span>
+                    </div>
                     <div className={styles.fileGrid}>
-                        <FileSkeleton/>
-                        <FileSkeleton/>
-                        <FileSkeleton/>
-                        <FileSkeleton/>
+                        {Array.from({length: Math.max(4, rowsToKeepPlace)}, (_, index) => <FileSkeleton key={index}/>)}
                     </div>
                 </section>
 

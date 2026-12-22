@@ -1,5 +1,5 @@
 import einstein from "../assets/images/einstien.png";
-import {lazy, Suspense, useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import styles from "../styles/pages/professor.module.scss";
 import listStyles from "../styles/components/professor/review_list.module.scss";
 import {getProfessor} from "../api/professor.ts";
@@ -17,23 +17,27 @@ import {professorPageText} from "../lib/page_metadata_text.ts";
 import {headingFromState} from "../lib/view_transition.ts";
 import RatingSummary from "../components/professor/rating_summary.tsx";
 import {averageScore} from "../lib/review_filters.ts";
+import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
+import ReviewForm from "../components/professor/review_form.tsx";
+import ReviewSection from "../components/professor/review_section.tsx";
 
-const ReviewForm = lazy(() => import("../components/professor/review_form.tsx"));
+// The least height a review takes up, with the gap below it.
+const REVIEW_HEIGHT = 165;
 
-const ReviewSection = lazy(() => import("../components/professor/review_section.tsx"));
-
-// Shown until the reviews are ready, so the page fills in place instead of switching to a spinner.
-const reviewSkeletons = (
-    <div className={listStyles.list}>
-        <div className={listStyles.heading}><h2><Skeleton width={120}/></h2></div>
-        <div className={listStyles.chips}><Skeleton width={300} height={36} borderRadius={10}/></div>
-        <div className={listStyles.reviews}>
-            <ReviewSkeleton/>
-            <ReviewSkeleton/>
-            <ReviewSkeleton/>
+// Shown until the reviews are ready, so the page fills in place.
+function ReviewSkeletons({count}: { count: number }) {
+    return (
+        <div className={listStyles.list} aria-hidden="true">
+            <div className={listStyles.heading}><h2><Skeleton width={120}/></h2></div>
+            <div className={listStyles.chips}>
+                <div className={listStyles.chipsSkeleton}><Skeleton height={36} borderRadius={10}/></div>
+            </div>
+            <div className={listStyles.reviews}>
+                {Array.from({length: count}, (_, index) => <ReviewSkeleton key={index}/>)}
+            </div>
         </div>
-    </div>
-);
+    );
+}
 
 function reviewIdFromHash(hash: string) {
     let value = hash.replace(/^#/, "").trim();
@@ -62,6 +66,7 @@ export default function Professor() {
     const focusedReviewId = reviewIdFromHash(location.hash);
     const professorEmail = professor?.email ?? "";
     const heading = headingFromState(location.state);
+    const rowsToKeepPlace = useRowsToKeepPlace(REVIEW_HEIGHT);
 
     useEffect(() => {
         if (!email) {
@@ -178,7 +183,7 @@ export default function Professor() {
 
                 <DisabledReviewForm/>
 
-                {reviewSkeletons}
+                <ReviewSkeletons count={Math.max(3, rowsToKeepPlace)}/>
 
             </div>
         );
@@ -227,18 +232,15 @@ export default function Professor() {
                 {reviews.length > 0 && <RatingSummary score={score} reviews={reviews}/>}
             </section>
 
-            <Suspense fallback={<DisabledReviewForm/>}>
-                <ReviewForm courses={professor.courses} courseOptions={professor.course_options}
-                            professorEmail={professor.email} canReview={!professor.reviewed}/>
-            </Suspense>
+            <ReviewForm courses={professor.courses} courseOptions={professor.course_options}
+                        professorEmail={professor.email} canReview={!professor.reviewed}/>
 
-            <Suspense fallback={reviewSkeletons}>
-                <ReviewSection
-                    professorReviews={reviews}
-                    focusedReviewId={focusedReviewId}
-                    relatedReviews={professor.similar_professors}
-                />
-            </Suspense>
+            <ReviewSection
+                professorReviews={reviews}
+                focusedReviewId={focusedReviewId}
+                relatedReviews={professor.similar_professors}
+                minVisible={rowsToKeepPlace}
+            />
 
         </div>
     );

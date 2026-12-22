@@ -24,6 +24,7 @@
   display: flex;
   gap: 16px;
   justify-content: space-between;
+  min-height: 36px;
 
   h2 {
     font-size: 18px;
@@ -59,6 +60,13 @@
   margin-top: 20px;
 }
 
+.chipsSkeleton {
+  height: 36px;
+  line-height: 1;
+  max-width: 100%;
+  width: 300px;
+}
+
 .chip {
   @include button.reset;
   align-items: center;
@@ -91,72 +99,36 @@
   }
 }
 
-.chosen,
-.chosen select {
+.chosen {
   background-color: var(--color-text);
   color: var(--color-bg);
 }
 
-// A drop-down that uses the phone's own picker.
-.picker {
-  flex-shrink: 0;
-  max-width: 220px;
-  padding: 0;
+// Positioned, so the course list opens under the row instead of being cut off inside it.
+.filters {
   position: relative;
+}
 
-  select {
-    appearance: none;
-    background: none;
-    border: 0;
-    border-radius: 10px;
-    color: inherit;
-    cursor: pointer;
-    field-sizing: content;
-    font: inherit;
-    height: 100%;
-    max-width: 100%;
+.coursePicker {
+  max-width: 220px;
+
+  > span {
     overflow: hidden;
-    padding: 0 32px 0 13px;
     text-overflow: ellipsis;
     white-space: nowrap;
-
-    &:focus-visible {
-      outline: 2px solid var(--color-link);
-      outline-offset: 1px;
-    }
   }
+}
 
-  // The opened list keeps the page's own colours, even when the chip itself is inverted.
-  option {
-    background-color: var(--color-surface);
-    color: var(--color-text);
-  }
-
-  svg {
-    pointer-events: none;
-    position: absolute;
-    right: 10px;
-  }
+.sortControl {
+  flex-shrink: 0;
+  position: relative;
 }
 
 .sort {
   background: none;
   color: var(--color-text-muted);
-  margin-right: -8px;
-
-  @media (hover: hover) {
-    &:hover {
-      color: var(--color-text);
-    }
-  }
-
-  select {
-    padding-right: 28px;
-  }
-
-  svg {
-    right: 6px;
-  }
+  margin-right: -10px;
+  padding: 0 10px;
 }
 
 .empty {
@@ -192,30 +164,42 @@
   height: 1px;
 }
 
+// Outlined instead of filled, so it can't be mistaken for another review.
 .related {
-  margin-top: 48px;
+  padding: 10px 0;
 
   h2 {
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 24px;
-  }
-
-  > p {
-    color: var(--color-text-muted);
+    color: var(--color-text-secondary);
     font-size: 14px;
-    line-height: 1.5;
-    margin: 2px 0 8px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+}
+
+.relatedRow {
+  display: flex;
+  gap: 10px;
+  margin: 6px -20px 0;
+  overflow-x: auto;
+  padding: 4px 20px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 
 .relatedProfessor {
+  border: 1px solid var(--color-border-medium);
   border-radius: 14px;
   color: inherit;
   display: flex;
-  gap: 16px;
-  margin: 0 -12px;
-  padding: 16px 12px;
+  flex: 1 0 172px;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 14px;
   text-decoration: none;
   transition: background-color 0.15s ease;
 
@@ -224,38 +208,36 @@
     text-decoration: none;
   }
 
-  > div {
-    min-width: 0;
+  // A mouse can't swipe, so all of them have to fit.
+  @media (min-width: 816px) {
+    flex: 1 1 0;
   }
 }
 
-.relatedScore {
-  background-color: var(--color-fill);
-  border-radius: 12px;
-  flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 700;
-  height: 44px;
-  line-height: 44px;
-  text-align: center;
-  width: 44px;
-}
-
 .relatedName {
-  display: inline-block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 21px;
-}
-
-.relatedPreview,
-.relatedInfo {
-  color: var(--color-text-muted);
-  font-size: 13px;
   line-height: 20px;
+  overflow-wrap: anywhere;
 }
 
-.relatedPreview {
-  color: var(--color-text-secondary);
-  margin: 4px 0;
+.relatedInfo {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  font-size: 13px;
+  gap: 4px;
+  line-height: 18px;
+  white-space: nowrap;
+
+  svg {
+    color: var(--color-brand);
+    flex-shrink: 0;
+  }
+
+  strong {
+    color: var(--color-text);
+    font-weight: 700;
+    margin-right: 4px;
+  }
 }

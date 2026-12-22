@@ -13,7 +13,7 @@
 .like, .dislike {
   display: flex;
   align-items: center;
-  margin-right: 12px;
+  margin-right: 22px;
 }
 
 .ratingIconTemp {
@@ -38,17 +38,10 @@
   transition-duration: 0.2s;
 }
 
-.ratingCountWrapper {
-  min-width: 24px;
-}
-
-.emptyRatingCount {
-  padding-left: 8px;
-}
-
-
+// The number sits right beside its icon, and takes no space when there isn't one.
 .ratingCount {
-  @extend .emptyRatingCount;
+  line-height: 20px;
+  padding-left: 6px;
   cursor: pointer;
 
   @media (min-width: 768px) {

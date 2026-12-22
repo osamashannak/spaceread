@@ -15,11 +15,15 @@ const REVIEWS_PAGE_SIZE = 20;
 const AUTO_LOAD_MARGIN = "800px 0px";
 // With only a handful of reviews, reading them is quicker than filtering them.
 const MIN_REVIEWS_FOR_FILTERS = 5;
+// Far enough down that the reader has seen some reviews, close enough that they still find it.
+const REVIEWS_BEFORE_RELATED = 3;
 
 export default function ReviewSection(props: {
     professorReviews: ReviewAPI[],
     focusedReviewId?: string;
-    relatedReviews?: SimilarProfessors[]
+    relatedReviews?: SimilarProfessors[],
+    // Enough reviews to reach the place the reader had scrolled to before a refresh.
+    minVisible?: number
 }) {
 
     const {professorReviews} = props;
@@ -34,7 +38,7 @@ export default function ReviewSection(props: {
     const isFiltered = filter.stars !== null || filter.course !== "";
     const postedReviewId = professorReviews.find((review) => review.fadeIn)?.id;
 
-    const [visibleCount, setVisibleCount] = useState(REVIEWS_PAGE_SIZE);
+    const [visibleCount, setVisibleCount] = useState(Math.max(REVIEWS_PAGE_SIZE, props.minVisible ?? 0));
     // A review linked by #id must be rendered even when it is past the first page.
     const focusedIndex = props.focusedReviewId
         ? reviews.findIndex((review) => review.id === props.focusedReviewId)
@@ -44,14 +48,15 @@ export default function ReviewSection(props: {
     const hiddenCount = reviewCount - shownReviews.length;
     const loadMoreRef = useRef<HTMLDivElement>(null);
 
+    function changeFilter(next: ReviewFilter) {
+        setFilter(next);
+        setVisibleCount(REVIEWS_PAGE_SIZE);
+    }
+
     // A review just posted must never be hidden by a filter.
     useEffect(() => {
-        if (postedReviewId) setFilter(NO_FILTER);
+        if (postedReviewId) changeFilter(NO_FILTER);
     }, [postedReviewId]);
-
-    useEffect(() => {
-        setVisibleCount(REVIEWS_PAGE_SIZE);
-    }, [filter]);
 
     useEffect(() => {
         const marker = loadMoreRef.current;
@@ -73,6 +78,15 @@ export default function ReviewSection(props: {
         return () => observer.disconnect();
     }, [hiddenCount, shownCount, reviewCount]);
 
+    const list = shownReviews.map((value) => (
+        <Review key={value.id} {...value} autoOpenReplies={props.focusedReviewId === value.id}/>
+    ));
+
+    // Always in the page, even with no reviews at all, so search engines can follow the links.
+    if (relatedReviews.length > 0) {
+        list.splice(REVIEWS_BEFORE_RELATED, 0, <RelatedReviews key="related" reviews={relatedReviews}/>);
+    }
+
     return (
         <div className={styles.list}>
             {totalCount > 0 && <div className={styles.heading}>
@@ -89,19 +103,12 @@ export default function ReviewSection(props: {
             </div>}
 
             {totalCount >= MIN_REVIEWS_FOR_FILTERS && (
-                <ReviewFilters filter={filter} onChange={setFilter} courses={courses} starCounts={starCounts}/>
+                <ReviewFilters filter={filter} onChange={changeFilter} courses={courses} starCounts={starCounts}/>
             )}
-
-            {reviewCount > 0 && <div className={styles.reviews}>
-                {shownReviews.map((value) => (
-                    <Review key={value.id} {...value} autoOpenReplies={props.focusedReviewId === value.id}/>
-                ))}
-                {hiddenCount > 0 && <div ref={loadMoreRef} className={styles.loadMore} aria-hidden="true"/>}
-            </div>}
 
             {reviewCount === 0 && totalCount > 0 && <div className={styles.empty}>
                 <h3>No reviews match</h3>
-                <button type="button" onClick={() => setFilter(NO_FILTER)}>Show all reviews</button>
+                <button type="button" onClick={() => changeFilter(NO_FILTER)}>Show all reviews</button>
             </div>}
 
             {/* Older reviews may exist but aren't sent to the page, so this can't say "no reviews yet". */}
@@ -110,8 +117,10 @@ export default function ReviewSection(props: {
                 <p>Your review would help other students decide.</p>
             </div>}
 
-            {/* Always in the page, even before every review has loaded, so search engines can follow the links. */}
-            {relatedReviews.length > 0 && <RelatedReviews reviews={relatedReviews}/>}
+            {list.length > 0 && <div className={styles.reviews}>
+                {list}
+                {hiddenCount > 0 && <div ref={loadMoreRef} className={styles.loadMore} aria-hidden="true"/>}
+            </div>}
         </div>
     )
 }
