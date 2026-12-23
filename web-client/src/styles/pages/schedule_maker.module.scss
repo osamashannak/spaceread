@@ -1061,82 +1061,39 @@ $blue: #0470a8;
   }
 }
 
-.folders {
-  display: grid;
-  gap: 8px;
+// Lines up with the note above it.
+.waiting {
+  font-size: 13px;
+  padding: 0;
 }
 
-// One button until it's opened, then a card with everything inside.
-.folder {
-  @include chunky.card;
-  border-radius: 18px;
-  overflow: hidden;
+// Two lists, one at a time.
+.tabs {
+  background-color: var(--hover);
+  border-radius: 14px;
+  display: flex;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 4px;
 
-  :global(dialog) & {
-    border: 1px solid var(--line);
-    box-shadow: none;
-  }
-
-  > h3 > button {
-    align-items: center;
+  button {
     background: none;
     border: 0;
-    display: flex;
-    font-size: 15px;
-    font-weight: 700;
-    justify-content: space-between;
-    letter-spacing: -0.01em;
-    min-height: 52px;
-    padding: 0 15px 0 16px;
-    text-align: left;
-    width: 100%;
-
-    &:focus-visible {
-      outline-offset: -3px;
-    }
-
-    svg {
-      color: var(--color-action);
-      transition: transform 0.3s chunky.$ease;
-    }
-
-    &[aria-expanded="true"] svg {
-      transform: rotate(180deg);
-    }
-
-    @media (hover: hover) {
-      &:hover {
-        background-color: var(--soft);
-      }
-    }
-  }
-
-  // The folder is the card already.
-  .courses {
-    background: none;
-    border: 0;
-    border-radius: 0;
-    border-top: 1px solid var(--soft);
-    box-shadow: none;
-  }
-}
-
-.need {
-  padding-bottom: 10px;
-
-  h4 {
+    border-radius: 11px;
     color: var(--muted);
-    display: flex;
-    font-size: 13px;
+    flex: 1;
+    font-size: 13.5px;
     font-weight: 700;
-    gap: 10px;
-    justify-content: space-between;
-    padding: 8px 16px;
-  }
+    letter-spacing: -0.02em;
+    min-height: 38px;
+    padding: 0 4px;
+    transition: background-color 0.2s, color 0.2s;
 
-  .note {
-    margin-top: 0;
-    padding: 6px 16px;
+    &[aria-pressed="true"] {
+      background-color: var(--surface);
+      box-shadow: 0 1px 3px rgba(21, 32, 43, 0.16);
+      color: var(--ink);
+    }
   }
 }
 

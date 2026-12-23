@@ -13,6 +13,8 @@ export interface OfferedCourse {
     years?: string;
     /** The list it belongs to when a section combines several, such as "Humanities". */
     list?: string;
+    /** Credit hours that list still needs. */
+    listHours?: number;
     /** What the student hasn't passed yet. In each list, any one course is enough. */
     missing: string[][];
     /** Courses to take in the same semester, such as the lecture of a lab. */
@@ -134,7 +136,7 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
                 const available = course && describeOffered(course, offered, student, passed);
                 if (available) {
                     const others = block.one ? block.options.filter((other) => other !== tag) : [];
-                    section.courses.push({...available, either: Array.from(new Set([...block.either(tag), ...others])), ...(list && {list})});
+                    section.courses.push({...available, either: Array.from(new Set([...block.either(tag), ...others])), ...(list && {list, listHours: block.left})});
                 } else {
                     section.notOffered.push(tag);
                 }

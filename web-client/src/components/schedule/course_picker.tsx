@@ -1,25 +1,18 @@
-import {useMemo, useState, type ReactNode} from "react";
+import {Fragment, useMemo, useState} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import ChoiceRow from "./choice_row.tsx";
 import Collapse from "./collapse.tsx";
 import CourseRow from "./course_row.tsx";
-import Folder from "./folder.tsx";
 import Icon from "./icon.tsx";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
+import {courseLists, type Entry} from "../../lib/schedule/entries.ts";
 import {listNames, plural} from "../../lib/schedule/format.ts";
-import {describeOffered, groupChoices, isReadyFor, wholeArea, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
+import {describeOffered, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
 import type {ScheduleCatalogAPI} from "../../typed/schedule.ts";
 import type {CourseItem} from "../../typed/searchbox.ts";
 
 const SEARCH_RESULTS = 6;
-
-const FOLDERS: {title: string; kinds: NeedSection["kind"][]}[] = [
-    {title: "For your major", kinds: ["required", "choice"]},
-    {title: "General education", kinds: ["general"]},
-    {title: "Concentrations", kinds: ["track"]},
-    {title: "Free electives", kinds: ["free"]},
-];
 
 type CoursePickerProps = {
     term: string;
@@ -39,6 +32,8 @@ type CoursePickerProps = {
 export default function CoursePicker(props: CoursePickerProps) {
     const {term, offered, student, passed, needs, selected, colorOf} = props;
     const [query, setQuery] = useState("");
+    const [tab, setTab] = useState<string>();
+    const [waiting, setWaiting] = useState(false);
 
     const searchIndex = useMemo(
         () => createSearchIndex(offered.courses.map(({tag, title}) => ({tag, name: title})), "course"),
@@ -50,20 +45,9 @@ export default function CoursePicker(props: CoursePickerProps) {
         : [];
     const neededByTag = useMemo(() => new Map(needs.flatMap(({courses}) => courses).map((course) => [course.tag, course])), [needs]);
 
-    // Courses that have to wait are only in the way, so they get their own place. Full ones can still get a seat.
-    const sections = needs.map((section) => {
-        const rows = groupChoices(section.courses.filter(isReadyFor)).map((group) => wholeArea(group, needs, selected));
-        return {...section, rows, useful: section.kind === "free" || rows.length > 0 || (section.all && section.notOffered.length > 0)};
-    });
-    const shown = new Set(sections.flatMap(({rows}) => rows.flat()).map(({tag}) => tag));
-    const waiting = sections.flatMap((section) => {
-        const courses = section.courses.filter(({tag}) => !shown.has(tag));
-        const notOffered = section.useful ? [] : section.notOffered;
-        return courses.length || notOffered.length ? [{...section, notOffered, rows: groupChoices(courses)}] : [];
-    });
-    const folders = FOLDERS
-        .map(({title, kinds}) => ({title, inside: sections.filter(({kind, useful}) => useful && kinds.includes(kind))}))
-        .filter(({inside}) => inside.length);
+    const lists = useMemo(() => courseLists(needs, selected), [needs, selected]);
+    const current = lists.find(({title}) => title === tab) ?? lists.find(({now}) => now.length) ?? lists[0];
+    const electives = needs.find(({kind}) => kind === "free");
 
     const row = (course: OfferedCourse, options: {found?: boolean; onDone?: () => void} = {}) => (
         <CourseRow key={course.tag} course={course} color={colorOf[course.tag]} found={options.found}
@@ -74,17 +58,14 @@ export default function CoursePicker(props: CoursePickerProps) {
                        options.onDone?.();
                    }}/>
     );
-    const list = (rows: OfferedCourse[][]) => rows.length > 0 && (
+    const list = (entries: Entry[]) => entries.length > 0 && (
         <ul className={styles.courses}>
-            {rows.map((courses) => courses.length === 1 ? row(courses[0]) : (
-                <ChoiceRow key={courses[0].list ?? courses[0].tag} courses={courses} colorOf={colorOf}
+            {entries.map((entry) => entry.courses.length === 1 ? row(entry.courses[0]) : (
+                <ChoiceRow key={entry.title ?? entry.courses[0].tag} choice={entry} colorOf={colorOf}
                            // The row above already says which list they're from.
-                           row={(course, onDone) => row({...course, list: undefined}, {onDone})}/>
+                           row={(course, onDone) => row(course.list === entry.title ? {...course, list: undefined} : course, {onDone})}/>
             ))}
         </ul>
-    );
-    const need = (section: NeedSection & {rows: OfferedCourse[][]}, title?: string) => (
-        <Need key={section.title} section={section} title={title} term={term}>{list(section.rows)}</Need>
     );
 
     return (
@@ -114,45 +95,40 @@ export default function CoursePicker(props: CoursePickerProps) {
                 </ul>
             )}
 
-            {!query.trim() && (
-                <div className={styles.folders}>
-                    {folders.map(({title, inside}, i) => (
-                        <Folder key={title} title={title} startOpen={!i}>
-                            {inside.map((section) => need(section, section.title === title ? undefined : section.title))}
-                        </Folder>
-                    ))}
-                    {waiting.length > 0 && <Folder title="Can't take right now">{waiting.map((section) => need(section, section.title))}</Folder>}
-                </div>
+            {!query.trim() && current && (
+                <>
+                    {lists.length > 1 && (
+                        <div className={styles.tabs} role="group" aria-label="Courses">
+                            {lists.map(({title}) => (
+                                <button key={title} type="button" aria-pressed={title === current.title} onClick={() => {
+                                    setTab(title);
+                                    setWaiting(false);
+                                }}>{title}</button>
+                            ))}
+                        </div>
+                    )}
+                    <Fragment key={current.title}>
+                        {list(current.now)}
+                        {current.pick && <p className={styles.note}>You only need {current.pick} of the choices.</p>}
+                        {current.notOffered.length > 0 && <p className={styles.note}>Not in {term} for you: {listNames(shorten(current.notOffered))}</p>}
+                        {current.later.length > 0 && (
+                            <>
+                                <button type="button" className={`${styles.linkButton} ${styles.waiting}`} aria-expanded={waiting} onClick={() => setWaiting(!waiting)}>
+                                    {waiting ? "Hide" : "Show"} courses you can't take yet
+                                </button>
+                                <Collapse open={waiting}>{list(current.later)}</Collapse>
+                            </>
+                        )}
+                    </Fragment>
+                </>
+            )}
+            {!query.trim() && electives && (
+                <p className={styles.note}>{lists.length ? "You also have" : "You have"} {plural(electives.hoursLeft, "credit")} of free electives. Any course counts.</p>
             )}
             {!needs.length && <p className={styles.intro}>You've finished everything in your degree. Congratulations!</p>}
         </div>
     );
 }
 
-type NeedProps = {
-    section: NeedSection;
-    /** Left out when the folder already says it. */
-    title?: string;
-    term: string;
-    children: ReactNode;
-};
-
-function Need({section, title, term, children}: NeedProps) {
-    const {kind, hoursLeft, all, courses, notOffered} = section;
-    // "Pick 2" is simpler than "Pick 6 credits", when every course is the same size.
-    const size = courses[0]?.creditHours;
-    const count = size && hoursLeft % size === 0 && courses.every(({creditHours}) => creditHours === size) ? hoursLeft / size : plural(hoursLeft, "credit");
-
-    return (
-        <div className={styles.need}>
-            {(title || !all) && <h4>{title}{!all && <span>Pick {count}</span>}</h4>}
-            {kind === "free" && <p className={styles.note}>Any course counts. Find one with the search above.</p>}
-            {children}
-            {notOffered.length > 0 && (
-                <p className={styles.note}>
-                    Not in {term} for you: {listNames(notOffered.length > 8 ? [...notOffered.slice(0, 6), `${notOffered.length - 6} more`] : notOffered)}
-                </p>
-            )}
-        </div>
-    );
-}
+/** Enough to recognize them, without filling the screen. */
+const shorten = (courses: string[]) => courses.length > 8 ? [...courses.slice(0, 6), `${courses.length - 6} more`] : courses;

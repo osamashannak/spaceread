@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
+import { courseLists } from '../src/lib/schedule/entries.ts';
 import { alternativesIn, canTakeNow, describeOffered, groupChoices, isReadyFor, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
@@ -323,4 +324,43 @@ test('an area shows its other courses too, even when only one has seats', () => 
   assert.deepEqual(ready, ['PSYC100', 'PHED201', 'CURR103', 'GEO200']);
   // The next one of two is no choice, unless the student picked it anyway.
   assert.deepEqual(rows('GEO201'), ['PSYC100 CURR103 GEO200 GEO201 PHI226', 'PHED201']);
+});
+
+test('the course list has one line for each choice, in two lists', () => {
+  const lines = (entries) => entries.map(({ title, label, courses }) => courses.length === 1 ? courses[0].tag : `${title}: ${label}`);
+  const [major, general] = courseLists(needs([]), []);
+  assert.equal(major.title, 'Your major');
+  assert.ok(lines(major.now).includes('PRVT113'));
+  assert.ok(lines(major.later).includes('PRVT214'));
+  assert.equal(general.title, 'General education');
+  // Two areas are needed, and two are offered.
+  assert.equal(general.pick, null);
+  const withSciences = { ...offered, courses: [...offered.courses, course('BIOC100')] };
+  const student = { campus: 'male', college: 'law', year: 2 };
+  assert.equal(courseLists(remainingNeeds({ degree, catalog, offered: withSciences, student, passed: new Set() }), [])[1].pick, '2');
+});
+
+test('nothing gets lost in the course list, and only what has to wait is at the end', () => {
+  const real = JSON.parse(readFileSync(new URL('../src/generated/degrees.json', import.meta.url), 'utf8'));
+  // Full courses too, and languages that build on each other.
+  const everything = {
+    ...offered,
+    courses: Object.entries(real.courses).map(([tag, [title, hours]], i) => ({
+      tag, title, credit_hours: hours, options: [{ campus: 'Co-Education Classes', open: i % 3 > 0, rules: 0 }],
+      ...(tag === 'KOR102' && { prerequisites: 'KOR101' }),
+    })),
+  };
+  // Without saying what they've finished, every language course is ready.
+  for (const [one, passed] of real.degrees.flatMap((entry) => [[entry, new Set()], [entry, null]])) {
+    const all = remainingNeeds({ degree: one, catalog: real, offered: everything, student: { campus: 'female', college: one.college, year: 1 }, passed });
+    const lists = courseLists(all, []);
+    const listed = new Set(lists.flatMap(({ now, later }) => [...now, ...later]).flatMap(({ courses }) => courses.map(({ tag }) => tag)));
+    assert.deepEqual(all.filter(({ kind }) => kind !== 'free').flatMap(({ courses }) => courses).filter(({ tag }) => !listed.has(tag)), [], one.name);
+    for (const { now, later } of lists) {
+      assert.ok(now.every(({ courses }) => courses.some(isReadyFor)), one.name);
+      assert.ok(!later.some(({ courses }) => courses.some(isReadyFor)), one.name);
+      const names = now.map(({ title, courses }) => title ?? courses[0].tag);
+      assert.equal(new Set(names).size, names.length, one.name);
+    }
+  }
 });
