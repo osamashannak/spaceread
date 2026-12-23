@@ -404,18 +404,35 @@ test('courses of an earlier year get their current code, or are left for the adv
       ],
     }],
   };
-  const classes = { terms: [], term: '', updated_at: '', rules: [[]], courses: ['PSYC100', 'MATH105', 'BIO1'].map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }] })) };
-  const updated = updateCodes(earlier, current, classes);
+  const classes = { terms: [], term: '', updated_at: '', rules: [[]], courses: ['PSYC100', 'MATH105', 'BIO1', 'GEEM110'].map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }], ...(tag === 'BIO1' && { prerequisites: '(PSY100|?)&PUBL310&LIT200' }) })) };
+  const { degrees: updated, offered: updatedClasses } = updateCodes(earlier, current, classes);
   assert.deepEqual(updated.degrees[0].groups[0].blocks[0].courses, ['PSYC100', 'LIT200', 'MATH105', 'BIO1']);
   assert.deepEqual(updated.degrees[0].either, [['PSYC100', 'BIO1']]);
   // Two current courses are called Seminar, and Calculus has other hours.
-  assert.deepEqual(updated.retired, ['LIT200', 'GEIT112', 'HSS105', 'OLD101']);
+  assert.deepEqual(updated.retired, ['LIT200', 'GEIT112', 'OLD101']);
+  // Emirates Studies has another name now.
+  assert.deepEqual(updated.degrees[0].groups[2].blocks[0].courses, ['GEEM110']);
+  assert.equal(updatedClasses.courses.find(({ tag }) => tag === 'BIO1').prerequisites, '(PSYC100|?)&PUBL311&LIT200');
   assert.equal(earlier.degrees[0].groups[0].blocks[0].courses[0], 'PSY100');
 
   const sections = remainingNeeds({ degree: updated.degrees[0], catalog: updated, offered: classes, student: {}, passed: new Set() });
-  assert.deepEqual(sections.flatMap(({ retired }) => retired), ['LIT200', 'HSS105']);
+  assert.deepEqual(sections.flatMap(({ retired }) => retired), ['LIT200']);
   assert.deepEqual(sections.flatMap(({ notOffered }) => notOffered), []);
   assert.deepEqual(sections.filter(({ kind }) => kind === 'free').map(({ title, hoursLeft }) => [title, hoursLeft]), [['Minor', 18]]);
+});
+
+test('older plans ask for the English and Emirates courses that are taught now', () => {
+  const taught = { 'English Communication': ['GEAE101', 'GEAE102'], 'Emirates Society': ['GEEM110'] };
+  for (const [year, plans] of catalogs) {
+    const { degrees: updated } = updateCodes(plans, readCatalog(CURRENT_CATALOG), { ...offered, courses: [] });
+    for (const one of updated.degrees) {
+      for (const { title, courses } of one.groups.flatMap(({ blocks }) => blocks)) {
+        const [, expected] = Object.entries(taught).find(([area]) => title.endsWith(area)) ?? [];
+        assert.ok(!expected || courses.every((tag) => expected.includes(tag)), `${year} ${one.name}: ${title} ${courses}`);
+        assert.ok(!courses.includes('GEAE102') || one.id === 'bachelor-of-law', `${year} ${one.name}`);
+      }
+    }
+  }
 });
 
 test('a course that UAEU removed is never asked for', () => {
@@ -423,7 +440,7 @@ test('a course that UAEU removed is never asked for', () => {
   assert.deepEqual(missingPrerequisites('GEIE222&GEIT112', new Set(['GEIE222'])), []);
   const classes = { ...offered, courses: [] };
   for (const [year, plans] of catalogs) {
-    const updated = year === CURRENT_CATALOG ? plans : updateCodes(plans, readCatalog(CURRENT_CATALOG), classes);
+    const { degrees: updated } = updateCodes(plans, readCatalog(CURRENT_CATALOG), classes);
     for (const one of updated.degrees) {
       const sections = remainingNeeds({ degree: one, catalog: updated, offered: classes, student: {}, passed: new Set() });
       assert.ok(!sections.some(({ retired, notOffered }) => [...retired, ...notOffered].includes('GEIT112')), `${year} ${one.name}`);

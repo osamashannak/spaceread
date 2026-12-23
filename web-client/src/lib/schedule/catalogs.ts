@@ -15,6 +15,17 @@ export const describeCatalog = (year: number) => `${year}–${(year + 1) % 100}`
  */
 export const REMOVED_COURSES: ReadonlySet<string> = new Set(["GEIT112"]);
 
+// Courses that others took the place of, where the name alone doesn't say so.
+const REPLACED: Record<string, string> = {
+    HSS105: "GEEM110", GEEM105: "GEEM110", GE105: "GEEM110",
+    // Every college had its own first English course.
+    ESPU1014: "GEAE101", ESPU102: "GEAE101", ESPU103: "GEAE101", ESPU104: "GEAE101", ESPU106: "GEAE101", ESPU107: "GEAE101", ESPU1081: "GEAE101",
+    GEAE103: "GEAE101", GEAE104: "GEAE101", GEAE106: "GEAE101", GEAE107: "GEAE101",
+    ESPU1052: "GEAE102",
+    // Only in prerequisites, which every year has.
+    PUBL310: "PUBL311",
+};
+
 // Majors that got another name.
 const RENAMED = [
     ["bachelor-of-science-in-information-security", "bachelor-of-science-in-cybersecurity"],
@@ -36,19 +47,20 @@ const nameOf = ([title, creditHours]: [string, number]) =>
 /**
  * Some courses of an earlier catalog are now taught under another code, so this
  * replaces it when exactly one current course has the same name. What's left
- * has no known replacement.
+ * has no known replacement. Classes ask for old codes too, even in the current
+ * catalog, so their prerequisites are updated as well.
  */
-export function updateCodes(earlier: DegreeCatalog, current: DegreeCatalog, offered: ScheduleCatalogAPI): DegreeCatalog {
+export function updateCodes(earlier: DegreeCatalog, current: DegreeCatalog, offered: ScheduleCatalogAPI): {degrees: DegreeCatalog, offered: ScheduleCatalogAPI} {
     const taught = new Set(offered.courses.map(({tag}) => tag));
     const byName = new Map<string, string[]>();
     for (const [tag, course] of Object.entries(current.courses)) {
         byName.set(nameOf(course), [...byName.get(nameOf(course)) ?? [], tag]);
     }
 
-    const codes = new Map<string, string>();
+    const codes = new Map(Object.entries(REPLACED).filter(([tag]) => !taught.has(tag)));
     const retired: string[] = [];
     for (const [tag, course] of Object.entries(earlier.courses)) {
-        if (current.courses[tag] || taught.has(tag)) {
+        if (current.courses[tag] || taught.has(tag) || codes.has(tag)) {
             continue;
         }
         const matches = byName.get(nameOf(course)) ?? [];
@@ -61,12 +73,21 @@ export function updateCodes(earlier: DegreeCatalog, current: DegreeCatalog, offe
 
     const update = (tags: string[]) => Array.from(new Set(tags.map((tag) => codes.get(tag) ?? tag)));
     return {
-        courses: Object.fromEntries(Object.entries(earlier.courses).map(([tag, course]) => [codes.get(tag) ?? tag, course])),
-        degrees: earlier.degrees.map((degree) => ({
-            ...degree,
-            groups: degree.groups.map((group) => ({...group, blocks: group.blocks.map((block) => ({...block, courses: update(block.courses)}))})),
-            ...(degree.either && {either: degree.either.map(update)}),
-        })),
-        retired,
+        degrees: {
+            courses: Object.fromEntries(Object.entries(earlier.courses).map(([tag, course]) => [codes.get(tag) ?? tag, course])),
+            degrees: earlier.degrees.map((degree) => ({
+                ...degree,
+                groups: degree.groups.map((group) => ({...group, blocks: group.blocks.map((block) => ({...block, courses: update(block.courses)}))})),
+                ...(degree.either && {either: degree.either.map(update)}),
+            })),
+            retired,
+        },
+        offered: {
+            ...offered,
+            courses: offered.courses.map((course) => ({
+                ...course,
+                ...(course.prerequisites && {prerequisites: course.prerequisites.replace(/\w+/g, (tag) => codes.get(tag) ?? tag)}),
+            })),
+        },
     };
 }

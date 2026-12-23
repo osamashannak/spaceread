@@ -28,8 +28,8 @@ async function loadCatalogs(since: number | null) {
     if (!current || earlier === undefined || !classes) {
         return undefined;
     }
-    const degrees = earlier ? updateCodes(earlier, current, classes) : current;
-    return {degrees, offered: withFullTitles(classes, {...current, courses: {...degrees.courses, ...current.courses}})};
+    const {degrees, offered} = updateCodes(earlier ?? current, current, classes);
+    return {degrees, offered: withFullTitles(offered, {...current, courses: {...degrees.courses, ...current.courses}})};
 }
 
 export default function ScheduleMaker() {
