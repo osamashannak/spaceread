@@ -60,7 +60,7 @@ function heading(html) {
         .replace(/\((\d+)\)/, '$1')
         .replace(/\s*\(.*$/, '')
         .replace(/(\S):?\s+(?:students? should|registering in) .*$/i, '$1')
-        .replace(/^(?:part\s*\d+\s*:|theme\s*\d+\s*:|\d+\s*[:-]|[IVX]+\.)\s*/i, '')
+        .replace(/^(?:part\s*\d+\s*:|theme\s*\d+\s*:|\d+\s*[:-]|[IVX]+(?:\.|\s*-\s))\s*/i, '')
         .replace(/\w+/g, (word) => TYPOS[word] ?? word)
         .replace(/[\s:.,)"]+$/, '');
     return { full, title, hours: hours ? Number(hours[1] ?? hours[2]) : null, numbered: /^(?:\d+|[IVX]+)\s*[-:]/i.test(full) };

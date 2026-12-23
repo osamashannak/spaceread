@@ -1,3 +1,5 @@
+import {REMOVED_COURSES} from "./catalogs.ts";
+
 /**
  * Courses that can be taken in the same semester as the ones they need, such as
  * a lab with its lecture. The class schedule calls most of these prerequisites
@@ -171,7 +173,8 @@ interface Requirements {
 /**
  * Finds what is missing from a prerequisite expression such as
  * "(MATH105|MATH115)&PHYS105". Each entry is a list of courses where any one is
- * enough. Requirements that can't be checked, written "?", count as met.
+ * enough. Requirements that can't be checked, written "?", count as met, and so
+ * do courses that don't exist anymore.
  */
 export function missingPrerequisites(expression: string | undefined, passed: ReadonlySet<string>): string[][] {
     if (!expression) {
@@ -216,7 +219,7 @@ export function missingPrerequisites(expression: string | undefined, passed: Rea
             position++;
             return inner;
         }
-        return token === undefined || token === "?" || passed.has(token) ? null : [[token]];
+        return token === undefined || token === "?" || REMOVED_COURSES.has(token) || passed.has(token) ? null : [[token]];
     };
     return parseAny() ?? [];
 }

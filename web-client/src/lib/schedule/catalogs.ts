@@ -8,6 +8,13 @@ export const CATALOG_YEARS = [CURRENT_CATALOG, 2025, 2024, 2023, 2022, 2021];
 /** Such as "2024–25", which is for students who started in fall 2024 or spring 2025. */
 export const describeCatalog = (year: number) => `${year}–${(year + 1) % 100}`;
 
+/**
+ * Courses that UAEU dropped without a replacement, so nobody needs them anymore,
+ * whatever their catalog or another course's prerequisites say. This is only the
+ * Fourth Industrial Revolution, which was in every plan until 2024.
+ */
+export const REMOVED_COURSES: ReadonlySet<string> = new Set(["GEIT112"]);
+
 // Majors that got another name.
 const RENAMED = [
     ["bachelor-of-science-in-information-security", "bachelor-of-science-in-cybersecurity"],

@@ -1,6 +1,7 @@
 import type {Degree, DegreeBlock, DegreeCatalog} from "../../typed/degree.ts";
 import type {ScheduleCatalogAPI, ScheduleCourseAPI} from "../../typed/schedule.ts";
 import {describeYears, likelyRestriction, reservedCampus, type Student} from "./eligibility.ts";
+import {REMOVED_COURSES} from "./catalogs.ts";
 import {corequisitesOf, missingPrerequisites} from "./prerequisites.ts";
 
 export interface OfferedCourse {
@@ -93,7 +94,8 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
             const earned = block.courses.filter((tag, i) => done.has(tag) && !either(tag).some((other) => done.has(other) && block.courses.indexOf(other) < i))
                 .reduce((sum, tag) => sum + hoursOf(tag), 0);
             const total = block.courses.reduce((sum, tag) => sum + hoursOf(tag), 0);
-            const left = Math.max(0, block.hours - earned);
+            const removed = block.courses.length > 0 && block.courses.every((tag) => REMOVED_COURSES.has(tag));
+            const left = removed ? 0 : Math.max(0, block.hours - earned);
             const options = block.courses.filter((tag) => !done.has(tag) && !either(tag).some((other) => done.has(other)));
             const one = oneIsEnough(options, left, catalog);
             const all = options.length > 0 && (block.hours >= total * MOSTLY_REQUIRED || (one && general && !shared && options.length <= FEW_OPTIONS));
