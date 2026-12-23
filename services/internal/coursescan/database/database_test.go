@@ -65,9 +65,18 @@ func TestScanResultsControlApproval(t *testing.T) {
 
 	files, err := store.UnscannedFiles(ctx)
 	must(err)
-	if len(files) == 0 || files[0].ID != public {
-		t.Fatalf("public files should be scanned first, got %+v", files)
+	if len(files) != 3 || files[2].ID != public {
+		t.Fatalf("the review queue should be scanned before public files, got %+v", files)
 	}
+	_, err = pool.Exec(ctx, `INSERT INTO course.file_report (file_id, reason) VALUES ($1, 'harmful')`, public)
+	must(err)
+	files, err = store.UnscannedFiles(ctx)
+	must(err)
+	if len(files) != 3 || files[0].ID != public {
+		t.Fatalf("reported files should be scanned first, got %+v", files)
+	}
+	_, err = pool.Exec(ctx, `DELETE FROM course.file_report WHERE file_id = $1`, public)
+	must(err)
 	if err := approve(first); err != admindb.ErrCourseFileNotClean {
 		t.Fatalf("approving an unscanned file: %v", err)
 	}
