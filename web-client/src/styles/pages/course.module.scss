@@ -111,3 +111,33 @@
   padding-bottom: 1rem;
   min-height: 85vh;
 }
+
+// As tall as the upload form it stands in for.
+.uploadSkeleton {
+  height: 286px;
+  padding: 16px;
+
+  @media (max-width: 768px) {
+    height: 271px;
+    margin-top: 15px;
+  }
+
+  @media (max-width: 520px) {
+    height: 375px;
+  }
+
+  @media (max-width: 350px) {
+    height: 404px;
+  }
+}
+
+.uploadSkeletonBox {
+  background-color: var(--color-surface-subtle);
+  border-radius: 8px;
+  height: 92px;
+  margin: 14px 0 40px;
+
+  @media (max-width: 520px) {
+    height: 196px;
+  }
+}

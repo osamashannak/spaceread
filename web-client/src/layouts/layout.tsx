@@ -21,6 +21,7 @@ export default function Layout() {
 
     const [width, setWidth] = useState(window.innerWidth);
     const dispatch = useAppDispatch();
+    const isWide = width > 1300;
     useScrollMemory();
 
     useEffect(() => {
@@ -80,9 +81,11 @@ export default function Layout() {
                         </GoogleReCaptchaProvider>
                     )}
                 </ToastProvider>
+                {/* Without room beside the page, it comes at the end of it. */}
+                {!isWide && <Footer/>}
             </main>
 
-            <Footer/>
+            {isWide && <Footer/>}
 
             <div className={styles.right}/>
 

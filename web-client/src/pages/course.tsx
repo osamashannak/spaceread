@@ -60,9 +60,11 @@ export default function Course() {
     }, [tag]);
 
     if (course === undefined) {
+        const name = heading ?? (tag ? savedCourse(tag)?.name : undefined);
+
         return (
             // Same key and same first elements as the loaded page below, so the heading stays put when the data arrives.
-            <div key={tag} className={styles.coursePage}>
+            <div key={tag} className={styles.coursePage} data-loading>
                 <PageMetadata
                     title="UAEU Course Materials · SpaceRead"
                     description="Find notes, slides, videos, and files for courses at United Arab Emirates University (UAEU)."
@@ -72,16 +74,21 @@ export default function Course() {
                     <h2 style={{width: "100px"}}><Skeleton/></h2>
                     {heading
                         ? <h1 className="gliding-heading">{heading}</h1>
-                        : <h1><TextSkeleton text={tag && savedCourse(tag)?.name} width={200}/></h1>}
+                        : <h1><TextSkeleton text={name} width={200}/></h1>}
                 </section>
 
-                <section>
-                    <FileUpload courseTag={tag ?? ""}/>
+                {/* A long name takes two lines, and would push this down. So it waits for the name, and nobody sees it move. */}
+                <section key={name ? "upload" : "upload-loading"}>
+                    {name ? <FileUpload courseTag={tag ?? ""}/> : <div className={styles.uploadSkeleton}>
+                        <Skeleton width={150} height={18}/>
+                        <div className={styles.uploadSkeletonBox}/>
+                        <Skeleton width={130} height={38} borderRadius={19}/>
+                    </div>}
                 </section>
 
-                <section className={styles.fileList}>
+                <section key={name ? "files" : "files-loading"} className={styles.fileList}>
                     <div className={styles.fileListHeader}>
-                        <h2>Files</h2>
+                        <h2>{name ? "Files" : <Skeleton width={60}/>}</h2>
                         <span style={{width: "40px"}}><Skeleton/></span>
                     </div>
                     <div className={styles.fileGrid}>
@@ -121,11 +128,11 @@ export default function Course() {
                 <h1 className="gliding-heading">{course.name}</h1>
             </section>
 
-            <section>
+            <section key="upload">
                 <FileUpload courseTag={course.tag}/>
             </section>
 
-            <section className={styles.fileList}>
+            <section key="files" className={styles.fileList}>
                 <div className={styles.fileListHeader}>
                     <h2>Files</h2>
                     <span>{fileCount} {fileCount === 1 ? "file" : "files"}</span>

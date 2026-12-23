@@ -114,6 +114,14 @@
   margin: 0;
 }
 
+// Browsers give these their own font otherwise.
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 html {
   -ms-text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
@@ -222,6 +230,12 @@ footer {
   flex-grow: 1;
   padding-top: 45px;
   padding-left: 15px;
+  // Stays in view beside long pages. When it's taller than the screen, its end does.
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: min(0px, calc(100vh - var(--footer-height, 0px)));
 }
 
 .grecaptcha-badge {
@@ -239,6 +253,17 @@ footer {
 
 @media (max-width: 1300px) {
   footer {
+    margin: 0 auto;
+    max-width: 600px;
+    // Search results open over it, and need this much room.
+    min-height: 420px;
+    padding: 28px 16px;
+    position: static;
+    width: 100%;
+  }
+
+  // While the page above it still loads or has more reviews to show, it would be pushed down.
+  main:has([data-loading]) > footer {
     display: none;
   }
 

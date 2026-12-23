@@ -29,6 +29,16 @@ export interface SimilarProfessors {
     score: number;
 }
 
+export interface ProfessorSummaryAPI {
+    email: string;
+    name: string;
+    college: string;
+    score: number;
+    reviews_count: number;
+    // The course they share with the professor they are listed for.
+    course_name?: string;
+}
+
 export interface ReviewAPI {
     sort_index: string;
     id: string;

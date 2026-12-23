@@ -147,3 +147,22 @@ export const getPreviewLink = async (fileId: number, signal: AbortSignal): Promi
 
     return url.href;
 }
+
+export type CourseWithFiles = CourseItem & { files: number };
+
+// Only extras beside a page, so any failure means none.
+const getFileCounts = async (path: string): Promise<CourseWithFiles[]> => {
+    try {
+        const request = await fetch(HOST + path);
+        const response = request.ok ? await request.json() : null;
+        return Array.isArray(response) ? response : [];
+    } catch {
+        return [];
+    }
+}
+
+// Which of these courses have files.
+export const getCoursesWithFiles = (tags: string[]) =>
+    getFileCounts("/course/files?tags=" + encodeURIComponent(tags.join(",")));
+
+export const getPopularCourseFiles = () => getFileCounts("/course/files/popular");

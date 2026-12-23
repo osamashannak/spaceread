@@ -171,7 +171,7 @@ export default function Professor() {
 
         return (
 
-            <div key={email} className={styles.profPage}>
+            <div key={email} className={styles.profPage} data-loading>
                 <PageMetadata
                     title="Professor Reviews & Ratings · SpaceRead"
                     description="Read student reviews and ratings for professors at UAE universities on SpaceRead."

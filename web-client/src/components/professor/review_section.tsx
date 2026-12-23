@@ -154,7 +154,7 @@ export default function ReviewSection(props: {
 
             {list.length > 0 && <div ref={listRef} className={styles.reviews}>
                 {list}
-                {hiddenCount > 0 && <div key={`more-${shownCount}`} ref={loadMoreRef} className={styles.loadMore} aria-hidden="true">
+                {hiddenCount > 0 && <div key={`more-${shownCount}`} ref={loadMoreRef} className={styles.loadMore} data-loading aria-hidden="true">
                     {Array.from({length: Math.min(hiddenCount, PLACEHOLDERS)}, (_, index) => <ReviewSkeleton key={index}/>)}
                 </div>}
             </div>}

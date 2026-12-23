@@ -4,6 +4,7 @@ import PageTitle from "../components/page_title.tsx";
 import SearchBox from "../components/searchbox.tsx";
 import UniversitySelector from "../components/professor/university_selector.tsx";
 import {universities} from "../lib/universities.ts";
+import {chooseUniversity} from "../lib/chosen_university.ts";
 import {createContext, type FormEvent, useEffect, useRef, useState} from "react";
 import PageMetadata from "../components/page_metadata.tsx";
 import {PROFESSOR_LOOKUP_TEXT} from "../lib/page_metadata_text.ts";
@@ -57,7 +58,7 @@ export default function ProfessorLookup() {
     useEffect(() => {
         if (!university) return;
 
-        localStorage.setItem("selectedUniversity", university);
+        chooseUniversity(university);
     }, [university]);
 
     useEffect(() => {
@@ -130,8 +131,8 @@ export default function ProfessorLookup() {
                     Find student experiences before registration, then leave yours after class.
                 </p>
                 <div className={lookupStyles.lookupStats} aria-label="Professor review highlights">
-                    <span className={lookupStyles.lookupStat}><strong>30k+</strong> reviews posted</span>
-                    <span className={lookupStyles.lookupStat}><strong>Anonymous</strong> reviews</span>
+                    <span className={lookupStyles.lookupStat}><strong>30k+</strong> reviews</span>
+                    <span className={lookupStyles.lookupStat}><strong>Anonymous</strong></span>
                     <span className={lookupStyles.lookupStat}><strong>{universities.length}</strong> universities</span>
                 </div>
 

@@ -16,6 +16,12 @@
     padding-top: 16px;
     padding-bottom: 320px;
   }
+
+  // The footer below has the room that search results need.
+  &:has(~ footer) {
+    min-height: 0;
+    padding-bottom: 0;
+  }
 }
 
 .lookupIntro {
@@ -27,7 +33,7 @@
 
   @media (max-width: 768px) {
     font-size: 13px;
-    padding: 4px 12px 0;
+    padding: 4px 16px 0;
   }
 }
 
@@ -39,7 +45,7 @@
   padding: 0 16px;
 
   @media (max-width: 768px) {
-    padding: 0 12px;
+    padding: 0 16px;
   }
 }
 
@@ -67,7 +73,7 @@
   padding: 16px;
 
   @media (max-width: 768px) {
-    margin: 14px 12px 0;
+    margin: 14px 16px 0;
     padding: 14px 12px;
   }
 }
