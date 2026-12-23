@@ -184,9 +184,11 @@
   }
 }
 
-// Invisible marker after the rendered reviews; reaching it loads the next batch.
+// Placeholders after the rendered reviews; getting near them loads the next batch.
 .loadMore {
-  height: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 // Outlined instead of filled, so it can't be mistaken for another review.
