@@ -24,6 +24,13 @@
   padding: 1rem 0.5rem 0.5rem;
 }
 
+.smallPrint {
+  // As wide as the menu already is, instead of making it wider.
+  min-width: 100%;
+  padding: 0.25rem 0 0.5rem 0.8rem;
+  width: 0;
+}
+
 .title {
   align-items: center;
   align-self: flex-start;

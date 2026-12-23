@@ -1,10 +1,11 @@
 import styles from "../styles/components/global/footer.module.scss";
-import {Link, useLocation} from "react-router-dom";
+import {useLocation} from "react-router-dom";
 import {useEffect, useRef} from "react";
 import FooterInfo from "./footer_info.tsx";
+import SmallPrint from "./small_print.tsx";
 
 
-export default function Footer() {
+export default function Footer({withSmallPrint}: { withSmallPrint: boolean }) {
     const ref = useRef<HTMLElement>(null);
     const {pathname} = useLocation();
 
@@ -35,15 +36,7 @@ export default function Footer() {
             </a>
             <FooterInfo/>
             {/* New on every page, so it comes in with the lists above it instead of sliding to its new place. */}
-            <section key={pathname} className={styles.footerEnd}>
-                <p>© {new Date().getFullYear()} SpaceRead · Not affiliated with any university</p>
-                <ul>
-                    <li><Link to="/terms-of-service">Terms</Link></li>
-                    <li><Link to="/privacy">Privacy</Link></li>
-                    <li><a href="https://github.com/Am4nso/uaeu-space" rel="noreferrer" target="_blank">Source code</a></li>
-                    <li><a href="https://github.com/jdecked/twemoji" rel="noreferrer" target="_blank">Emojis by Twemoji</a></li>
-                </ul>
-            </section>
+            {withSmallPrint && <section key={pathname} className={styles.footerEnd}><SmallPrint/></section>}
         </footer>
     );
 }

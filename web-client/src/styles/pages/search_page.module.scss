@@ -1,0 +1,187 @@
+// The professor and course search pages.
+.page {
+  color: var(--color-text);
+  margin: 0 auto;
+  max-width: 600px;
+  padding-top: 16px;
+
+  // Room to scroll through the search results above the keyboard, only while they're open.
+  &:has(input[aria-expanded="true"]) {
+    padding-bottom: 320px;
+  }
+}
+
+.intro {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 4px 16px 0;
+}
+
+.search {
+  --search-height: 48px;
+  margin: 16px 16px 0;
+}
+
+.universities {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 18px 16px 0;
+}
+
+.universities button {
+  align-items: center;
+  background-color: var(--color-surface-subtle);
+  border: 0;
+  border-radius: 12px;
+  color: var(--color-text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 7px;
+  padding: 12px 0 10px;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    background-color: var(--color-fill);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  &[aria-pressed="true"] {
+    background-color: var(--color-accent-soft);
+    box-shadow: inset 0 0 0 2px var(--color-brand);
+    font-weight: 700;
+  }
+}
+
+:root[data-theme="dark"] .universities button[aria-pressed="true"] {
+  background-color: var(--color-fill);
+}
+
+.logo {
+  align-items: center;
+  // Always white: the logos are drawn for a white background.
+  background-color: #fff;
+  border-radius: 50%;
+  display: flex;
+  height: 38px;
+  justify-content: center;
+  overflow: hidden;
+  width: 38px;
+
+  img {
+    object-fit: contain;
+  }
+}
+
+// The AUS logo is a wide wordmark; show just its "AUS" letters.
+.ausLogo img {
+  height: 15px;
+  max-width: none;
+  object-fit: cover;
+  object-position: left center;
+  width: 26px;
+}
+
+.suggestions {
+  margin-top: 30px;
+
+  h2 {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+    padding: 0 16px;
+  }
+}
+
+.items {
+  animation: appear 0.3s ease;
+  display: grid;
+  gap: 2px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  padding: 8px 10px 0;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.item {
+  align-items: center;
+  border-radius: 12px;
+  color: var(--color-text);
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  padding: 8px 6px;
+  transition: background-color 0.15s ease;
+
+  &:is(a):hover {
+    background-color: var(--color-surface-subtle);
+    text-decoration: none;
+
+    .value {
+      background-color: var(--color-fill);
+    }
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--color-focus);
+  }
+}
+
+.empty {
+  visibility: hidden;
+}
+
+.value {
+  align-items: center;
+  background-color: var(--color-surface-subtle);
+  border-radius: 10px;
+  display: flex;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
+
+  svg {
+    color: var(--color-brand);
+  }
+}
+
+.text {
+  font-size: 12px;
+  line-height: 1.45;
+  min-width: 0;
+
+  strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  strong,
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > span {
+    color: var(--color-text-muted);
+    display: block;
+  }
+}

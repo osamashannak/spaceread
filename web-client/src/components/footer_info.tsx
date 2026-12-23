@@ -1,53 +1,19 @@
-import {useEffect, useState, type ReactNode} from "react";
+import {useEffect, useState} from "react";
 import Skeleton from "react-loading-skeleton";
 import {Link, useLocation} from "react-router-dom";
 import styles from "../styles/components/global/footer.module.scss";
-import {getCoursesWithFiles, getPopularCourseFiles, type CourseWithFiles} from "../api/course.ts";
-import {getAlternativeProfessors, getCourseProfessors, getPopularProfessors} from "../api/professor.ts";
+import {getCoursesWithFiles} from "../api/course.ts";
+import {getAlternativeProfessors, getCourseProfessors} from "../api/professor.ts";
 import {useChosenUniversity} from "../lib/chosen_university.ts";
 import {summarizeGrades, type GradeShare} from "../lib/grades.ts";
+import {fileItems, popularFiles, popularProfessors, professorItems, type List} from "../lib/popular_lists.tsx";
 import {universities} from "../lib/universities.ts";
 import {useAppSelector} from "../redux/hooks.ts";
-import type {ProfessorSummaryAPI} from "../typed/professor.ts";
 import {pluralize} from "../utils.tsx";
-
-type Item = { to: string, name: string, detail: string, value: ReactNode };
-type List = { title: string, items: Item[] };
 
 const UAEU = universities[0].name;
 const LONG = 5;
 const SHORT = 3;
-
-function FileIcon() {
-    return (
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"
-                  d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zm0 0v5h5M9 13h6m-6 4h4"/>
-        </svg>
-    );
-}
-
-const professorItems = (professors: ProfessorSummaryAPI[], detail: (professor: ProfessorSummaryAPI) => string): Item[] =>
-    professors.map((professor) => ({
-        to: `/professor/${professor.email}`,
-        name: professor.name,
-        detail: detail(professor),
-        value: professor.score.toFixed(1),
-    }));
-
-const fileItems = (courses: CourseWithFiles[]): Item[] => courses.map(({tag, name, files}) => ({
-    to: `/course/${tag}`, name, detail: `${files} ${pluralize(files, "file")}`, value: <FileIcon/>
-}));
-
-async function popularProfessors(university: string, except?: string): Promise<List> {
-    const shortName = universities.find(({name}) => name === university)?.shortName ?? university;
-    const professors = (await getPopularProfessors(university)).filter(({email}) => email !== except);
-    return {title: `Popular at ${shortName}`, items: professorItems(professors, ({college}) => college).slice(0, LONG)};
-}
-
-async function popularFiles(): Promise<List> {
-    return {title: "Most downloaded this week", items: fileItems(await getPopularCourseFiles()).slice(0, SHORT)};
-}
 
 async function professorLists(email: string, courses: string[]): Promise<List[]> {
     if (courses.length === 0) return [];

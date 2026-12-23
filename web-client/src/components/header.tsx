@@ -5,11 +5,12 @@ import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
 import {setUnreadCount} from "../redux/slice/notification_slice.ts";
 import {logout as sendLogoutRequest} from "../api/auth.ts";
 import CalendarIcon from "./calendar_icon.tsx";
+import SmallPrint from "./small_print.tsx";
 import {DarkModeButton} from "./theme_switch.tsx";
 import {clearUser} from "../redux/slice/user_slice.ts";
 import {PLANNER_OPEN} from "../lib/features.ts";
 
-export default function Header() {
+export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
     const [selected, setSelected] = useState<string>((window.location.pathname || "").toString().split('/')[1] || "");
     const dispatch = useAppDispatch();
     const username = useAppSelector(state => state.user.username);
@@ -206,6 +207,7 @@ export default function Header() {
                     <div className={styles.appearance}>
                         <DarkModeButton/>
                     </div>
+                    {withSmallPrint && <div className={styles.smallPrint}><SmallPrint/></div>}
                 </div>
             </div>
         </header>

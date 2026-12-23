@@ -158,9 +158,6 @@
 
 .footerEnd {
   animation: appear 0.4s ease;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  line-height: 1.6;
   padding: 0 0 20px;
 
   // Its place isn't known until the lists above it are.
@@ -170,21 +167,5 @@
 
   @media (max-width: 1300px) {
     margin-top: 28px;
-  }
-
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 16px;
-    list-style: none;
-    margin-top: 4px;
-  }
-
-  a {
-    color: inherit;
-
-    &:hover {
-      color: var(--color-link);
-    }
   }
 }

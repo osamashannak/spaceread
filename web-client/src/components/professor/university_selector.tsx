@@ -1,36 +1,23 @@
-import styles from "../../styles/pages/professor.module.scss";
 import {useContext} from "react";
 import {UniversityContext} from "../../pages/professor_lookup.tsx";
 import {universities} from "../../lib/universities.ts";
+import styles from "../../styles/pages/search_page.module.scss";
 
-// Every university stays listed as a chip; choosing one only moves the selection.
+// Every university stays in view; choosing one changes the search and the list below it.
 export default function UniversitySelector() {
-
     const {university, setUniversity} = useContext(UniversityContext);
 
     return (
-        <div className={styles.universityChips} role="group" aria-label="University">
-            {universities.map((item) => {
-                const selected = university === item.name;
-
-                return (
-                    <button
-                        type="button"
-                        key={item.name}
-                        title={item.name}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => setUniversity(item.name)}
-                        aria-pressed={selected}
-                        className={`${styles.universityChip} ${selected ? styles.universityChipSelected : ""}`}>
-                        <span className={`${styles.universityChipLogo} ${styles[`${item.accent}Logo`] ?? ""}`}>
-                            <img src={item.image} alt="" width={20} height={20} decoding="sync"/>
-                        </span>
-                        <span className={styles.universityChipName}>{item.shortName}</span>
-                        {item.isNew ? <span className={styles.universityChipNew}>New</span> : null}
-                    </button>
-                );
-            })}
+        <div className={styles.universities} role="group" aria-label="University">
+            {universities.map(({name, shortName, image, accent}) => (
+                <button key={name} type="button" title={name} aria-pressed={university === name}
+                        onMouseDown={(event) => event.preventDefault()} onClick={() => setUniversity(name)}>
+                    <span className={`${styles.logo} ${accent === "aus" ? styles.ausLogo : ""}`}>
+                        <img src={image} alt="" width={22} height={22} decoding="sync"/>
+                    </span>
+                    {shortName}
+                </button>
+            ))}
         </div>
-    )
-
+    );
 }

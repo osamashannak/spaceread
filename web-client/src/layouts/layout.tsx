@@ -23,8 +23,9 @@ export default function Layout() {
     const dispatch = useAppDispatch();
     const {pathname} = useLocation();
     const isWide = width > 1300;
-    // On a phone, the search pages are only for searching.
-    const isPhoneSearch = width <= 768 && /^\/(professor|course)\/?$/.test(pathname);
+    const isPhone = width <= 768;
+    // The search pages show their own suggestions when there's no room beside them.
+    const isSearch = /^\/(professor|course)\/?$/.test(pathname);
     useScrollMemory();
 
     useEffect(() => {
@@ -60,7 +61,7 @@ export default function Layout() {
                 </script>
             </Helmet>
 
-            {width > 768 ? <Header/> : <MobileNavigation/>}
+            {isPhone ? <MobileNavigation/> : <Header withSmallPrint={!isWide}/>}
             <NotificationSummaryPoller/>
 
             <ScrollRestoration/>
@@ -85,10 +86,10 @@ export default function Layout() {
                     )}
                 </ToastProvider>
                 {/* Without room beside the page, it comes at the end of it. */}
-                {!isWide && !isPhoneSearch && <Footer/>}
+                {!isWide && !isSearch && <Footer withSmallPrint={isPhone}/>}
             </main>
 
-            {isWide && <Footer/>}
+            {isWide && <Footer withSmallPrint/>}
 
             <div className={styles.right}/>
 
