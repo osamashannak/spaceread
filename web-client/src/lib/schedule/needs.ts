@@ -282,7 +282,7 @@ export function wholeArea(group: OfferedCourse[], needs: NeedSection[], selected
 }
 
 /** Courses the student can register in now come first, then the earliest in the degree. */
-export function compareCourses(a: OfferedCourse, b: OfferedCourse): number {
+function compareCourses(a: OfferedCourse, b: OfferedCourse): number {
     const rank = (course: OfferedCourse) =>
         Number(course.restriction !== null) * 4 + Number(course.missing.length > 0) * 2 + Number(!course.open);
     return rank(a) - rank(b) || courseLevel(a.tag) - courseLevel(b.tag) || a.tag.localeCompare(b.tag);

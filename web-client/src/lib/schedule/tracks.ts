@@ -32,7 +32,7 @@ export function tracksOf({groups}: Degree): Track[] {
 }
 
 /** Turns the chosen concentration into a normal part of the degree, and leaves out the others. */
-export function withTrack(degree: Degree, name: string | null): Degree {
+function withTrack(degree: Degree, name: string | null): Degree {
     const chosen = name && tracksOf(degree).find((track) => track.name === name);
     if (!chosen) {
         return degree;
@@ -62,7 +62,7 @@ export function minorsFor(degree: Degree, {minors = []}: DegreeCatalog): Minor[]
 }
 
 /** Puts the courses of the chosen minor in the place that the degree leaves open for one. */
-export function withMinor(degree: Degree, catalog: DegreeCatalog, name: string | null): Degree {
+function withMinor(degree: Degree, catalog: DegreeCatalog, name: string | null): Degree {
     const chosen = name && minorsFor(degree, catalog).find((minor) => minor.name === name);
     if (!chosen) {
         return degree;

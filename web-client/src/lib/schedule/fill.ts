@@ -8,7 +8,7 @@ const MAX_CHOICES = 2 * MAX_COURSES;
 // Close enough to the credit hours a student asked for.
 export const CLOSE = 2;
 // Fewer credit hours than this need an approval.
-export const MINIMUM = 12;
+const MINIMUM = 12;
 // How often to look for other courses when the first ones don't fit.
 const ROUNDS = 3;
 

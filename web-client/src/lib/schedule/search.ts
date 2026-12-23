@@ -11,7 +11,7 @@ export interface Preferences {
     keepProfessors?: Record<string, string>;
 }
 
-export const EARLY_BEFORE = 9 * 60;
+const EARLY_BEFORE = 9 * 60;
 // An hour between classes is a break. Anything longer is waiting around.
 const LONGEST_BREAK = 60;
 // More classes than this makes for a long day on campus.

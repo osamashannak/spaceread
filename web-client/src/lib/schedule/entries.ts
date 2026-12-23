@@ -32,7 +32,7 @@ const LISTS: {title: string; kinds: NeedSection["kind"][]}[] = [
 ];
 
 /** "2" is simpler than "6 credits", when every course is the same size. */
-export function amount(hours: number, courses: OfferedCourse[]): string {
+function amount(hours: number, courses: OfferedCourse[]): string {
     const size = courses[0]?.creditHours;
     return size && hours % size === 0 && courses.every(({creditHours}) => creditHours === size) ? String(hours / size) : plural(hours, "credit");
 }
