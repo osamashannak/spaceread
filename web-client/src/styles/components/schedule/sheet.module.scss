@@ -2,7 +2,7 @@
 
 .sheet {
   animation: slide 0.2s chunky.$ease;
-  background-color: #fff;
+  background-color: var(--surface);
   border: 0;
   border-radius: 24px 24px 0 0;
   color: var(--ink);
@@ -60,7 +60,7 @@
 
 .header {
   align-items: flex-start;
-  background-color: #fff;
+  background-color: var(--surface);
   display: flex;
   gap: 12px;
   justify-content: space-between;
@@ -87,7 +87,7 @@
 
 .close {
   align-items: center;
-  background-color: rgba(21, 32, 43, 0.08);
+  background-color: var(--soft);
   border: 0;
   border-radius: 50%;
   color: inherit;
@@ -124,7 +124,7 @@
   }
 
   a {
-    color: var(--color-action);
+    color: var(--color-link);
     font-weight: 700;
   }
 
@@ -139,9 +139,9 @@
 }
 
 .warning {
-  background-color: #ffe9b0;
+  background-color: var(--note-tint);
   border-radius: 12px;
-  color: #6b3a00;
+  color: var(--note-text);
   font-size: 13px;
   font-weight: 700;
   margin-top: 14px;
@@ -207,7 +207,7 @@
   margin-top: 10px;
 
   li {
-    border-top: 1px solid #e4ebf0;
+    border-top: 1px solid var(--line);
     padding: 4px 0;
 
     &:first-child {
@@ -279,7 +279,7 @@
   text-align: right;
 
   strong {
-    color: #15202b;
+    color: var(--ink);
     display: block;
     font-size: 20px;
     font-weight: 800;
@@ -297,9 +297,9 @@
 }
 
 .name .few {
-  background-color: #ffe9b0;
+  background-color: var(--note-tint);
   border-radius: 7px;
-  color: #6b3a00;
+  color: var(--note-text);
   font-size: 12px;
   font-weight: 700;
   margin-top: 4px;
@@ -310,7 +310,7 @@
 .cantGetIn {
   background: none;
   border: 0;
-  color: var(--color-action);
+  color: var(--color-link);
   display: block;
   font-size: 14px;
   font-weight: 700;

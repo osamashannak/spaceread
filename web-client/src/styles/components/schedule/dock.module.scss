@@ -2,7 +2,7 @@
 
 // Floats over the end of the week, always in reach.
 .dock {
-  background-color: #15202b;
+  background-color: var(--dock);
   bottom: calc(var(--mobile-shell-bottom-height) + var(--mobile-safe-bottom));
   color: #fff;
   display: flex;

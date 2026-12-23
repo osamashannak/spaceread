@@ -1,17 +1,8 @@
 @use "../components/schedule/chunky";
-
-$blue: #0470a8;
+@use "../components/schedule/palette" as colors;
 
 .planner {
-  --ink: #15202b;
-  --muted: rgb(83, 100, 113);
-  --surface: #fff;
-  --soft: #f1f5f9;
-  --hover: #e6edf3;
-  --line: #dbe4eb;
-  --picked: #0a74bd;
-  --picked-tint: #e3f3fd;
-  --picked-text: #075a94;
+  @include colors.light;
   color: var(--ink);
   display: flex;
   flex-direction: column;
@@ -52,12 +43,18 @@ $blue: #0470a8;
   height: auto;
 
   :global(header) > div > div {
-    background-color: #fff;
+    background-color: var(--color-bg);
   }
 }
 
 :global(body):has(.start) {
-  background-color: $blue;
+  background-color: colors.$sky;
+
+  @media screen {
+    :global(:root[data-theme="dark"]) & {
+      background-color: colors.$night;
+    }
+  }
 }
 
 :global(main):has(.planner) {
@@ -86,7 +83,7 @@ $blue: #0470a8;
   }
 
   &:focus-visible {
-    outline: 3px solid #049ae5;
+    outline: 3px solid var(--color-brand);
     outline-offset: 2px;
   }
 }
@@ -192,11 +189,11 @@ $blue: #0470a8;
 .switch,
 .blank,
 .stepper {
-  background-color: #fff;
+  background-color: var(--pill);
   border: 0;
   border-radius: 14px;
   box-shadow: 0 4px 0 rgba(0, 25, 45, 0.35);
-  color: #075a94;
+  color: var(--pill-text);
   font-size: inherit;
   font-weight: 800;
   letter-spacing: inherit;
@@ -230,7 +227,7 @@ $blue: #0470a8;
 
     &[aria-pressed="true"] {
       background-color: #ffcb2e;
-      color: var(--ink);
+      color: #15202b;
     }
   }
 
@@ -398,7 +395,7 @@ $blue: #0470a8;
   width: 100%;
 
   span {
-    color: var(--color-action);
+    color: var(--color-link);
     font-size: 14px;
     margin-left: auto;
   }
@@ -440,7 +437,7 @@ $blue: #0470a8;
     background: none;
     border: 0;
     border-radius: 12px;
-    color: var(--color-action);
+    color: var(--color-link);
     display: flex;
     justify-content: center;
     min-height: 40px;
@@ -551,7 +548,7 @@ $blue: #0470a8;
 
   // Replaces the hint after a change, to say what it did.
   span {
-    color: var(--color-action);
+    color: var(--color-link);
     display: inline-block;
   }
 }
@@ -567,6 +564,7 @@ $blue: #0470a8;
   background-color: #ffcb2e;
   border-radius: 16px;
   box-shadow: 0 4px 0 #cf9500, 0 12px 28px rgba(21, 32, 43, 0.25);
+  color: #15202b;
   display: flex;
   font-size: 15px;
   font-weight: 700;
@@ -598,6 +596,8 @@ $blue: #0470a8;
 // Courses to add. They take the place of the site's menu, so the week never has to move.
 .panel {
   --list: 268px;
+  // Lies on the page instead of over it.
+  --surface: var(--color-bg);
   align-self: flex-start;
   flex: none;
   height: 100vh;
@@ -738,7 +738,7 @@ $blue: #0470a8;
   background: none;
   border: 0;
   border-radius: 8px;
-  color: var(--color-action);
+  color: var(--color-link);
   font-size: 14px;
   font-weight: 700;
   min-height: 40px;
@@ -803,7 +803,7 @@ $blue: #0470a8;
   align-items: center;
   background-color: var(--surface);
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px #bccad5;
+  box-shadow: inset 0 0 0 2px var(--ring);
   color: transparent;
   display: flex;
   flex-shrink: 0;
@@ -889,7 +889,7 @@ $blue: #0470a8;
   padding: 0 16px;
 
   &:focus-within {
-    outline: 3px solid #049ae5;
+    outline: 3px solid var(--color-brand);
   }
 
   input {
@@ -961,7 +961,7 @@ $blue: #0470a8;
   }
 
   em {
-    color: #8a4b00;
+    color: var(--note);
     font-style: normal;
     font-weight: 600;
   }
@@ -999,7 +999,7 @@ $blue: #0470a8;
   align-items: center;
   background-color: var(--picked-tint);
   border-radius: 50%;
-  color: var(--picked);
+  color: var(--color-link);
   display: flex;
   flex-shrink: 0;
   height: 32px;
@@ -1122,10 +1122,10 @@ $blue: #0470a8;
   button,
   p {
     align-items: center;
-    background-color: #fff1cc;
+    background-color: var(--note-tint);
     border: 0;
     border-radius: 14px;
-    color: #6b3a00;
+    color: var(--note-text);
     display: flex;
     font-size: 13px;
     font-weight: 600;
@@ -1144,8 +1144,9 @@ $blue: #0470a8;
 
 .warningBox {
   align-items: center;
-  background-color: #fff1cc;
+  background-color: var(--note-tint);
   border-radius: 16px;
+  color: var(--note-text);
   display: flex;
   font-size: 14px;
   font-weight: 600;

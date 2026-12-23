@@ -1,0 +1,55 @@
+// The planner's own colors, next to those of the whole site (see global.scss).
+// Yellow buttons and the classes in the week look the same in both modes.
+
+// The first screen.
+$sky: #0470a8;
+$night: #0c3e5c;
+
+@mixin light {
+  --ink: #15202b;
+  --muted: var(--color-text-muted);
+  // Pop-ups and cards, then what's inside them.
+  --surface: #fff;
+  --soft: #f1f5f9;
+  --hover: #e6edf3;
+  --line: #dbe4eb;
+  --ring: #bccad5;
+  --picked: #0a74bd;
+  --picked-tint: #e3f3fd;
+  --picked-text: #075a94;
+  --note: #8a4b00;
+  --note-tint: #fff1cc;
+  --note-text: #6b3a00;
+  --good: #16803c;
+  --good-ring: #1f9d4d;
+  --good-tint: #e4f7ea;
+  // The answers on the first screen.
+  --pill: #fff;
+  --pill-text: #075a94;
+  --hour-line: #e8eef2;
+  --dock: #15202b;
+
+  @media screen {
+    :global(:root[data-theme="dark"]) & {
+      --ink: var(--color-text);
+      --surface: #28313a;
+      --soft: #333e49;
+      --hover: #3f4b57;
+      --line: #46535f;
+      --ring: #7c8b99;
+      --picked: #1a83cc;
+      --picked-tint: #24404f;
+      --picked-text: #a0d8f9;
+      --note: #fdc58a;
+      --note-tint: #46341d;
+      --note-text: #fdd5a8;
+      --good: #5fe394;
+      --good-ring: #35b567;
+      --good-tint: #25392f;
+      --pill: #1f262e;
+      --pill-text: #a0d8f9;
+      --hour-line: #333e49;
+      --dock: #323d48;
+    }
+  }
+}

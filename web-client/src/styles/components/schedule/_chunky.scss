@@ -30,9 +30,9 @@ $ease: cubic-bezier(0.25, 0.8, 0.3, 1);
   }
 
   &:disabled {
-    background-color: #dfe7ed;
-    box-shadow: 0 4px 0 #cdd8e0;
-    color: #5b6e7c;
+    background-color: var(--hover);
+    box-shadow: 0 4px 0 var(--line);
+    color: var(--muted);
   }
 }
 
@@ -91,6 +91,6 @@ $ease: cubic-bezier(0.25, 0.8, 0.3, 1);
 
 // Thin enough for the space around the content.
 @mixin quiet-scrollbar {
-  scrollbar-color: #c0ccd8 transparent;
+  scrollbar-color: var(--color-border-strong) transparent;
   scrollbar-width: thin;
 }

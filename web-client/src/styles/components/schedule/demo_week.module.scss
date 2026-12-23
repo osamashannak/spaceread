@@ -94,7 +94,7 @@
 
   &[data-free="true"] {
     > span {
-      background-color: #e4f7ea;
+      background-color: var(--good-tint);
     }
 
     img {

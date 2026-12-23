@@ -1,6 +1,5 @@
 @use "chunky";
 
-$muted: rgb(83, 100, 113);
 $hours-width: 38px;
 $gap: 4px;
 $edge: 4px;
@@ -40,6 +39,7 @@ $edge: 4px;
     border: 0;
     border-radius: 10px;
     box-shadow: 0 3px 0 #cf9500;
+    color: #15202b;
     font-size: inherit;
     height: 28px;
     line-height: inherit;
@@ -63,7 +63,7 @@ $edge: 4px;
 }
 
 .body {
-  background-image: linear-gradient(rgb(232, 238, 242) 1px, transparent 1px);
+  background-image: linear-gradient(var(--hour-line) 1px, transparent 1px);
   background-origin: content-box;
   background-repeat: repeat-y;
   background-size: 100% var(--hour);
@@ -74,7 +74,7 @@ $edge: 4px;
 }
 
 .hour {
-  color: $muted;
+  color: var(--muted);
   font-size: 10px;
   font-weight: 600;
   left: 0;
@@ -111,7 +111,7 @@ $edge: 4px;
   }
 
   &::before {
-    background-color: #e4f7ea;
+    background-color: var(--good-tint);
     border-radius: 14px;
     content: "";
     inset: 0 $gap 0 0;
@@ -242,9 +242,9 @@ button.card {
 
 // Nothing to travel to, so these are outlines.
 .online {
-  background-color: #fff;
+  background-color: var(--color-surface);
   border: 2px solid var(--solid);
-  color: var(--edge);
+  color: var(--text);
   padding: 2px 2px 0;
 }
 

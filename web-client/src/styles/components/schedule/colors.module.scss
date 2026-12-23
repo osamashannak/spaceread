@@ -1,6 +1,8 @@
+@use "sass:color";
 @use "sass:list";
 
-// Each course keeps one color wherever it shows up: the solid one, its darker edge, and a light tint.
+// Each course keeps one color wherever it shows up: the solid one, its darker edge, and a light tint
+// with text that can be read on it.
 $colors: (
   0: (#0a74bd, #075a94, #e3f3fd),
   1: (#c74a0a, #943505, #ffefe2),
@@ -17,5 +19,13 @@ $colors: (
     --solid: #{list.nth($color, 1)};
     --edge: #{list.nth($color, 2)};
     --tint: #{list.nth($color, 3)};
+    --text: #{list.nth($color, 2)};
+
+    @media screen {
+      :global(:root[data-theme="dark"]) & {
+        --tint: #{color.mix(list.nth($color, 1), #28313a, 28%)};
+        --text: #{list.nth($color, 3)};
+      }
+    }
   }
 }
