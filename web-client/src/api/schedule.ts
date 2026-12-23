@@ -23,9 +23,14 @@ async function getJSON<T>(path: string): Promise<T | undefined> {
     }
 }
 
-/** Lists the courses offered in a term, the next one by default. */
-export const getScheduleCatalog = async (term?: string): Promise<ScheduleCatalogAPI | undefined> => {
-    return getJSON(`/schedule/courses${term ? `?term=${encodeURIComponent(term)}` : ""}`);
+/** Lists the courses offered in the next term, or null when those aren't known yet. */
+export const getScheduleCatalog = async (): Promise<ScheduleCatalogAPI | null | undefined> => {
+    try {
+        const response = await fetch(`${HOST}/schedule/courses`);
+        return response.ok ? await response.json() as ScheduleCatalogAPI : response.status === 404 ? null : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 /** Gets every section of the courses, and the ones that must be taken with them. */

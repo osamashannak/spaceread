@@ -23,11 +23,14 @@ const WIDE_SCREEN = "(min-width: 1280px)";
 const sameAnswers = (built: Answers | null, {campus, degree, since, track, minor, passed, credits}: PlannerState) =>
     JSON.stringify([built?.campus, built?.degree, built?.since, built?.track, built?.minor, built?.passed, built?.credits]) === JSON.stringify([campus, degree, since, track, minor, passed, credits]);
 
-/** Loads the classes, and the requirements for students who started in a year. */
+/** Loads the classes, and the requirements for students who started in a year. Null when there are no classes yet. */
 async function loadCatalogs(since: number | null) {
     const [current, earlier, classes] = await Promise.all([
         getDegreeCatalog(), since && since !== CURRENT_CATALOG ? getDegreeCatalog(since) : null, getScheduleCatalog(),
     ]);
+    if (classes === null || classes?.courses.length === 0) {
+        return null;
+    }
     if (!current || earlier === undefined || !classes) {
         return undefined;
     }
@@ -41,7 +44,7 @@ export default function ScheduleMaker() {
     /** The requirements for the year the student started. */
     const [degrees, setDegrees] = useState<DegreeCatalog>();
     const [offered, setOffered] = useState<ScheduleCatalogAPI>();
-    const [failed, setFailed] = useState(false);
+    const [problem, setProblem] = useState<"connection" | "too_early" | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [wide, setWide] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
     const [opening, setOpening] = useState<"fill" | "pick" | null>(null);
@@ -90,12 +93,12 @@ export default function ScheduleMaker() {
 
     useEffect(() => {
         let cancelled = false;
-        setFailed(false);
+        setProblem(null);
         loadCatalogs(latest.current.since).then((loaded) => {
             if (cancelled) return;
             setDegrees(loaded?.degrees);
             setOffered(loaded?.offered);
-            setFailed(!loaded);
+            setProblem(loaded ? null : loaded === null ? "too_early" : "connection");
             if (loaded) {
                 const catalog = loaded.offered;
                 // Courses picked for an earlier semester don't carry over, and neither do those that are gone.
@@ -116,7 +119,7 @@ export default function ScheduleMaker() {
     const changeSince = async (since: number) => {
         const loaded = await loadCatalogs(since);
         if (!loaded) {
-            setFailed(true);
+            setProblem("connection");
             return null;
         }
         const {degree, track, minor, passed} = latest.current;
@@ -174,7 +177,11 @@ export default function ScheduleMaker() {
                 noIndex
             />
             <div className={styles.planner} data-wide ref={topRef}>
-                {failed ? (
+                {problem === "too_early" ? (
+                    <div className={styles.message}>
+                        <p>UAEU's next schedule isn't out yet. Come back once it is, and we'll build your week.</p>
+                    </div>
+                ) : problem ? (
                     <div className={styles.message} role="alert">
                         <p>We couldn't load the class schedule. Check your connection and try again.</p>
                         <button type="button" className={styles.secondaryButton} onClick={() => setAttempt(attempt + 1)}>Try again</button>

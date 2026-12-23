@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {Link} from "react-router-dom";
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import DemoWeek from "./demo_week.tsx";
@@ -40,6 +40,8 @@ type StartScreenProps = {
 export default function StartScreen({term, catalog, state, ready, onChange, onSince, onBuild, onPick}: StartScreenProps) {
     const [open, setOpen] = useState<Question | null>(null);
     const [nudged, setNudged] = useState(0);
+    // What to do as soon as everything is loaded.
+    const [pending, setPending] = useState<"build" | "pick" | null>(null);
     const {closing, close} = useClosing(() => setOpen(null));
     const {campus, since, track, minor, passed, credits} = state;
     const major = catalog?.degrees.find(({id}) => id === state.degree);
@@ -50,25 +52,38 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
     const listed = new Set(degree?.groups.flatMap(({blocks}) => blocks.flatMap((block) => [...block.courses, ...placeholdersOf(block)])));
     const finished = passed?.filter((tag) => listed.has(tag)).length;
     const load = creditLoadNote(credits);
+    // The answers from last time are there before what they're about.
+    const loading = !catalog && state.degree !== null;
 
     const question = nextQuestion(state, major, catalog);
     const ask = (wanted: Question) => setOpen(reachable(wanted, question));
     const blank = (wanted: Question, answer: string | undefined, empty: string) => (
-        <button type="button" className={styles.blank} data-empty={answer === undefined} data-next={question === wanted} aria-haspopup="dialog" onClick={() => ask(wanted)}>
+        <button type="button" className={styles.blank} data-empty={answer === undefined} data-next={!loading && question === wanted} aria-haspopup="dialog" onClick={() => ask(wanted)}>
             <span>{answer ?? empty}</span><Icon name="down" size={16}/>
         </button>
     );
 
     /** Goes on, or to the first blank that's still open. */
-    const next = (go: () => void) => {
+    const next = (goal: "build" | "pick") => {
         if (question === "campus") {
             setNudged(nudged + 1);
+        } else if (loading) {
+            setPending(goal);
         } else if (question) {
             setOpen(question);
         } else {
-            go();
+            (goal === "build" ? onBuild : onPick)();
         }
     };
+
+    const latest = useRef(next);
+    latest.current = next;
+    useEffect(() => {
+        if (catalog && pending) {
+            setPending(null);
+            latest.current(pending);
+        }
+    }, [catalog, pending]);
 
     return (
         <section className={styles.start}>
@@ -86,10 +101,10 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
                         student
                     </p>
                     <p>since {blank("since", since ? describeCatalog(since) : undefined, "which year")}</p>
-                    <p>studying {blank("major", major && shortDegreeName(major.name), "your major")}</p>
-                    {tracks.length > 0 && <p>specializing in {blank("track", track === "" ? "not decided yet" : track ?? undefined, "which part")}</p>}
-                    {minors.length > 0 && <p>with a minor in {blank("minor", minor === "" ? "not decided yet" : minor ?? undefined, "which subject")}</p>}
-                    <p>I've finished {blank("passed", finished === undefined ? undefined : finished ? plural(finished, "course") : "nothing yet", "these courses")}</p>
+                    <p>studying {blank("major", loading ? "…" : major && shortDegreeName(major.name), "your major")}</p>
+                    {(tracks.length > 0 || (loading && track !== null)) && <p>specializing in {blank("track", track === "" ? "not decided yet" : track ?? undefined, "which part")}</p>}
+                    {(minors.length > 0 || (loading && minor !== null)) && <p>with a minor in {blank("minor", minor === "" ? "not decided yet" : minor ?? undefined, "which subject")}</p>}
+                    <p>I've finished {blank("passed", loading ? "…" : finished === undefined ? undefined : finished ? plural(finished, "course") : "nothing yet", "these courses")}</p>
                     <p>
                         and want to register
                         <span className={styles.stepper}>
@@ -97,16 +112,16 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
                             <strong key={credits} aria-live="polite">{credits}</strong>
                             <button type="button" aria-label="More credits" disabled={credits >= HIGHEST} onClick={() => onChange({credits: credits + 1})}><Icon name="plus" size={18}/></button>
                         </span>
-                        credits{term && ` in ${term}`}.
+                        credits {term ? `in ${term}` : "next semester"}.
                     </p>
                 </div>
                 <p className={styles.load}>{load && `${load === "below_normal" ? "Under 12" : "Over 19"} usually needs approval.`}</p>
 
-                <button type="button" className={styles.buildButton} onClick={() => next(onBuild)}>
-                    {ready ? "Back to my week" : <><Emoji code="1fa84" size={26}/>Build my week</>}
+                <button type="button" className={styles.buildButton} data-busy={pending !== null} onClick={() => next("build")}>
+                    {pending ? "One moment…" : ready ? "Back to my week" : <><Emoji code="1fa84" size={26}/>Build my week</>}
                 </button>
                 {/* Keeps its space, so nothing moves when another answer brings it back. */}
-                <button type="button" className={styles.pickButton} data-hidden={ready} onClick={() => next(onPick)}>I'll pick my own courses</button>
+                <button type="button" className={styles.pickButton} data-hidden={ready} onClick={() => next("pick")}>I'll pick my own courses</button>
             </div>
 
             <div className={styles.demo}><DemoWeek/></div>

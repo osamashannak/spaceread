@@ -14,7 +14,13 @@ $edge: 4px;
 
   @media (min-width: 769px) {
     --hour: clamp(52px, calc((100vh - var(--around)) / 9), 80px);
-    --around: 314px;
+    --around: 320px;
+  }
+
+  @media (min-width: 1200px) and (max-height: 840px) {
+    --hour: clamp(46px, calc((100vh - var(--around)) / 9), 80px);
+    --around: 296px;
+    margin: 6px 0 10px;
   }
 }
 

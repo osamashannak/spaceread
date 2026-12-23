@@ -58,6 +58,9 @@
 }
 
 :global(main):has(.planner) {
+  // However many courses are in the bar.
+  min-width: 0;
+
   @media (min-width: 769px) {
     padding-top: 0;
   }
@@ -457,6 +460,11 @@
 
   @media (min-width: 769px) {
     padding-top: 22px;
+  }
+
+  // Laptops, where the whole week still fits.
+  @media (min-width: 1200px) and (max-height: 840px) {
+    padding-top: 12px;
   }
 }
 
