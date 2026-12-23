@@ -14,7 +14,7 @@ type ChoiceRowProps = {
     row: (course: OfferedCourse, onDone: () => void) => ReactNode;
 };
 
-/** One row for courses that count for the same thing, which opens to choose from them. */
+/** One row for courses that count for the same thing, which opens to choose from them. It keeps its name, like in Degree Works. */
 export default function ChoiceRow({courses, colorOf, row}: ChoiceRowProps) {
     const [open, setOpen] = useState(false);
     const chosen = courses.find(({tag}) => tag in colorOf);
@@ -24,8 +24,8 @@ export default function ChoiceRow({courses, colorOf, row}: ChoiceRowProps) {
             <button type="button" className={`${styles.courseRow} ${colors.course}`} data-color={chosen && colorOf[chosen.tag]}
                     aria-pressed={Boolean(chosen)} aria-expanded={open} onClick={() => setOpen(!open)}>
                 <span>
-                    <strong>{chosen?.title ?? courses[0].list ?? listNames(courses.map(({title}) => title), "or")}</strong>
-                    <small>{!chosen ? "Choose one" : [chosen.tag, chosen.creditHours !== 3 && plural(chosen.creditHours, "credit"), chosen.list].filter(Boolean).join(" · ")}</small>
+                    <strong>{courses[0].list ?? listNames(courses.map(({title}) => title), "or")}</strong>
+                    <small>{!chosen ? "Choose one" : [chosen.title, chosen.tag, chosen.creditHours !== 3 && plural(chosen.creditHours, "credit")].filter(Boolean).join(" · ")}</small>
                 </span>
                 <span className={styles.toggleIcon}><Icon name={chosen && !open ? "check" : "down"}/></span>
             </button>

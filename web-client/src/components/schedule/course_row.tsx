@@ -13,10 +13,12 @@ type CourseRowProps = {
     replaces: string[];
     /** Whether it's a search result, away from the courses that count instead. */
     found?: boolean;
+    /** Whether it's the only course for its area, which is then named after what it's for. */
+    area?: boolean;
     onToggle: () => void;
 };
 
-export default function CourseRow({course, color, partners, replaces, found, onToggle}: CourseRowProps) {
+export default function CourseRow({course, color, partners, replaces, found, area, onToggle}: CourseRowProps) {
     const {tag, title, creditHours, list, open, restriction, years, missing, either} = course;
     const selected = color !== undefined;
     const notes = [
@@ -31,9 +33,9 @@ export default function CourseRow({course, color, partners, replaces, found, onT
         <li>
             <button type="button" className={`${styles.courseRow} ${colors.course}`} data-color={color} aria-pressed={selected} onClick={onToggle}>
                 <span>
-                    <strong>{title}</strong>
+                    <strong>{area ? list : title}</strong>
                     {/* Nearly every course is 3 credits, so only the others say it. */}
-                    <small>{[tag, creditHours !== 3 && plural(creditHours, "credit"), list].filter(Boolean).join(" · ")}</small>
+                    <small>{[area && title, tag, creditHours !== 3 && plural(creditHours, "credit"), !area && list].filter(Boolean).join(" · ")}</small>
                     {notes.map((note) => <small key={note} className={styles.tag}>{note}</small>)}
                 </span>
                 <span className={styles.toggleIcon}><Icon name={selected ? "check" : "plus"}/></span>
