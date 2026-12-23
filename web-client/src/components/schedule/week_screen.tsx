@@ -72,6 +72,8 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
     const [slow, setSlow] = useState(false);
     const [open, setOpen] = useState<Choice | null>(null);
     const [registering, setRegistering] = useState(false);
+    // Every time courses are added, the picks start with what fits then.
+    const [round, setRound] = useState(0);
     const [adding, setAdding] = useState(opening === "pick" || (!opening && !selected.length));
     // Courses the student swapped away, so they don't come right back.
     const swappedAway = useRef(new Set<string>());
@@ -114,6 +116,14 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
             return () => clearTimeout(timer);
         }
     }, [waiting]);
+
+    /** What the student could add to these courses, best first. */
+    const candidatesFor = (courses: string[]) =>
+        suggestionOrder(remainingNeeds({degree, catalog, offered, student, passed, taking: courses}), passed, courses).filter(({tag}) => !courses.includes(tag));
+    const startAdding = () => {
+        setRound(round + 1);
+        setAdding(true);
+    };
 
     const select = (next: string[], note: string | null = null, save = onWeek) => {
         setNotice(null);
@@ -164,8 +174,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
 
     /** Adds suggested courses that fit, up to the credit hours. Undefined when their times can't be loaded. */
     const addFitting = async (courses: string[], goal: number, skip?: ReadonlySet<string>) => {
-        const needsLeft = remainingNeeds({degree, catalog, offered, student, passed, taking: courses});
-        const candidates = suggestionOrder(needsLeft, passed, courses).filter(({tag}) => !courses.includes(tag) && !skip?.has(tag));
+        const candidates = candidatesFor(courses).filter(({tag}) => !skip?.has(tag));
         let picked = courses;
         // A fuller semester can take more candidates than the API sends at once.
         for (let from = 0, to = 0; from < candidates.length && hoursOf(picked) < goal && picked.length < MAX_COURSES; from = to) {
@@ -198,7 +207,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         // The first week is where undo ends.
         select(picked, null, first ? onChange : onWeek);
         if (!picked.length) {
-            setAdding(true);
+            startAdding();
         }
         if (hoursOf(picked) < credits) {
             setNotice("That's all that fits with open seats. Add a full course or one from your concentration.");
@@ -254,8 +263,8 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
 
     const major = shortDegreeName(degree.name);
     const picker = (
-        <CoursePicker term={term} offered={offered} student={student} passed={passed} needs={needs} selected={selected} colorOf={colorOf}
-                      left={credits - hoursOf(selected)} canFill={suggestions.length > 0} filling={filling} notice={notice} onToggle={toggle} onFill={() => fill()}
+        <CoursePicker key={round} term={term} offered={offered} student={student} passed={passed} needs={needs} selected={selected} colorOf={colorOf}
+                      left={credits - hoursOf(selected)} suggest={() => candidatesFor(selected)} filling={filling} notice={notice} onToggle={toggle} onFill={() => fill()}
                       onClose={wide ? () => setAdding(false) : closeSheet}/>
     );
 
@@ -271,7 +280,10 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
                     <div className={styles.history}>
                         <button type="button" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={() => onUndo && travel(onUndo)}><Icon name="undo"/></button>
                         <button type="button" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={() => onRedo && travel(onRedo)}><Icon name="redo"/></button>
-                        {selected.length > 0 && <button type="button" className={styles.linkButton} onClick={() => select([])}>Clear all</button>}
+                        {selected.length > 0 && <button type="button" className={styles.linkButton} onClick={() => {
+                            select([]);
+                            setRound(round + 1);
+                        }}>Clear all</button>}
                     </div>
                 </div>
                 {failed ? (
@@ -300,7 +312,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
                 )}
                 <Dock selected={selected} colorOf={colorOf} adding={adding} filling={filling}
                       action={!selected.length ? (suggestions.length ? "fill" : null) : !schedule ? null : isRough(preferences) && (plan?.total ?? 0) > 1 ? "improve" : "register"}
-                      onAdd={() => setAdding(!adding)} onRemove={toggle} onFill={() => fill()}
+                      onAdd={() => adding ? setAdding(false) : startAdding()} onRemove={toggle} onFill={() => fill()}
                       onImprove={() => adjust({...preferences, avoidEarly: true, bestProfessors: true, fewerDays: true, shortGaps: true})}
                       onRegister={() => setRegistering(true)}/>
             </div>

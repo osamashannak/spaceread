@@ -32,10 +32,11 @@ export default function CourseRow({course, color, partners, replaces, found, onT
             <button type="button" className={`${styles.courseRow} ${colors.course}`} data-color={color} aria-pressed={selected} onClick={onToggle}>
                 <span>
                     <strong>{title}</strong>
-                    {/* Nearly every course is 3 credits, so only the others say it. */}
-                    <small>{[tag, creditHours !== 3 && plural(creditHours, "credit"), list].filter(Boolean).join(" · ")}</small>
+                    {list && <small>{list}</small>}
                     {notes.map((note) => <small key={note} className={styles.tag}>{note}</small>)}
                 </span>
+                {/* Nearly every course is 3 credits, so only the others say it. */}
+                <small className={styles.code}>{tag}{creditHours !== 3 && <span>{plural(creditHours, "credit")}</span>}</small>
                 <span className={styles.toggleIcon}><Icon name={selected ? "check" : "plus"}/></span>
             </button>
         </li>

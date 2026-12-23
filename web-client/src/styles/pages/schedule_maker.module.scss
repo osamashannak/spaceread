@@ -668,8 +668,15 @@ $blue: #0470a8;
   }
 }
 
-.picker .magicButton {
-  margin-bottom: 16px;
+.picker {
+  .question {
+    margin: 4px 2px 10px;
+  }
+
+  // Leaves room for its edge, which would be cut off otherwise.
+  .magicButton {
+    margin: 14px 0 6px;
+  }
 }
 
 // Stays in reach while the courses scroll.
@@ -901,10 +908,6 @@ $blue: #0470a8;
   }
 }
 
-.tracks {
-  margin-top: 20px;
-}
-
 // Easy to hit, with the mark in the middle.
 .tickAll {
   background: none;
@@ -982,9 +985,9 @@ $blue: #0470a8;
   background: none;
   border: 0;
   display: flex;
-  gap: 12px;
-  min-height: 62px;
-  padding: 10px 12px 10px 16px;
+  gap: 10px;
+  min-height: 48px;
+  padding: 9px 10px 9px 14px;
   text-align: left;
   transition: background-color 0.2s, color 0.2s;
   width: 100%;
@@ -1002,7 +1005,8 @@ $blue: #0470a8;
   strong {
     display: block;
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.3;
     overflow-wrap: anywhere;
     text-wrap: pretty;
@@ -1012,20 +1016,26 @@ $blue: #0470a8;
     color: var(--muted);
     display: block;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.35;
     margin-top: 2px;
   }
 
+  // Lines up at the end, where it's easy to skip.
+  .code {
+    flex-shrink: 0;
+    font-size: 11.5px;
+    margin: 0;
+    text-align: right;
+
+    span {
+      display: block;
+    }
+  }
+
   .tag {
-    background-color: #ffe9b0;
-    border-radius: 7px;
-    color: #6b3a00;
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 700;
-    margin: 5px 5px 0 0;
-    padding: 2px 7px;
+    color: #8a4b00;
+    font-weight: 600;
   }
 
   @media (hover: hover) {
@@ -1043,6 +1053,10 @@ $blue: #0470a8;
     background-color: var(--tint);
     color: var(--edge);
 
+    strong {
+      font-weight: 700;
+    }
+
     small:not(.tag) {
       color: inherit;
     }
@@ -1051,15 +1065,19 @@ $blue: #0470a8;
 
 .toggleIcon {
   align-items: center;
-  background-color: var(--soft);
   border-radius: 50%;
   color: var(--color-action);
   display: flex;
   flex-shrink: 0;
-  height: 34px;
+  height: 26px;
   justify-content: center;
   transition: background-color 0.2s, color 0.2s;
-  width: 34px;
+  width: 26px;
+
+  svg {
+    height: 15px;
+    width: 15px;
+  }
 
   [aria-pressed="true"] > & {
     background-color: var(--solid);
@@ -1078,24 +1096,83 @@ $blue: #0470a8;
   }
 }
 
+.folders {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+// One button until it's opened, then a card with everything inside.
+.folder {
+  @include chunky.card;
+  border-radius: 18px;
+  overflow: hidden;
+
+  :global(dialog) & {
+    border: 1px solid var(--line);
+    box-shadow: none;
+  }
+
+  > h3 > button {
+    align-items: center;
+    background: none;
+    border: 0;
+    display: flex;
+    font-size: 15px;
+    font-weight: 700;
+    justify-content: space-between;
+    letter-spacing: -0.01em;
+    min-height: 52px;
+    padding: 0 15px 0 16px;
+    text-align: left;
+    width: 100%;
+
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+
+    svg {
+      color: var(--color-action);
+      transition: transform 0.3s chunky.$ease;
+    }
+
+    &[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--soft);
+      }
+    }
+  }
+
+  // The folder is the card already.
+  .courses {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--soft);
+    box-shadow: none;
+  }
+}
+
 .need {
-  margin-top: 26px;
+  padding-bottom: 10px;
 
-  .group & {
-    margin-top: 12px;
+  h4 {
+    color: var(--muted);
+    display: flex;
+    font-size: 13px;
+    font-weight: 700;
+    gap: 10px;
+    justify-content: space-between;
+    padding: 8px 16px;
   }
 
-  // The search and the button above it already leave space.
-  .picker > &:first-of-type {
-    margin-top: 4px;
-  }
-
-  & ~ .secondaryButton {
-    margin-top: 26px;
-  }
-
-  > .question {
-    padding: 0 2px;
+  .note {
+    margin-top: 0;
+    padding: 6px 16px;
   }
 }
 

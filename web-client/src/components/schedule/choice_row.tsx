@@ -25,8 +25,9 @@ export default function ChoiceRow({courses, colorOf, row}: ChoiceRowProps) {
                     aria-pressed={Boolean(chosen)} aria-expanded={open} onClick={() => setOpen(!open)}>
                 <span>
                     <strong>{courses[0].list ?? listNames(courses.map(({title}) => title), "or")}</strong>
-                    <small>{!chosen ? "Choose one" : [chosen.title, chosen.tag, chosen.creditHours !== 3 && plural(chosen.creditHours, "credit")].filter(Boolean).join(" · ")}</small>
+                    {chosen && <small>{chosen.title}</small>}
                 </span>
+                <small className={styles.code}>{chosen ? chosen.tag : "Choose one"}{chosen && chosen.creditHours !== 3 && <span>{plural(chosen.creditHours, "credit")}</span>}</small>
                 <span className={styles.toggleIcon}><Icon name={chosen && !open ? "check" : "down"}/></span>
             </button>
             <Collapse open={open}><ul className={styles.choices}>{courses.map((course) => row(course, () => setOpen(false)))}</ul></Collapse>
