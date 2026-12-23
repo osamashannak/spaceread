@@ -1,6 +1,8 @@
 @use "../components/schedule/chunky";
 
 $blue: #0470a8;
+// How long the week takes to make room for the list of courses.
+$make-room: 0.26s;
 
 .planner {
   --ink: #15202b;
@@ -68,7 +70,7 @@ $blue: #0470a8;
 
   @media (min-width: 1200px) {
     flex: 0 1 960px;
-    transition: flex-basis 0.45s chunky.$ease;
+    transition: flex-basis $make-room chunky.$ease;
 
     // Makes room for the courses, so the week hardly gets narrower.
     &:has([data-adding="true"]) {
@@ -614,41 +616,54 @@ $blue: #0470a8;
   }
 }
 
-// Courses to add, which slide in next to the week.
+// Courses to add. The week makes room first, and then they fade in.
 .panel {
+  --list: 292px;
   align-self: flex-start;
+  display: flex;
   flex: none;
   height: 100vh;
   overflow: hidden;
   position: sticky;
   top: 0;
-  transition: width 0.45s chunky.$ease, visibility 0.45s;
-  visibility: hidden;
+  transition: width $make-room chunky.$ease;
   width: 0;
 
-  [data-adding="true"] > & {
-    visibility: visible;
-    width: 340px;
+  @media (min-width: 1440px) {
+    --list: 322px;
+  }
 
-    @media (min-width: 1440px) {
-      width: 370px;
+  [data-adding="true"] > & {
+    width: calc(var(--list) + 48px);
+
+    > div {
+      opacity: 1;
+      // By then the week is out of the way.
+      transition: opacity 0.18s ease 0.15s;
+      visibility: visible;
     }
   }
 
   // Keeps its size while the panel opens around it.
   > div {
+    @include chunky.quiet-scrollbar;
     background-color: var(--soft);
     border-radius: 28px;
+    flex: none;
     height: calc(100vh - 32px);
-    margin: 16px 0 16px 20px;
-    overflow-y: auto;
+    margin: 16px 20px 16px 0;
+    // Gone at once when it closes, so it's never seen cut off.
+    opacity: 0;
+    overflow: hidden auto;
     overscroll-behavior: contain;
-    padding: 0 14px 18px;
-    width: 320px;
+    padding: 0 0 18px 14px;
+    visibility: hidden;
+    width: calc(var(--list) + 28px);
+  }
 
-    @media (min-width: 1440px) {
-      width: 350px;
-    }
+  // The space next to it is for the scroll bar, so nothing moves when that appears.
+  .picker {
+    width: var(--list);
   }
 }
 

@@ -270,6 +270,11 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
 
     return (
         <section className={styles.week} aria-label="Your week" aria-busy={waiting || filling} data-adding={adding && wide}>
+            {wide && (
+                <aside className={styles.panel} aria-label="Add a course" inert={!adding}>
+                    <div>{picker}</div>
+                </aside>
+            )}
             <div className={styles.weekMain}>
                 <h1 className={styles.hidden}>Schedule planner</h1>
                 <div className={styles.answers}>
@@ -317,11 +322,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
                       onRegister={() => setRegistering(true)}/>
             </div>
 
-            {wide ? (
-                <aside className={styles.panel} aria-label="Add a course" inert={!adding}>
-                    <div>{picker}</div>
-                </aside>
-            ) : adding && (
+            {!wide && adding && (
                 <Sheet bare title="Add a course" closing={closing} onClose={closeSheet}>
                     {picker}
                     <div className={styles.sheetEnd}>

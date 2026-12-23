@@ -10,8 +10,9 @@
   max-height: 88vh;
   max-height: 88dvh;
   max-width: none;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
+  @include chunky.quiet-scrollbar;
   width: 100%;
 
   &::backdrop {
@@ -36,8 +37,11 @@
 
   // Keeps the page behind from scrolling along.
   @media (max-width: 768px) {
+    scrollbar-gutter: stable;
+
     :global(html):has(&[open]) {
       overflow: hidden;
+      scrollbar-gutter: stable;
     }
   }
 }
@@ -47,6 +51,11 @@
   font-weight: 500;
   line-height: 1.5;
   padding: 0 18px calc(20px + var(--mobile-safe-bottom));
+
+  // As wide as the sheet with or without a scroll bar, which goes over the edge.
+  @media (min-width: 769px) {
+    width: 480px;
+  }
 }
 
 .header {
