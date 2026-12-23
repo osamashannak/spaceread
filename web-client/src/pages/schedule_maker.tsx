@@ -174,7 +174,7 @@ export default function ScheduleMaker() {
             <PageMetadata
                 title="UAEU Schedule Planner · SpaceRead"
                 description="Pick your courses and get UAEU class schedules that fit together, with professor ratings from students."
-                noIndex
+                canonicalPath="/schedule"
             />
             <div className={styles.planner} data-wide ref={topRef}>
                 {problem === "too_early" ? (

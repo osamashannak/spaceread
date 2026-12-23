@@ -2,6 +2,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {Link, NavLink, useLocation, useNavigate} from "react-router-dom";
 import {useAppSelector} from "../redux/hooks.ts";
 import {DarkModeRow} from "./theme_switch.tsx";
+import {PLANNER_OPEN} from "../lib/features.ts";
 import styles from "../styles/components/global/mobile_navigation.module.scss";
 
 type ActiveLinkProps = {
@@ -243,6 +244,7 @@ export default function MobileNavigation() {
                                 <ul className={styles.menuList}>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/professor">Professors</NavLink></li>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/course">Courses</NavLink></li>
+                                    {PLANNER_OPEN && <li><NavLink className={menuLinkClassName} viewTransition to="/schedule">Schedule planner</NavLink></li>}
                                     <li>
                                         <NavLink className={menuLinkClassName} viewTransition to="/notifications">
                                             <span>Notifications</span>
