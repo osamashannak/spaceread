@@ -5,8 +5,8 @@ import type {Schedule} from "./planner.ts";
 /** When a choice meets, to tell whether it moved. */
 export const timesOf = (choice: Choice) => choice.classes.map(({day, start, end}) => `${day} ${start} ${end}`).sort().join();
 
-/** Says what a change did to the week, such as "Now with no early starts, but more days on campus". */
-export function describeChange(before: Schedule, after: Schedule): string {
+/** Says what a change did to the week, such as "Now with no early starts, but more days on campus". Null when it only got worse. */
+export function describeChange(before: Schedule, after: Schedule): string | null {
     const better: string[] = [];
     const worse: string[] = [];
     const compare = (difference: number, gain: string, loss: string) => {
@@ -25,9 +25,9 @@ export function describeChange(before: Schedule, after: Schedule): string {
         better.length = Math.min(better.length, 2 - worse.length);
         return `Now with ${listNames(better)}${worse.length ? `, but ${listNames(worse)}` : ""}`;
     }
+    // That's what the student asked for, and the buttons already show it.
     if (worse.length) {
-        worse.length = Math.min(worse.length, 2);
-        return `That means ${listNames(worse)}`;
+        return null;
     }
     const previous = new Map(before.choices.map((choice) => [choice.course, choice]));
     const moved = after.choices.filter((choice) => {

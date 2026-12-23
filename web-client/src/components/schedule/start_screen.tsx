@@ -73,13 +73,13 @@ export default function StartScreen({term, catalog, state, ready, onChange, onBu
                         </button>
                     </p>
                     <p>
-                        I've passed
+                        I've finished
                         <button type="button" className={styles.blank} data-empty={!passed} data-next={Boolean(campus && degree) && !passed} aria-haspopup="dialog" onClick={() => setOpen(degree ? "passed" : "major")}>
                             {!passed ? "these courses" : passed.length ? plural(passed.length, "course") : "nothing yet"}<Icon name="down" size={16}/>
                         </button>
                     </p>
                     <p>
-                        and want
+                        and want to register
                         <span className={styles.stepper}>
                             <button type="button" aria-label="Fewer credits" disabled={credits <= LOWEST} onClick={() => onChange({credits: credits - 1})}><Icon name="minus" size={18}/></button>
                             <strong key={credits} aria-live="polite">{credits}</strong>
@@ -93,7 +93,8 @@ export default function StartScreen({term, catalog, state, ready, onChange, onBu
                 <button type="button" className={styles.buildButton} onClick={() => next(onBuild)}>
                     {ready ? "Back to my week" : <><Emoji code="1fa84" size={26}/>Build my week</>}
                 </button>
-                {!ready && <button type="button" className={styles.pickButton} onClick={() => next(onPick)}>I'll pick my own courses</button>}
+                {/* Keeps its space, so nothing moves when another answer brings it back. */}
+                <button type="button" className={styles.pickButton} data-hidden={ready} onClick={() => next(onPick)}>I'll pick my own courses</button>
             </div>
 
             <div className={styles.demo}><DemoWeek/></div>

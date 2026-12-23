@@ -7,6 +7,7 @@ import WeekScreen from "../components/schedule/week_screen.tsx";
 import LoadingSuspense from "../components/loading_suspense.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
 import {estimateYear, type College, type Student} from "../lib/schedule/eligibility.ts";
+import {NO_HISTORY, redo, remember, undo, type Week} from "../lib/schedule/history.ts";
 import {loadPlanner, savePlanner, type Answers, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
 import {withFullTitles} from "../lib/schedule/titles.ts";
 import type {DegreeCatalog} from "../typed/degree.ts";
@@ -26,12 +27,29 @@ export default function ScheduleMaker() {
     const [attempt, setAttempt] = useState(0);
     const [wide, setWide] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
     const [opening, setOpening] = useState<"fill" | "pick" | null>(null);
+    const [history, setHistory] = useState(NO_HISTORY);
+    const latest = useRef(state);
+    latest.current = state;
     const clearOpening = useCallback(() => setOpening(null), []);
     const topRef = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
     const location = useLocation();
 
     const update = (changes: Partial<PlannerState>) => setState((current) => ({...current, ...changes}));
+
+    /** Changes the week in a way that can be undone. */
+    const changeWeek = (changes: Partial<Week>) => {
+        const before = latest.current;
+        setHistory((current) => remember(current, before, {...before, ...changes}));
+        update(changes);
+    };
+    const travel = (direction: typeof undo) => {
+        const step = direction(history, state);
+        if (step) {
+            setHistory(step.history);
+            update(step.week);
+        }
+    };
 
     useEffect(() => savePlanner(state), [state]);
 
@@ -101,6 +119,9 @@ export default function ScheduleMaker() {
             || (next === "fill" && (credits < built.credits || JSON.stringify(passed) !== JSON.stringify(built.passed)));
         const selected = starts ? [] : state.selected.filter((tag) => !passed?.includes(tag));
         setOpening(ready ? null : next);
+        if (!ready) {
+            setHistory(NO_HISTORY);
+        }
         goTo("week", {selected, built: {campus, degree, passed, credits}, ...(!selected.length && {preferences: {}, registered: []})});
     };
 
@@ -122,7 +143,9 @@ export default function ScheduleMaker() {
                                  onBuild={() => build("fill")} onPick={() => build("pick")}/>
                 ) : degree && degrees && offered ? (
                     <WeekScreen wide={wide} opening={opening} onOpened={clearOpening} term={term} degree={degree} catalog={degrees} offered={offered}
-                                student={student} state={state} onChange={update} onEdit={() => goTo("start")}/>
+                                student={student} state={state} onChange={update} onWeek={changeWeek}
+                                onUndo={history.past.length ? () => travel(undo) : undefined} onRedo={history.future.length ? () => travel(redo) : undefined}
+                                onEdit={() => goTo("start")}/>
                 ) : <LoadingSuspense height={"400px"}/>}
             </div>
         </>

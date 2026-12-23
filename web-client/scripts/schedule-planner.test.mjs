@@ -5,6 +5,7 @@ import { creditLoadNote, describeYears, estimateYear, likelyRestriction } from '
 import { pickFittingCourses } from '../src/lib/schedule/suggest.ts';
 import { fairScore } from '../src/lib/schedule/choices.ts';
 import { describeChange } from '../src/lib/schedule/changes.ts';
+import { NO_HISTORY, redo, remember, undo } from '../src/lib/schedule/history.ts';
 import { buildingOf, courseColors, describeMeetings, inWeekOrder, isCoEd } from '../src/lib/schedule/format.ts';
 import { fullTitle } from '../src/lib/schedule/titles.ts';
 
@@ -291,6 +292,35 @@ test('a change says what got better and worse', () => {
   assert.equal(adjusted({}, { avoidEarly: true }), 'Now with no early starts, but lower-rated professors');
   assert.equal(adjusted({ keepProfessors: { GEIS101: 'b@uaeu.ac.ae', MATH105: 'c@uaeu.ac.ae' } }, { keepProfessors: { GEIS101: 'b@uaeu.ac.ae', MATH105: 'd@uaeu.ac.ae' } }), 'Moved MATH105');
   assert.equal(adjusted({}, { dayOff: 5 }), 'Nothing had to move');
+  // Taking an improvement back is the student's own choice, so there is nothing to announce.
+  const [good, bad] = [plan([section('GEIS101', 'MoWe 11:00-12:15', { score: 4 })]), plan([section('GEIS101', 'MoWe 08:00-09:15', { score: 4 })])];
+  assert.equal(describeChange(good.schedule, bad.schedule), null);
+});
+
+test('undo and redo walk through the weeks', () => {
+  const week = (...selected) => ({ selected, colors: {}, preferences: {} });
+  const [none, one, two] = [week(), week('A101'), week('A101', 'B101')];
+  let history = remember(remember(NO_HISTORY, none, one), one, two);
+  assert.equal(remember(history, two, week('A101', 'B101')), history, 'a change that changes nothing is no step');
+  const back = undo(history, two);
+  assert.deepEqual(back.week, one);
+  const start = undo(back.history, back.week);
+  assert.deepEqual(start.week, none);
+  assert.equal(undo(start.history, start.week), null);
+  const again = redo(start.history, start.week);
+  assert.deepEqual(again.week, one);
+  assert.deepEqual(redo(again.history, again.week).week, two);
+  assert.equal(redo(history, two), null);
+  // After something new, what was undone is gone.
+  history = remember(back.history, one, week('C101'));
+  assert.equal(redo(history, week('C101')), null);
+  assert.deepEqual(undo(history, week('C101')).week, one);
+  // Improvements come back too.
+  const better = { ...two, preferences: { avoidEarly: true } };
+  assert.deepEqual(undo(remember(NO_HISTORY, better, two), two).week.preferences, { avoidEarly: true });
+  let long = NO_HISTORY;
+  for (let i = 0; i < 80; i++) long = remember(long, week(`A${i}`), week(`A${i + 1}`));
+  assert.equal(long.past.length, 50);
 });
 
 test('a draft leaves room to improve, and only moves what it has to', () => {

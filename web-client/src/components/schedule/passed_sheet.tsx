@@ -38,7 +38,7 @@ export default function PassedSheet({degree, catalog, passed, onChange, closing,
     const creditHours = listed.reduce((sum, tag) => sum + catalog.courses[tag][1], 0);
 
     return (
-        <Sheet title="What's done already?" subtitle={`${creditHours} of ${degree.credits} credits`} closing={closing} onClose={onClose}>
+        <Sheet title="What have you finished?" subtitle={`${creditHours} of ${degree.credits} credits`} closing={closing} onClose={onClose}>
             <div className={styles.groups}>
                 {groups.map(({title, courses, optional}) => {
                     const count = courses.filter((tag) => done.has(tag)).length;

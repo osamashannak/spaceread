@@ -47,9 +47,11 @@ export interface NeedsRequest {
     taking?: string[];
 }
 
-/** Whether any one of the courses completes a list that still needs these hours. */
-const oneIsEnough = (courses: string[], hours: number, {courses: known}: DegreeCatalog) =>
-    hours > 0 && courses.length > 1 && courses.every((tag) => (known[tag]?.[1] ?? 0) >= hours);
+/** Whether any one of the courses completes a list that still needs these hours. The catalog doesn't know the hours of every course. */
+const oneIsEnough = (courses: string[], hours: number, {courses: known}: DegreeCatalog) => {
+    const sizes = courses.map((tag) => known[tag]?.[1] ?? 0).filter((size) => size > 0);
+    return hours > 0 && courses.length > 1 && sizes.length > 0 && sizes.every((size) => size >= hours);
+};
 
 /** Every set of courses where the degree only asks for one. */
 export const alternativesIn = (degree: Degree, catalog: DegreeCatalog): string[][] => [

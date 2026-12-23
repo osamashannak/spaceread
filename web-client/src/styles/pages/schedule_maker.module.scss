@@ -266,9 +266,11 @@ $blue: #0470a8;
   strong {
     animation: pop 0.2s chunky.$ease;
     color: var(--ink);
+    // Every number is as wide as the others.
+    font-variant-numeric: tabular-nums;
     font-weight: 800;
-    min-width: 34px;
     text-align: center;
+    width: 1.5em;
   }
 
   button {
@@ -331,6 +333,10 @@ $blue: #0470a8;
   text-decoration: underline;
   text-underline-offset: 4px;
   width: 100%;
+
+  &[data-hidden="true"] {
+    visibility: hidden;
+  }
 
   @media (min-width: 769px) {
     max-width: 320px;
@@ -430,11 +436,34 @@ $blue: #0470a8;
   display: flex;
   gap: 10px;
   justify-content: space-between;
-  // As tall as "Clear all", which comes and goes.
   min-height: 40px;
+}
 
-  .linkButton {
-    flex-shrink: 0;
+.history {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+
+  button {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 12px;
+    color: var(--color-action);
+    display: flex;
+    justify-content: center;
+    min-height: 40px;
+    min-width: 40px;
+    transition: background-color 0.2s, opacity 0.2s;
+
+    &:hover:not(:disabled) {
+      background-color: var(--soft);
+    }
+
+    &:disabled {
+      color: var(--muted);
+      opacity: 0.4;
+    }
   }
 }
 
@@ -458,15 +487,27 @@ $blue: #0470a8;
     text-overflow: ellipsis;
   }
 
-  // Leaves the space to the name.
-  @media (max-width: 480px) {
-    font-size: 12px;
-    gap: 4px;
-    letter-spacing: -0.02em;
-    padding: 0 12px;
+  .total {
+    color: inherit;
+    flex-shrink: 0;
 
-    img {
+    &::before {
+      content: "· ";
+    }
+  }
+
+  // Next to undo and redo, only the credits fit. Students know their major.
+  @media (max-width: 480px) {
+    span:first-of-type {
       display: none;
+    }
+
+    .total {
+      color: var(--ink);
+
+      &::before {
+        content: none;
+      }
     }
   }
 
@@ -611,26 +652,6 @@ $blue: #0470a8;
   }
 }
 
-.panelTitle {
-  align-items: flex-start;
-  background-color: var(--soft);
-  display: flex;
-  gap: 10px;
-  justify-content: space-between;
-  margin: 0 -14px;
-  padding: 18px 14px 14px 18px;
-  position: sticky;
-  top: 0;
-  z-index: 2;
-
-  h2 {
-    font-size: 21px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-  }
-}
-
 .closeButton {
   align-items: center;
   background-color: var(--surface);
@@ -638,16 +659,42 @@ $blue: #0470a8;
   border-radius: 50%;
   display: flex;
   flex-shrink: 0;
-  height: 38px;
+  height: 44px;
   justify-content: center;
-  width: 38px;
+  width: 44px;
+
+  :global(dialog) & {
+    background-color: var(--soft);
+  }
 }
 
-.picker {
-  padding-top: 2px;
+.picker .magicButton {
+  margin-bottom: 16px;
+}
 
-  .magicButton {
-    margin-bottom: 16px;
+// Stays in reach while the courses scroll.
+.pickerTop {
+  align-items: center;
+  background-color: var(--soft);
+  display: flex;
+  // The way out comes first for keyboards, but belongs in the corner.
+  flex-direction: row-reverse;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+
+  .search {
+    flex: 1;
+    min-width: 0;
+  }
+
+  :global(dialog) & {
+    background-color: var(--surface);
+    margin: 0 -18px;
+    padding: 16px 18px 14px;
   }
 }
 
@@ -919,10 +966,6 @@ $blue: #0470a8;
   list-style: none;
   overflow: hidden;
 
-  .search + & {
-    margin-top: 14px;
-  }
-
   li + li {
     border-top: 1px solid var(--soft);
   }
@@ -1040,6 +1083,11 @@ $blue: #0470a8;
 
   .group & {
     margin-top: 12px;
+  }
+
+  // The search and the button above it already leave space.
+  .picker > &:first-of-type {
+    margin-top: 4px;
   }
 
   & ~ .secondaryButton {

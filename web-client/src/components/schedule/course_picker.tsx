@@ -30,6 +30,7 @@ type CoursePickerProps = {
     /** Adds a course instead of the others, or removes it. */
     onToggle: (course: string, others?: string[]) => void;
     onFill: () => void;
+    onClose: () => void;
 };
 
 /** Every course that can be added to the week, starting with what the student needs. */
@@ -55,11 +56,12 @@ export default function CoursePicker(props: CoursePickerProps) {
     const tracks = sections.filter(({kind}) => kind === "track");
     const hidden = needs.some(({courses}) => !courses.every(canTakeNow)) && !everything;
 
-    const row = (course: OfferedCourse, options: {others?: string[]; showEither?: boolean; onDone?: () => void} = {}) => (
-        <CourseRow key={course.tag} course={course} color={colorOf[course.tag]} showEither={options.showEither}
+    const row = (course: OfferedCourse, options: {found?: boolean; onDone?: () => void} = {}) => (
+        <CourseRow key={course.tag} course={course} color={colorOf[course.tag]} found={options.found}
+                   replaces={selected.includes(course.tag) ? [] : course.either.filter((tag) => selected.includes(tag))}
                    partners={passed && !course.missing.length ? course.together.filter((tag) => !selected.includes(tag)) : []}
                    onToggle={() => {
-                       props.onToggle(course.tag, options.others);
+                       props.onToggle(course.tag, course.either);
                        options.onDone?.();
                    }}/>
     );
@@ -67,30 +69,34 @@ export default function CoursePicker(props: CoursePickerProps) {
         <NeedList key={section.title} section={section} term={term}>
             {groupChoices(section.courses).map((courses) => courses.length === 1 ? row(courses[0]) : (
                 <ChoiceRow key={courses[0].list ?? courses[0].tag} courses={courses} colorOf={colorOf}
-                           row={(course, onDone) => row(course, {others: course.either, onDone})}/>
+                           // The row above already says which list they're from.
+                           row={(course, onDone) => row({...course, list: undefined}, {onDone})}/>
             ))}
         </NeedList>
     );
 
     return (
         <div className={styles.picker}>
+            <div className={styles.pickerTop}>
+                {/* Comes first, so opening this on a phone doesn't open the keyboard. */}
+                <button type="button" className={styles.closeButton} aria-label="Close" onClick={props.onClose}><Icon name="close"/></button>
+                <label className={styles.search}>
+                    <Icon name="search" size={20}/>
+                    <input type="search" value={query} placeholder="Find any course" aria-label="Find any course"
+                           onChange={(event) => setQuery(event.target.value)}/>
+                </label>
+            </div>
             <Collapse open={left > 0 && props.canFill && selected.length > 0}>
                 <button type="button" className={styles.magicButton} disabled={props.filling} onClick={props.onFill}>
                     <Emoji code="1fa84" size={22}/>{props.filling ? "Finding courses…" : `Fill the other ${left} for me`}
                 </button>
             </Collapse>
             <Collapse open={Boolean(props.notice)}><p className={styles.notice} role="status">{props.notice}</p></Collapse>
-
-            <label className={styles.search}>
-                <Icon name="search" size={20}/>
-                <input type="search" value={query} placeholder="Find any course" aria-label="Find any course"
-                       onChange={(event) => setQuery(event.target.value)}/>
-            </label>
             {query.trim() && (
                 <ul className={styles.courses} aria-label="Search results">
                     {results.map((course) => {
                         const described = neededByTag.get(course.tag) ?? describeOffered(course, offered, student, passed);
-                        return described ? row(described, {showEither: true}) : (
+                        return described ? row(described, {found: true}) : (
                             <li key={course.tag} className={styles.unavailable}>
                                 <strong>{course.title}</strong>
                                 <small>{course.tag} · Only for {student.campus === "female" ? "male" : "female"} students</small>

@@ -273,3 +273,37 @@ test('every real degree produces a usable list', () => {
     assert.deepEqual(remainingNeeds({ ...request, passed: all }).filter(({ kind }) => kind !== 'free'), [], entry.name);
   }
 });
+
+test('an area of general education never gets two courses when one is enough', () => {
+  const real = JSON.parse(readFileSync(new URL('../src/generated/degrees.json', import.meta.url), 'utf8'));
+  const hoursOf = (tag) => real.courses[tag]?.[1] ?? 0;
+  const everything = {
+    ...offered, rules: [[]],
+    courses: Object.keys(real.courses).map((tag) => ({ tag, title: tag, credit_hours: hoursOf(tag) || 3, options: [{ campus: 'Online', open: true, rules: 0 }] })),
+  };
+  let areas = 0;
+  for (const entry of real.degrees) {
+    const request = { degree: entry, catalog: real, offered: everything, student: { college: entry.college }, passed: new Set() };
+    const needs = remainingNeeds(request);
+    const byTag = new Map(needs.flatMap(({ courses }) => courses).map((course) => [course.tag, course]));
+    const filled = [];
+    for (const course of suggestionOrder(needs, request.passed)) {
+      if (!course.either.some((other) => filled.includes(other))) filled.push(course.tag);
+    }
+    const blocks = entry.groups.filter(({ title }) => title === 'General Education').flatMap(({ blocks }) => blocks);
+    for (const { title, hours, courses } of blocks) {
+      if (courses.length < 2 || !courses.every((tag) => !hoursOf(tag) || hoursOf(tag) >= hours)) continue;
+      areas++;
+      const name = `${entry.name}: ${title}`;
+      // Whichever one is added, it takes the place of any other.
+      for (const tag of courses) {
+        const others = courses.filter((other) => other !== tag && byTag.get(other)?.list === byTag.get(tag).list);
+        assert.deepEqual(others.filter((other) => !byTag.get(tag).either.includes(other)), [], `${name}, ${tag}`);
+      }
+      assert.ok(filled.filter((tag) => courses.includes(tag) && byTag.get(tag).list === title).length <= 1, `${name}: ${filled}`);
+      const left = remainingNeeds({ ...request, taking: [courses.find(hoursOf)] }).flatMap(({ courses }) => courses);
+      assert.deepEqual(left.filter(({ list, tag }) => list === title && courses.includes(tag)), [], name);
+    }
+  }
+  assert.ok(areas > 250, `${areas}`);
+});

@@ -21,6 +21,7 @@ import {courseColors, DAY_NAMES, listNames, plural} from "../../lib/schedule/for
 import {needEachOther, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
+import type {Week as WeekState} from "../../lib/schedule/history.ts";
 import type {PlannerState} from "../../lib/schedule/storage.ts";
 import {pickFittingCourses} from "../../lib/schedule/suggest.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
@@ -50,12 +51,17 @@ type WeekScreenProps = {
     student: Student;
     state: PlannerState;
     onChange: (changes: Partial<PlannerState>) => void;
+    /** Changes the week in a way that can be undone. */
+    onWeek: (changes: Partial<WeekState>) => void;
+    /** Missing when there is nothing to undo or redo. */
+    onUndo?: () => void;
+    onRedo?: () => void;
     /** Goes back to the answers. */
     onEdit: () => void;
 };
 
 /** The week, with everything that can be done to it. It updates with every change. */
-export default function WeekScreen({wide, opening, onOpened, term, degree, catalog, offered, student, state, onChange, onEdit}: WeekScreenProps) {
+export default function WeekScreen({wide, opening, onOpened, term, degree, catalog, offered, student, state, onChange, onWeek, onUndo, onRedo, onEdit}: WeekScreenProps) {
     const {selected, credits, preferences} = state;
     const [loaded, setLoaded] = useState<{courses: string[]; sections: ScheduleSectionAPI[]; colors: Record<string, number>}>();
     const [failed, setFailed] = useState(false);
@@ -109,16 +115,42 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         }
     }, [waiting]);
 
-    const select = (next: string[], note: string | null = null) => {
+    const select = (next: string[], note: string | null = null, save = onWeek) => {
         setNotice(null);
         setChange(schedule && {before: schedule, note});
         // An empty week is a fresh start.
-        onChange({selected: next, colors: courseColors(next, colorOf), ...(!next.length && {preferences: {}})});
+        save({selected: next, colors: courseColors(next, colorOf), ...(!next.length && {preferences: {}})});
     };
     const adjust = (next: Preferences, note?: string) => {
         setChange(schedule && {before: schedule, note});
-        onChange({preferences: next});
+        onWeek({preferences: next});
     };
+    /** Shows what moved, but there is no need to say what the student just did. */
+    const travel = (go: () => void) => {
+        setNotice(null);
+        setChange(schedule && {before: schedule, note: null});
+        go();
+    };
+
+    const shortcut = useRef<(event: KeyboardEvent) => void>(undefined);
+    shortcut.current = (event) => {
+        const key = event.key.toLowerCase();
+        const typing = event.target instanceof HTMLInputElement;
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || typing || open || registering || (key !== "z" && key !== "y")) {
+            return;
+        }
+        const go = key === "y" || event.shiftKey ? onRedo : onUndo;
+        event.preventDefault();
+        if (go) {
+            travel(go);
+        }
+    };
+    useEffect(() => {
+        const listen = (event: KeyboardEvent) => shortcut.current?.(event);
+        window.addEventListener("keydown", listen);
+        return () => window.removeEventListener("keydown", listen);
+    }, []);
+
     const toggle = (tag: string, others: string[] = []) => {
         const rest = selected.filter((other) => other !== tag && !others.includes(other));
         if (selected.includes(tag)) {
@@ -151,7 +183,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         return picked;
     };
 
-    const fill = async () => {
+    const fill = async (first = false) => {
         setNotice(null);
         setFilling(true);
         const picked = await addFitting(selected, credits);
@@ -163,7 +195,8 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
             setNotice("We couldn't load the class times. Try again.");
             return;
         }
-        select(picked);
+        // The first week is where undo ends.
+        select(picked, null, first ? onChange : onWeek);
         if (!picked.length) {
             setAdding(true);
         }
@@ -176,7 +209,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
     fillFirst.current = fill;
     useEffect(() => {
         if (opening === "fill") {
-            fillFirst.current();
+            fillFirst.current(true);
         }
         onOpened();
     }, [opening, onOpened]);
@@ -222,7 +255,8 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
     const major = shortDegreeName(degree.name);
     const picker = (
         <CoursePicker term={term} offered={offered} student={student} passed={passed} needs={needs} selected={selected} colorOf={colorOf}
-                      left={credits - hoursOf(selected)} canFill={suggestions.length > 0} filling={filling} notice={notice} onToggle={toggle} onFill={fill}/>
+                      left={credits - hoursOf(selected)} canFill={suggestions.length > 0} filling={filling} notice={notice} onToggle={toggle} onFill={() => fill()}
+                      onClose={wide ? () => setAdding(false) : closeSheet}/>
     );
 
     return (
@@ -232,9 +266,13 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
                 <div className={styles.answers}>
                     <button type="button" className={styles.you} aria-label={`${major}, ${plural(hoursOf(selected), "credit")}. Change your answers`} onClick={onEdit}>
                         <Emoji code={COLLEGES.find(({college}) => college === degree.college)?.emoji ?? "1f393"} size={18}/>
-                        <span>{major}</span> · {plural(hoursOf(selected), "credit")}<Icon name="pencil" size={14}/>
+                        <span>{major}</span><span className={styles.total}>{plural(hoursOf(selected), "credit")}</span><Icon name="pencil" size={14}/>
                     </button>
-                    {selected.length > 0 && <button type="button" className={styles.linkButton} onClick={() => select([])}>Clear all</button>}
+                    <div className={styles.history}>
+                        <button type="button" aria-label="Undo" title="Undo" disabled={!onUndo} onClick={() => onUndo && travel(onUndo)}><Icon name="undo"/></button>
+                        <button type="button" aria-label="Redo" title="Redo" disabled={!onRedo} onClick={() => onRedo && travel(onRedo)}><Icon name="redo"/></button>
+                        {selected.length > 0 && <button type="button" className={styles.linkButton} onClick={() => select([])}>Clear all</button>}
+                    </div>
                 </div>
                 {failed ? (
                     <div className={styles.message} role="alert">
@@ -262,23 +300,17 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
                 )}
                 <Dock selected={selected} colorOf={colorOf} adding={adding} filling={filling}
                       action={!selected.length ? (suggestions.length ? "fill" : null) : !schedule ? null : isRough(preferences) && (plan?.total ?? 0) > 1 ? "improve" : "register"}
-                      onAdd={() => setAdding(!adding)} onRemove={toggle} onFill={fill}
+                      onAdd={() => setAdding(!adding)} onRemove={toggle} onFill={() => fill()}
                       onImprove={() => adjust({...preferences, avoidEarly: true, bestProfessors: true, fewerDays: true, shortGaps: true})}
                       onRegister={() => setRegistering(true)}/>
             </div>
 
             {wide ? (
                 <aside className={styles.panel} aria-label="Add a course" inert={!adding}>
-                    <div>
-                        <div className={styles.panelTitle}>
-                            <h2>What do you want to take?</h2>
-                            <button type="button" className={styles.closeButton} aria-label="Close" onClick={() => setAdding(false)}><Icon name="close"/></button>
-                        </div>
-                        {picker}
-                    </div>
+                    <div>{picker}</div>
                 </aside>
             ) : adding && (
-                <Sheet title="What do you want to take?" closing={closing} onClose={closeSheet}>
+                <Sheet bare title="Add a course" closing={closing} onClose={closeSheet}>
                     {picker}
                     <div className={styles.sheetEnd}>
                         <button type="button" className={styles.weekButton} data-conflict={Boolean(plan?.conflict)} onClick={closeSheet}>
@@ -363,7 +395,7 @@ function Week({schedule, total, daysOff, busy, change, titles, colorOf, preferen
                     <h2 className={styles.heading}>
                         {!schedule ? (busy ? "Building your week…" : "Your week")
                             : fixed ? "The only week that fits"
-                                : rough ? "Here's a rough draft"
+                                : rough ? "Here's your week"
                                     : avoidEarly && bestProfessors && fewerDays && shortGaps ? "Now that's a week!" : "Looking better!"}
                     </h2>
                     <p className={styles.result} aria-live={note ? "polite" : "off"}>

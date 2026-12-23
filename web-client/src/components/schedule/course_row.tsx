@@ -9,18 +9,20 @@ type CourseRowProps = {
     color: number | undefined;
     /** What still has to be picked to go with it. */
     partners: string[];
-    /** Whether to say which courses count instead, when they aren't next to it. */
-    showEither?: boolean;
+    /** Courses in the week that it takes the place of, because only one of them counts. */
+    replaces: string[];
+    /** Whether it's a search result, away from the courses that count instead. */
+    found?: boolean;
     onToggle: () => void;
 };
 
-export default function CourseRow({course, color, partners, showEither, onToggle}: CourseRowProps) {
+export default function CourseRow({course, color, partners, replaces, found, onToggle}: CourseRowProps) {
     const {tag, title, creditHours, list, open, restriction, years, missing, either} = course;
     const selected = color !== undefined;
     const notes = [
         restriction === "year" ? `Usually for ${years}` : restriction === "college" ? "Usually for another college" : null,
         missing.length ? `Needs ${missing.slice(0, 2).map((options) => listNames(options.slice(0, 3), "or")).join(missing.some((options) => options.length > 1) ? ", and " : " and ")} first` : null,
-        showEither && either.length && either.length <= 2 ? `Choose ${listNames(["this", ...either], "or")}` : null,
+        found && replaces.length ? `Replaces ${listNames(replaces)}` : found && either.length && either.length <= 2 ? `Choose ${listNames(["this", ...either], "or")}` : null,
         partners.length ? `Take it with ${listNames(partners)}` : null,
         !open ? "Full" : null,
     ].filter((note) => note !== null);
