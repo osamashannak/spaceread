@@ -118,7 +118,7 @@ const loaded = new Map<string, Info>();
 export default function FooterInfo() {
     const {pathname} = useLocation();
     const [, section, id] = pathname.split("/");
-    const professor = useAppSelector((state) => state.professor.professor);
+    const lastProfessor = useAppSelector((state) => state.professor.professor);
     const chosen = useChosenUniversity().name;
     const [, setLoadedCount] = useState(0);
     const [lastPage, setLastPage] = useState("");
@@ -129,6 +129,9 @@ export default function FooterInfo() {
     const onCourseSearch = section === "course" && !course;
     const page = onProfessor || course ? pathname.toLowerCase() : chosen;
     const isLoaded = loaded.has(page);
+    // Right after going from one professor to another, it's still the one before.
+    const isThisProfessor = lastProfessor?.email.toLowerCase() === decodeURIComponent(id ?? "").toLowerCase();
+    const professor = lastProfessor && !isThisProfessor ? undefined : lastProfessor;
     // Until the professor is known, neither are their courses.
     const isWaiting = onProfessor && professor === undefined;
 
@@ -147,9 +150,11 @@ export default function FooterInfo() {
                 // Only UAEU has files, and on a course's page nobody is after another course's.
                 ...(!onProfessor && !course && chosen === UAEU ? [popularFiles()] : []),
             ])).filter(hasItems);
+            if (!active) return;
+
             // Everything at once: lists that come one after the other would push each other down.
             loaded.set(page, {grades: teacher ? summarizeGrades(teacher.reviews) : null, lists});
-            if (active) setLoadedCount((count) => count + 1);
+            setLoadedCount((count) => count + 1);
         })();
         return () => {
             active = false;
