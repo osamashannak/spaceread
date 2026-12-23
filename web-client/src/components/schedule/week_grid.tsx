@@ -31,11 +31,13 @@ type WeekGridProps = {
     searching: boolean;
     titles: Map<string, string>;
     colorOf: Record<string, number>;
+    /** Turns the days into buttons, to choose one to keep free. */
+    dayPicker: {possible: number[]; current: number | undefined; onPick: (day: number) => void} | null;
     onSelect: (choice: Choice) => void;
 };
 
 /** A week at a glance. */
-export default function WeekGrid({schedule, previous, searching, titles, colorOf, onSelect}: WeekGridProps) {
+export default function WeekGrid({schedule, previous, searching, titles, colorOf, dayPicker, onSelect}: WeekGridProps) {
     const blocks = useMemo<Block[]>(() => (schedule?.choices ?? []).flatMap((choice) => [...choice.classes]
         .sort((a, b) => a.day - b.day || a.start - b.start)
         .map((slot, i) => ({key: `${choice.course} ${i}`, choice, slot, color: colorOf[choice.course]}))), [schedule, colorOf]);
@@ -66,7 +68,12 @@ export default function WeekGrid({schedule, previous, searching, titles, colorOf
     return (
         <div className={styles.grid} role="group" aria-label="Your week" style={{"--days": days.length, "--hours": lastHour - firstHour} as CSSProperties}>
             <div className={styles.days}>
-                {days.map((day) => <strong key={day}>{shortDay(day)}</strong>)}
+                {days.map((day) => dayPicker && WEEKDAYS.includes(day) ? (
+                    <button key={day} type="button" aria-label={dayPicker.possible.includes(day) ? DAY_NAMES[day] : `${DAY_NAMES[day]}, can't be free`}
+                            aria-pressed={dayPicker.current === day} data-possible={dayPicker.possible.includes(day)} onClick={() => dayPicker.onPick(day)}>
+                        {shortDay(day)}
+                    </button>
+                ) : <strong key={day}>{shortDay(day)}</strong>)}
             </div>
             <div className={styles.body}>
                 {Array.from({length: lastHour - firstHour}, (_, i) => (
@@ -129,8 +136,10 @@ function ClassBlock({block: {choice, slot, color}, title, column, firstHour, lea
                 <strong className={styles.code}>{choice.course}</strong>
                 <strong className={styles.title}>{title}</strong>
                 <span>{clock(start)} <span className={styles.end}>to {clock(end)}</span></span>
-                {choice.score !== null && <span className={styles.score}>★ {choice.score.toFixed(1)}</span>}
-                {place && <span className={styles.place}>{place}</span>}
+                <span className={styles.details}>
+                    {choice.score !== null && <span className={styles.score}>★ {choice.score.toFixed(1)}</span>}
+                    {place && <span className={styles.place}>{place}</span>}
+                </span>
             </button>
         </div>
     );

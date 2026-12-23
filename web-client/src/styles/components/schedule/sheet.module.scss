@@ -19,7 +19,7 @@
     background-color: rgba(21, 32, 43, 0.5);
   }
 
-  // As long as CLOSE_TIME in plan_step.tsx and choice_row.tsx.
+  // As long as CLOSE_TIME in use_closing.ts.
   &[data-closing="true"] {
     animation: slide-away 0.2s ease-in forwards;
 
@@ -31,7 +31,7 @@
   @media (min-width: 769px) {
     border-radius: 24px;
     margin: auto;
-    width: 460px;
+    width: 480px;
   }
 
   // Keeps the page behind from scrolling along.

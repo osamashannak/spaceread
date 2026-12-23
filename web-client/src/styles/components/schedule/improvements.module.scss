@@ -1,117 +1,142 @@
 @use "chunky";
 
-.tiles {
+.improvements {
   display: grid;
-  gap: 6px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-top: 2px;
+  margin-top: 0;
 
-  @media (min-width: 769px) {
-    margin-top: 12px;
+  @media (min-width: 1200px) {
+    flex-shrink: 0;
+    grid-template-columns: repeat(5, 78px);
+
+    @container week (max-width: 780px) {
+      grid-template-columns: repeat(5, 64px);
+    }
   }
 
   button {
-    @include chunky.option;
     align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 16px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 10px 1px 9px;
+    line-height: 1.2;
+    padding: 4px 0;
+
+    &:active:not(:disabled) .face {
+      transform: scale(0.92);
+    }
 
     &:disabled {
       color: var(--muted);
     }
-
-    &:is([aria-pressed="true"], [data-active="true"]) img {
-      animation: cheer 0.3s ease;
-    }
   }
 
   strong {
-    align-items: center;
-    display: flex;
     font-size: 11px;
     font-weight: 800;
     letter-spacing: -0.02em;
-    line-height: 1.1;
-    // Room for two lines, so every tile lines up.
-    min-height: 25px;
+    line-height: 15px;
+    margin-top: 7px;
+    white-space: nowrap;
+
+    @media (max-width: 360px) {
+      font-size: 9px;
+    }
+
+    @media (min-width: 769px) {
+      font-size: 12px;
+    }
+
+    @media (min-width: 1200px) {
+      @container week (max-width: 780px) {
+        font-size: 10.5px;
+      }
+    }
   }
 
   // How the week does now.
-  span {
-    background-color: #ffe9b0;
-    border-radius: 9999px;
-    color: #6b3a00;
-    font-size: 10px;
+  small {
+    color: #8a4b00;
+    font-size: 11px;
     font-weight: 700;
-    line-height: 1;
-    padding: 4px 6px;
-    transition: background-color 0.4s, color 0.4s;
+    line-height: 14px;
+    transition: color 0.4s;
     white-space: nowrap;
-
-    &[data-good="true"] {
-      background-color: #16803c;
-      color: #fff;
-    }
   }
+
+  [data-good="true"] small {
+    color: #16803c;
+  }
+
+  button:disabled small {
+    color: var(--muted);
+  }
+}
+
+// The ring says whether it's good already. Filled in means that the student asked for it.
+.face {
+  align-items: center;
+  background-color: #fff;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #ffcb2e;
+  display: flex;
+  height: 58px;
+  justify-content: center;
+  position: relative;
+  transition: background-color 0.3s, box-shadow 0.4s, transform 0.15s;
+  width: 58px;
 
   @media (max-width: 360px) {
-    span {
-      font-size: 9px;
-      padding: 4px;
+    height: 50px;
+    width: 50px;
+  }
+
+  [data-good="true"] > & {
+    box-shadow: inset 0 0 0 3px #1f9d4d;
+  }
+
+  button:disabled > & {
+    box-shadow: inset 0 0 0 3px var(--line);
+  }
+
+  @media (hover: hover) {
+    button:hover:not(:disabled) > & {
+      transform: scale(1.06);
     }
   }
 
-  @media (min-width: 769px) {
-    gap: 8px;
+  svg {
+    background-color: var(--picked);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    bottom: -3px;
+    box-sizing: content-box;
+    color: #fff;
+    opacity: 0;
+    padding: 3px;
+    position: absolute;
+    right: -4px;
+    transform: scale(0.4);
+    transition: opacity 0.2s, transform 0.25s chunky.$ease;
+  }
 
-    strong {
-      font-size: 13px;
-      min-height: 0;
+  button:is([aria-pressed="true"], [data-active="true"]) > & {
+    background-color: var(--picked-tint);
+
+    img {
+      animation: cheer 0.3s ease;
     }
 
-    span {
-      font-size: 12px;
-      padding: 4px 9px;
+    svg {
+      opacity: 1;
+      transform: none;
     }
   }
-}
 
-.days {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(5, 1fr);
-  padding: 10px 0 5px;
-
-  button {
-    @include chunky.option;
-    font-size: 13px;
-    min-height: 44px;
-
-    // Still says why when tapped.
-    &[data-possible="false"]:not([aria-pressed="true"]) {
-      color: var(--muted);
-      text-decoration: line-through;
-    }
-  }
-}
-
-.refused {
-  align-items: center;
-  background-color: #ffcb2e;
-  border-radius: 14px;
-  color: #15202b;
-  display: flex;
-  font-size: 15px;
-  font-weight: 700;
-  gap: 10px;
-  line-height: 1.35;
-  margin: 8px 0 4px;
-  padding: 11px 14px;
-
-  img {
-    flex-shrink: 0;
+  button[aria-expanded="true"] > & {
+    background-color: #ffcb2e;
   }
 }
 

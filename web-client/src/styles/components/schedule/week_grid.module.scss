@@ -11,24 +11,55 @@ $edge: 4px;
   --hour: clamp(47px, calc((100vh - var(--around)) / 9), 66px);
   --around: 440px;
   flex-shrink: 0;
-  margin: 12px 0 0;
+  margin: 10px 0 14px;
 
   @media (min-width: 769px) {
-    --hour: clamp(52px, calc((100vh - var(--around)) / 9), 66px);
-    --around: 392px;
+    --hour: clamp(52px, calc((100vh - var(--around)) / 9), 80px);
+    --around: 314px;
   }
 }
 
 .days {
   display: flex;
   font-size: 14px;
-  height: 26px;
+  height: 34px;
+  line-height: 30px;
   padding-left: $hours-width;
   text-align: center;
 
-  strong {
+  strong,
+  button {
     flex: 1;
     font-weight: 800;
+    margin-right: $gap;
+  }
+
+  // Asks for a day off, right where the days are.
+  button {
+    animation: wiggle 0.4s ease;
+    background-color: #ffcb2e;
+    border: 0;
+    border-radius: 10px;
+    box-shadow: 0 3px 0 #cf9500;
+    font-size: inherit;
+    height: 28px;
+    line-height: inherit;
+    min-width: 0;
+    @include chunky.press(3px);
+
+    &[aria-pressed="true"] {
+      background-color: #16803c;
+      box-shadow: 0 3px 0 #0f5f2c;
+      color: #fff;
+    }
+
+    // Still says why when tapped.
+    &[data-possible="false"]:not([aria-pressed="true"]) {
+      background-color: var(--hover);
+      box-shadow: none;
+      color: var(--muted);
+      text-decoration: line-through;
+    }
   }
 }
 
@@ -99,6 +130,11 @@ $edge: 4px;
   height: calc(var(--hour) * var(--length) - 2px);
   // No delays or bounces: a class that is sent somewhere else on the way just turns.
   transition: transform 0.5s chunky.$ease, height 0.5s chunky.$ease;
+
+  // There is further to go.
+  @media (min-width: 1200px) {
+    transition-duration: 0.65s;
+  }
 
   &[data-moving] {
     z-index: 1;
@@ -241,6 +277,10 @@ button.online::after {
   display: none;
 }
 
+.details {
+  display: contents;
+}
+
 // Longer classes have room for more.
 @container (min-height: 46px) {
   .end {
@@ -321,9 +361,58 @@ button.online::after {
   }
 }
 
+// Room for whole names.
+@container (min-width: 128px) {
+  .card {
+    font-size: 12.5px;
+    line-height: 1.3;
+    padding: 6px 10px 2px;
+  }
+
+  .title {
+    -webkit-line-clamp: 2 !important;
+    display: -webkit-box !important;
+    font-size: 13.5px;
+    line-height: 1.2;
+    margin-bottom: 1px;
+    text-wrap: balance;
+    white-space: normal !important;
+  }
+
+  .details {
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .place {
+    font-size: inherit !important;
+    letter-spacing: 0 !important;
+    max-width: none !important;
+  }
+
+  .score + .place::before {
+    content: "· ";
+  }
+}
+
+// Short classes on small laptops keep their details instead of a second line.
+@container (min-width: 128px) and (max-height: 77px) {
+  .title {
+    display: block !important;
+    text-overflow: ellipsis;
+    white-space: nowrap !important;
+  }
+}
+
 .searching {
   animation: search 3.2s ease-in-out var(--delay) infinite;
   opacity: 0.6;
+}
+
+@keyframes wiggle {
+  30% { transform: translateY(-3px); }
+  60% { transform: translateY(1px); }
 }
 
 @keyframes appear {

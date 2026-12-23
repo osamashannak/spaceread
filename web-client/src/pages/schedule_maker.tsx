@@ -1,27 +1,22 @@
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import styles from "../styles/pages/schedule_maker.module.scss";
 import {getDegreeCatalog, getScheduleCatalog} from "../api/schedule.ts";
-import PassedStep from "../components/schedule/passed_step.tsx";
-import PlanStep from "../components/schedule/plan_step.tsx";
-import SetupStep from "../components/schedule/setup_step.tsx";
-import StepNav from "../components/schedule/step_nav.tsx";
-import WelcomeStep from "../components/schedule/welcome_step.tsx";
+import StartScreen from "../components/schedule/start_screen.tsx";
+import WeekScreen from "../components/schedule/week_screen.tsx";
 import LoadingSuspense from "../components/loading_suspense.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
 import {estimateYear, type College, type Student} from "../lib/schedule/eligibility.ts";
-import {loadPlanner, savePlanner, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
+import {loadPlanner, savePlanner, type Answers, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
 import {withFullTitles} from "../lib/schedule/titles.ts";
 import type {DegreeCatalog} from "../typed/degree.ts";
 import type {ScheduleCatalogAPI} from "../typed/schedule.ts";
 
-// Phones split the last step in two.
-const STEPS: {step: PlannerStep; name: string}[] = [{step: "setup", name: "Major"}, {step: "passed", name: "Passed"}, {step: "courses", name: "Courses"}, {step: "schedules", name: "Week"}];
-const WIDE_STEPS = [...STEPS.slice(0, 2), {...STEPS[2], name: "Your week"}];
-// Same width as in schedule_maker.module.scss.
-const WIDE_SCREEN = "(min-width: 1200px)";
+// Room for the courses next to the week.
+const WIDE_SCREEN = "(min-width: 1280px)";
 
-const EMPTY_WEEK: Partial<PlannerState> = {selected: [], preferences: {}, registered: []};
+const sameAnswers = (built: Answers | null, {campus, degree, passed, credits}: PlannerState) =>
+    JSON.stringify([built?.campus, built?.degree, built?.passed, built?.credits]) === JSON.stringify([campus, degree, passed, credits]);
 
 export default function ScheduleMaker() {
     const [state, setState] = useState(loadPlanner);
@@ -30,6 +25,8 @@ export default function ScheduleMaker() {
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [wide, setWide] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
+    const [opening, setOpening] = useState<"fill" | "pick" | null>(null);
+    const clearOpening = useCallback(() => setOpening(null), []);
     const topRef = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
     const location = useLocation();
@@ -38,7 +35,7 @@ export default function ScheduleMaker() {
 
     useEffect(() => savePlanner(state), [state]);
 
-    // The browser's back button goes through the steps, before it leaves the planner.
+    // The browser's back button goes to the answers, before it leaves the planner.
     useEffect(() => {
         const visited: PlannerStep | undefined = location.state?.step;
         if (visited) {
@@ -69,7 +66,6 @@ export default function ScheduleMaker() {
                     ...current,
                     term: catalog.term,
                     selected: [],
-                    step: current.step === "schedules" ? "courses" : current.step,
                 });
             }
         });
@@ -93,12 +89,20 @@ export default function ScheduleMaker() {
         topRef.current?.scrollIntoView();
     };
 
-    const step = state.step === "welcome" ? "welcome" : !state.campus || !degree ? "setup"
-        : state.step === "schedules" && (wide || !state.selected.length) ? "courses" : state.step;
-    // Both halves of the last step stay on the page while phones go between them.
-    const screen = step === "schedules" ? "courses" : step;
-    const isReady = (later: PlannerStep) => Boolean(state.campus && degree) && (later === "passed" ? state.passed !== null : state.selected.length > 0);
+    const step = state.step === "week" && state.campus && (degree || !degrees) ? "week" : "start";
     const term = offered?.terms.find(({code}) => code === offered.term)?.name ?? "";
+    const ready = state.selected.length > 0 && sameAnswers(state.built, state);
+
+    /** Opens the week. What was picked before stays, as long as it still fits the answers. */
+    const build = (next: "fill" | "pick") => {
+        const {campus, degree, passed, credits, built} = state;
+        // Other answers need other courses. Only more credits can go on top of what's there.
+        const starts = built?.campus !== campus || built?.degree !== degree
+            || (next === "fill" && (credits < built.credits || JSON.stringify(passed) !== JSON.stringify(built.passed)));
+        const selected = starts ? [] : state.selected.filter((tag) => !passed?.includes(tag));
+        setOpening(ready ? null : next);
+        goTo("week", {selected, built: {campus, degree, passed, credits}, ...(!selected.length && {preferences: {}, registered: []})});
+    };
 
     return (
         <>
@@ -108,40 +112,18 @@ export default function ScheduleMaker() {
                 noIndex
             />
             <div className={styles.planner} data-wide ref={topRef}>
-                <div className={styles.topBar}>
-                    <h1>Schedule planner</h1>
-                    {step !== "welcome" && <StepNav steps={wide ? WIDE_STEPS : STEPS} current={step} isReady={isReady} onStep={goTo}/>}
-                </div>
-
-                {step !== "welcome" && (!degrees || !offered) ? (
-                    failed ? (
-                        <div className={styles.message} role="alert">
-                            <p>We couldn't load the class schedule. Check your connection and try again.</p>
-                            <button type="button" className={styles.secondaryButton}
-                                    onClick={() => setAttempt(attempt + 1)}>Try again</button>
-                        </div>
-                    ) : <LoadingSuspense height={"400px"}/>
-                ) : (
-                    <div key={screen} className={styles.stepContent}>
-                        {/* Every run starts with an empty week. */}
-                        {step === "welcome" && <WelcomeStep onNext={() => goTo("setup", EMPTY_WEEK)}/>}
-                        {step === "setup" && degrees && (
-                            <SetupStep term={term} degrees={degrees.degrees} state={state} onNext={() => goTo("passed")}
-                                       // Courses are picked for one student, so they don't carry over to another.
-                                       onChange={(changes) => update({...changes, ...EMPTY_WEEK})}/>
-                        )}
-                        {step === "passed" && degree && degrees && (
-                            <PassedStep degree={degree} catalog={degrees} passed={state.passed ?? []}
-                                        onChange={(passed) => update({passed})}
-                                        onNext={() => goTo("courses", {passed: state.passed ?? []})}
-                                        onSkip={() => goTo("courses", {passed: null})}/>
-                        )}
-                        {screen === "courses" && degree && degrees && offered && (
-                            <PlanStep view={step === "schedules" ? "schedules" : "courses"} term={term} degree={degree} catalog={degrees} offered={offered}
-                                      student={student} state={state} onChange={update} onView={goTo}/>
-                        )}
+                {failed ? (
+                    <div className={styles.message} role="alert">
+                        <p>We couldn't load the class schedule. Check your connection and try again.</p>
+                        <button type="button" className={styles.secondaryButton} onClick={() => setAttempt(attempt + 1)}>Try again</button>
                     </div>
-                )}
+                ) : step === "start" ? (
+                    <StartScreen term={term} catalog={degrees} state={state} ready={ready} onChange={update}
+                                 onBuild={() => build("fill")} onPick={() => build("pick")}/>
+                ) : degree && degrees && offered ? (
+                    <WeekScreen wide={wide} opening={opening} onOpened={clearOpening} term={term} degree={degree} catalog={degrees} offered={offered}
+                                student={student} state={state} onChange={update} onEdit={() => goTo("start")}/>
+                ) : <LoadingSuspense height={"400px"}/>}
             </div>
         </>
     );

@@ -7,7 +7,7 @@ import {shortDay} from "../../lib/schedule/format.ts";
 const FIRST_HOUR = 8;
 const IMPROVEMENTS = [
     {label: "Sleep in", emoji: "1f634"},
-    {label: "Less waiting", emoji: "23f3"},
+    {label: "Fewer gaps", emoji: "23f3"},
     {label: "Day off", emoji: "1f6cb"},
 ];
 // Where each class is, as [weekday, hour]: at first, and after each improvement.

@@ -3,14 +3,12 @@ import styles from "../../styles/pages/schedule_maker.module.scss";
 import ChoiceRow from "./choice_row.tsx";
 import Collapse from "./collapse.tsx";
 import CourseRow from "./course_row.tsx";
-import CreditGoal from "./credit_goal.tsx";
+import Emoji from "./emoji.tsx";
 import Icon from "./icon.tsx";
-import MiniWeek from "./mini_week.tsx";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
 import {listNames, plural} from "../../lib/schedule/format.ts";
 import {canTakeNow, describeOffered, groupChoices, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
-import type {Schedule} from "../../lib/schedule/planner.ts";
 import type {ScheduleCatalogAPI} from "../../typed/schedule.ts";
 import type {CourseItem} from "../../typed/searchbox.ts";
 
@@ -24,24 +22,19 @@ type CoursePickerProps = {
     needs: NeedSection[];
     selected: string[];
     colorOf: Record<string, number>;
-    /** How many credit hours the student wants, and has so far. */
-    credits: number;
-    creditHours: number;
-    schedule: Schedule | undefined;
-    conflict: boolean;
+    /** How many credit hours are still missing. */
+    left: number;
     canFill: boolean;
     filling: boolean;
     notice: string | null;
     /** Adds a course instead of the others, or removes it. */
     onToggle: (course: string, others?: string[]) => void;
-    onClear: () => void;
     onFill: () => void;
-    onCredits: (credits: number) => void;
-    onNext: () => void;
 };
 
+/** Every course that can be added to the week, starting with what the student needs. */
 export default function CoursePicker(props: CoursePickerProps) {
-    const {term, offered, student, passed, needs, selected, colorOf, credits, creditHours, schedule, conflict} = props;
+    const {term, offered, student, passed, needs, selected, colorOf, left} = props;
     const [query, setQuery] = useState("");
     const [everything, setEverything] = useState(false);
 
@@ -80,14 +73,12 @@ export default function CoursePicker(props: CoursePickerProps) {
     );
 
     return (
-        <section className={styles.pickerPane}>
-            <div className={styles.titleRow}>
-                <h2 className={styles.heading}>What do you want to take?</h2>
-                <button type="button" className={styles.clearButton} disabled={!selected.length} onClick={props.onClear}>Clear all</button>
-            </div>
-
-            <CreditGoal goal={credits} picked={creditHours} selected={selected} colorOf={colorOf} canFill={props.canFill} busy={props.filling}
-                        onGoal={props.onCredits} onFill={props.onFill} onRemove={props.onToggle}/>
+        <div className={styles.picker}>
+            <Collapse open={left > 0 && props.canFill && selected.length > 0}>
+                <button type="button" className={styles.magicButton} disabled={props.filling} onClick={props.onFill}>
+                    <Emoji code="1fa84" size={22}/>{props.filling ? "Finding courses…" : `Fill the other ${left} for me`}
+                </button>
+            </Collapse>
             <Collapse open={Boolean(props.notice)}><p className={styles.notice} role="status">{props.notice}</p></Collapse>
 
             <label className={styles.search}>
@@ -121,17 +112,7 @@ export default function CoursePicker(props: CoursePickerProps) {
                 <button type="button" className={styles.secondaryButton} onClick={() => setEverything(true)}>Show all courses</button>
             )}
             {!needs.length && <p className={styles.intro}>You've finished everything in your degree. Congratulations!</p>}
-
-            <div className={`${styles.tray} ${styles.phoneOnly}`}>
-                <button type="button" className={styles.weekButton} disabled={!selected.length} data-conflict={conflict} onClick={props.onNext}>
-                    <MiniWeek schedule={schedule} colorOf={colorOf}/>
-                    <span>
-                        {!selected.length ? "Pick a course first" : conflict ? "These don't fit together" : "See my week"}
-                        {selected.length > 0 && <small>{conflict ? "Tap to fix it" : plural(creditHours, "credit")}</small>}
-                    </span>
-                </button>
-            </div>
-        </section>
+        </div>
     );
 }
 

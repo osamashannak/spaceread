@@ -1,17 +1,18 @@
 import {useMemo} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
-import CreditsDone from "./credits_done.tsx";
 import Icon from "./icon.tsx";
+import Sheet from "./sheet.tsx";
 import {alternativesIn, courseLevel} from "../../lib/schedule/needs.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 
-type PassedStepProps = {
+type PassedSheetProps = {
     degree: Degree;
     catalog: DegreeCatalog;
-    passed: string[];
+    /** Null while the student hasn't said. */
+    passed: string[] | null;
     onChange: (passed: string[]) => void;
-    onNext: () => void;
-    onSkip: () => void;
+    closing: boolean;
+    onClose: () => void;
 };
 
 interface CourseGroup {
@@ -21,14 +22,15 @@ interface CourseGroup {
     optional?: boolean;
 }
 
-export default function PassedStep({degree, catalog, passed, onChange, onNext, onSkip}: PassedStepProps) {
+/** Asks for the courses that are done, a whole level at a time or one by one. */
+export default function PassedSheet({degree, catalog, passed, onChange, closing, onClose}: PassedSheetProps) {
     const groups = useMemo(() => groupCourses(degree), [degree]);
     const alternatives = useMemo(() => alternativesIn(degree, catalog), [degree, catalog]);
-    const done = new Set(passed);
+    const done = new Set(passed ?? []);
     const listed = groups.flatMap(({courses}) => courses).filter((tag) => done.has(tag));
 
     const toggle = (tags: string[], add: boolean) => {
-        const next = new Set(passed);
+        const next = new Set(passed ?? []);
         tags.forEach((tag) => add ? next.add(tag) : next.delete(tag));
         onChange(Array.from(next));
     };
@@ -36,14 +38,8 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
     const creditHours = listed.reduce((sum, tag) => sum + catalog.courses[tag][1], 0);
 
     return (
-        <section className={styles.panel}>
-            <div className={styles.lead}>
-                <h2 className={styles.heading}>What's done already?</h2>
-                <p className={styles.intro}>Tick what you passed or are taking now. Open a group to pick one by one.</p>
-            </div>
-            <CreditsDone done={creditHours} total={degree.credits}/>
-
-            <div className={`${styles.body} ${styles.card} ${styles.groups}`}>
+        <Sheet title="What's done already?" subtitle={`${creditHours} of ${degree.credits} credits`} closing={closing} onClose={onClose}>
+            <div className={styles.groups}>
                 {groups.map(({title, courses, optional}) => {
                     const count = courses.filter((tag) => done.has(tag)).length;
                     // One course is enough where the degree asks for either.
@@ -74,14 +70,13 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
                     );
                 })}
             </div>
-
-            <div className={styles.tray}>
-                <button type="button" className={styles.primaryButton} onClick={onNext}>
-                    {listed.length ? "Next" : "Nothing yet, next"}
-                </button>
-                <button type="button" className={styles.linkButton} onClick={onSkip}>Skip this</button>
+            <div className={styles.sheetEnd}>
+                <button type="button" className={styles.primaryButton} onClick={() => {
+                    onChange(passed ?? []);
+                    onClose();
+                }}>{listed.length ? "Done" : "Nothing yet, I'm new"}</button>
             </div>
-        </section>
+        </Sheet>
     );
 }
 

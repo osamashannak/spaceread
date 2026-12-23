@@ -1,14 +1,17 @@
 import type {Campus} from "./eligibility.ts";
 import type {Preferences} from "./search.ts";
 
-export type PlannerStep = "welcome" | "setup" | "passed" | "courses" | "schedules";
+export type PlannerStep = "start" | "week";
+
+/** What a week was built from. */
+export type Answers = Pick<PlannerState, "campus" | "degree" | "passed" | "credits">;
 
 /** What a student told the planner. It only ever stays on their device. */
 export interface PlannerState {
     step: PlannerStep;
     degree: string | null;
     campus: Campus | null;
-    /** Null when the student skipped the question. */
+    /** Null when the student hasn't said. */
     passed: string[] | null;
     /** The term the selected courses are for. */
     term: string | null;
@@ -18,6 +21,8 @@ export interface PlannerState {
     /** How many credit hours the student wants to take. */
     credits: number;
     preferences: Preferences;
+    /** The answers that the selected courses are for. */
+    built: Answers | null;
     /** CRNs of the sections that were already added in UAEU registration. */
     registered: string[];
 }
@@ -25,7 +30,7 @@ export interface PlannerState {
 const STORAGE_KEY = "schedulePlanner";
 
 export const EMPTY_PLANNER: PlannerState = {
-    step: "welcome",
+    step: "start",
     degree: null,
     campus: null,
     passed: null,
@@ -34,6 +39,7 @@ export const EMPTY_PLANNER: PlannerState = {
     colors: {},
     credits: 12,
     preferences: {},
+    built: null,
     registered: [],
 };
 
@@ -43,7 +49,8 @@ export function loadPlanner(): PlannerState {
         if (saved && typeof saved === "object") {
             const state = {...EMPTY_PLANNER, ...saved};
             if (Array.isArray(state.selected) && (state.passed === null || Array.isArray(state.passed))) {
-                return state;
+                // Earlier versions had more steps.
+                return {...state, step: state.step === "week" ? "week" : "start"};
             }
         }
     } catch {

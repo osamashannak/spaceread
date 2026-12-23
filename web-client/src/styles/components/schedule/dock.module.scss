@@ -1,0 +1,174 @@
+@use "chunky";
+
+// Floats over the end of the week, always in reach.
+.dock {
+  background-color: #15202b;
+  bottom: calc(var(--mobile-shell-bottom-height) + var(--mobile-safe-bottom));
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: auto -14px 0;
+  padding: 14px 14px 18px;
+  border-radius: 26px 26px 0 0;
+  position: sticky;
+  z-index: 10;
+
+  button:focus-visible {
+    outline-color: #ffcb2e;
+  }
+
+  @media (min-width: 1200px) {
+    align-items: center;
+    border-radius: 26px;
+    bottom: 16px;
+    box-shadow: 0 16px 40px rgba(21, 32, 43, 0.28);
+    flex-direction: row;
+    gap: 14px;
+    margin: auto 0 16px;
+    padding: 12px 12px 14px 14px;
+  }
+}
+
+.courses {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+
+  // However many there are, they stay on one line.
+  ul {
+    display: flex;
+    flex: 1;
+    gap: 8px;
+    list-style: none;
+    margin-right: -14px;
+    min-width: 0;
+    overflow-x: auto;
+    // Fades out what doesn't fit, so it's clear that there is more.
+    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+    padding: 2px 26px 5px 2px;
+    scrollbar-width: none;
+
+    @media (min-width: 1200px) {
+      margin-right: 0;
+    }
+  }
+
+  li {
+    flex-shrink: 0;
+  }
+
+  // The same as its classes in the week.
+  li button {
+    align-items: center;
+    animation: appear 0.25s chunky.$ease;
+    background-color: var(--solid);
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 var(--edge);
+    display: flex;
+    font-size: 13px;
+    font-weight: 800;
+    gap: 6px;
+    height: 38px;
+    padding: 0 10px;
+    @include chunky.press(3px);
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.add {
+  @include chunky.press(3px);
+  align-items: center;
+  background-color: #fff;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #a9b8c4;
+  color: #15202b !important;
+  display: flex;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 800;
+  gap: 6px;
+  height: 38px;
+  margin-bottom: 3px;
+  padding: 0 14px 0 11px;
+
+  svg {
+    transition: transform 0.3s chunky.$ease;
+  }
+
+  // Closes the courses again.
+  @media (min-width: 1280px) {
+    &[aria-expanded="true"] svg {
+      transform: rotate(45deg);
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.main {
+  @include chunky.button(#ffcb2e, #b98500, #15202b);
+  align-items: center;
+  color: #15202b !important;
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  justify-content: center;
+  padding: 0 18px;
+  white-space: nowrap;
+
+  &[data-done="true"] {
+    background-color: #0a84d1;
+    box-shadow: 0 4px 0 #055a92;
+    color: #fff !important;
+  }
+
+  // Keeps its color while it works, so it doesn't look switched off.
+  &[data-busy="true"] {
+    background-color: #ffcb2e;
+    box-shadow: 0 4px 0 #b98500;
+
+    img {
+      animation: spin 0.9s linear infinite;
+    }
+  }
+}
+
+.second {
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 0;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 52px;
+  padding: 0 18px;
+  transition: background-color 0.2s;
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.22);
+    }
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(1turn); }
+}
