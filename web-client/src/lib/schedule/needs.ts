@@ -304,6 +304,7 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
     const sorted = [...order.filter((course) => !tooEarly(course)), ...order.filter(tooEarly)];
 
     // A lab comes right after its lecture, or not at all.
+    const labsOf = (lecture: string) => sorted.filter((course) => isLabOf(course, lecture) && !ordered.has(course));
     const byTag = new Map(sorted.map((course) => [course.tag, course]));
     const ordered = new Set<OfferedCourse>();
     let waiting: OfferedCourse[] = [];
@@ -315,6 +316,7 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
         [course, ...pending].forEach((next) => ordered.add(next!));
         return true;
     };
+    taking.flatMap(labsOf).forEach(add);
     for (const course of sorted) {
         if (ordered.has(course)) {
             continue;
@@ -323,6 +325,7 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
             waiting.push(course);
             continue;
         }
+        labsOf(course.tag).forEach(add);
         for (let left = -1; left !== waiting.length;) {
             left = waiting.length;
             waiting = waiting.filter((lab) => !ordered.has(lab) && !add(lab));
@@ -337,3 +340,7 @@ export const needEachOther = (a: Pick<OfferedCourse, "tag" | "together">, b: Pic
 
 // Students arrange these with their department, and some take a whole semester.
 const SPECIAL = /internship|training|practicum|field experience|project|thesis|capstone|independent study/i;
+
+/** Whether it's the lab of a lecture that has its own course code. */
+export const isLabOf = (course: Pick<OfferedCourse, "creditHours" | "together">, lecture: string) =>
+    course.creditHours === 1 && course.together.includes(lecture);

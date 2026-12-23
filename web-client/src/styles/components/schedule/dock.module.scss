@@ -63,7 +63,6 @@
   // The same as its classes in the week.
   li button {
     align-items: center;
-    animation: appear 0.25s chunky.$ease;
     background-color: var(--solid);
     border: 0;
     border-radius: 12px;
@@ -98,10 +97,6 @@
   height: 38px;
   margin-bottom: 3px;
   padding: 0 14px 0 11px;
-
-  svg {
-    transition: transform 0.3s chunky.$ease;
-  }
 
   // Closes the courses again.
   @media (min-width: 1280px) {
@@ -138,10 +133,6 @@
   &[data-busy="true"] {
     background-color: #ffcb2e;
     box-shadow: 0 4px 0 #b98500;
-
-    img {
-      animation: spin 0.9s linear infinite;
-    }
   }
 }
 
@@ -160,15 +151,4 @@
       background-color: rgba(255, 255, 255, 0.22);
     }
   }
-}
-
-@keyframes appear {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-}
-
-@keyframes spin {
-  to { transform: rotate(1turn); }
 }

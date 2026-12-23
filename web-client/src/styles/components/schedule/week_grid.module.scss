@@ -36,7 +36,6 @@ $edge: 4px;
 
   // Asks for a day off, right where the days are.
   button {
-    animation: wiggle 0.4s ease;
     background-color: #ffcb2e;
     border: 0;
     border-radius: 10px;
@@ -71,7 +70,7 @@ $edge: 4px;
   height: calc(var(--hour) * var(--hours));
   padding-left: $hours-width;
   position: relative;
-  transition: height 0.45s chunky.$ease;
+  transition: height 0.4s chunky.$ease;
 }
 
 .hour {
@@ -105,7 +104,7 @@ $edge: 4px;
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.2s ease;
 
   &[data-free="true"] {
     opacity: 1;
@@ -129,12 +128,7 @@ $edge: 4px;
   container-type: size;
   height: calc(var(--hour) * var(--length) - 2px);
   // No delays or bounces: a class that is sent somewhere else on the way just turns.
-  transition: transform 0.5s chunky.$ease, height 0.5s chunky.$ease;
-
-  // There is further to go.
-  @media (min-width: 1200px) {
-    transition-duration: 0.65s;
-  }
+  transition: transform 0.4s chunky.$ease, height 0.4s chunky.$ease;
 
   &[data-moving] {
     z-index: 1;
@@ -186,7 +180,7 @@ $edge: 4px;
 
 // Classes open their details, so they press like every other button.
 button.card {
-  animation: appear 0.3s chunky.$ease var(--delay) backwards;
+  animation: appear 0.2s ease;
   box-shadow: 0 $edge 0 var(--edge), 0 ($edge + 3px) 8px rgba(21, 32, 43, 0.2);
   transition: transform 0.12s, box-shadow 0.12s, filter 0.2s;
 
@@ -405,33 +399,10 @@ button.online::after {
   }
 }
 
-.searching {
-  animation: search 3.2s ease-in-out var(--delay) infinite;
-  opacity: 0.6;
-}
-
-@keyframes wiggle {
-  30% { transform: translateY(-3px); }
-  60% { transform: translateY(1px); }
-}
-
 @keyframes appear {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
+  from { opacity: 0; }
 }
 
 @keyframes leave {
-  to {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-
-@keyframes search {
-  0%, 100% { transform: translate(0, 46px); }
-  25% { transform: translate(200%, 184px); }
-  50% { transform: translate(400%, 92px); }
-  75% { transform: translate(100%, 276px); }
+  to { opacity: 0; }
 }

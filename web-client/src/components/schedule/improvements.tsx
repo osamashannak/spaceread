@@ -1,8 +1,7 @@
 import styles from "../../styles/components/schedule/improvements.module.scss";
-import AnimatedNumber from "./animated_number.tsx";
 import Emoji from "./emoji.tsx";
 import Icon from "./icon.tsx";
-import {shortDay} from "../../lib/schedule/format.ts";
+import {plural, shortDay} from "../../lib/schedule/format.ts";
 import type {Schedule} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
 
@@ -26,11 +25,11 @@ export default function Improvements({schedule, fixed, daysOff, preferences, pic
     const disabled = !schedule || fixed;
     const {earlyStarts = 0, days = [], waiting = 0, averageScore = null} = schedule ?? {};
     const buttons = [
-        {name: "avoidEarly", label: "Sleep in", emoji: "1f634", good: !earlyStarts, value: <><AnimatedNumber value={earlyStarts}/> early</>},
+        {name: "avoidEarly", label: "Sleep in", emoji: "1f634", good: !earlyStarts, value: `${earlyStarts} early`},
         {name: "bestProfessors", label: "Best profs", emoji: "2b50", good: (averageScore ?? 0) >= 4,
-            value: averageScore === null ? "No ★" : <><AnimatedNumber value={averageScore} decimals={1}/> ★</>},
-        {name: "fewerDays", label: "Fewer days", emoji: "1f3d6", good: days.length <= 3, value: <><AnimatedNumber value={days.length}/> {days.length === 1 ? "day" : "days"}</>},
-        {name: "shortGaps", label: "Fewer gaps", emoji: "23f3", good: waiting < 2, value: <><AnimatedNumber value={Math.round(waiting)}/>h wait</>},
+            value: averageScore === null ? "No ★" : `${averageScore.toFixed(1)} ★`},
+        {name: "fewerDays", label: "Fewer days", emoji: "1f3d6", good: days.length <= 3, value: plural(days.length, "day")},
+        {name: "shortGaps", label: "Fewer gaps", emoji: "23f3", good: waiting < 2, value: `${Math.round(waiting)}h wait`},
     ] as const;
 
     return (

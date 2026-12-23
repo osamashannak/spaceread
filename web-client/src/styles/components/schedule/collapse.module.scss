@@ -7,7 +7,7 @@
   // Room for outlines and edges, which would be cut off otherwise.
   margin: 0 -4px;
   opacity: 0;
-  transition: grid-template-rows 0.3s chunky.$ease, opacity 0.2s ease, visibility 0.3s;
+  transition: grid-template-rows 0.2s chunky.$ease, opacity 0.15s ease, visibility 0.2s;
   visibility: hidden;
 
   &[data-open="true"] {

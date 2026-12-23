@@ -116,14 +116,14 @@ export default function CoursePicker(props: CoursePickerProps) {
                                 <button type="button" className={`${styles.linkButton} ${styles.waiting}`} aria-expanded={waiting} onClick={() => setWaiting(!waiting)}>
                                     {waiting ? "Hide" : "Show"} courses you can't take yet
                                 </button>
-                                <Collapse open={waiting}>{list(current.later)}</Collapse>
+                                <Collapse open={waiting}><div className={styles.later}>{list(current.later)}</div></Collapse>
                             </>
                         )}
                     </Fragment>
                 </>
             )}
             {!query.trim() && electives && (
-                <p className={styles.note}>{lists.length ? "You also have" : "You have"} {plural(electives.hoursLeft, "credit")} of free electives. Any course counts.</p>
+                <p className={styles.note}>{lists.length ? "Plus" : "You still need"} {plural(electives.hoursLeft, "credit")} of free electives.</p>
             )}
             {!needs.length && <p className={styles.intro}>You've finished everything in your degree. Congratulations!</p>}
         </div>

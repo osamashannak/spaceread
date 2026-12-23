@@ -23,19 +23,17 @@ const CLASSES = [
 ];
 const LAST = IMPROVEMENTS.length;
 const PAUSE = 1700;
-const LONG_PAUSE = 4500;
 
-/** Shows what the planner does: a messy week that gets better one step at a time. */
+/** Shows what the planner does: a messy week that gets better one step at a time. It plays once. */
 export default function DemoWeek() {
-    const [still] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const [scene, setScene] = useState(still ? LAST : 0);
+    const [scene, setScene] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? LAST : 0);
 
     useEffect(() => {
-        if (!still) {
-            const timer = setTimeout(() => setScene(scene === LAST ? 0 : scene + 1), scene === LAST ? LONG_PAUSE : PAUSE);
+        if (scene < LAST) {
+            const timer = setTimeout(() => setScene(scene + 1), PAUSE);
             return () => clearTimeout(timer);
         }
-    }, [scene, still]);
+    }, [scene]);
 
     return (
         <div className={styles.demo} aria-hidden="true">

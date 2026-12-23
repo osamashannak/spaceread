@@ -403,6 +403,16 @@ test('a lab is only suggested along with its lecture', () => {
   assert.deepEqual(pickFittingCourses(candidates, sections, {}, ['PHYS105'], 7), ['PHYS105', 'PHYS135', 'MATH105']);
 });
 
+test('a class brings its lab, even when that is a credit more', () => {
+  const lab = section('PHYS135', 'Tu 14:00-15:50', { credit_hours: 1 });
+  const sections = [section('PHYS105', 'MoWe 11:00-12:15'), lab, section('MATH105', 'TuTh 11:00-12:15')];
+  const candidates = [candidate('MATH105'), candidate('PHYS105'), { ...candidate('PHYS135', ['PHYS105']), creditHours: 1 }];
+  assert.deepEqual(pickFittingCourses(candidates, sections, {}, [], 6), ['MATH105', 'PHYS105', 'PHYS135']);
+  // The class still counts without a lab that doesn't fit.
+  const clash = [sections[0], section('PHYS135', 'Tu 11:00-12:50', { credit_hours: 1 }), sections[2]];
+  assert.deepEqual(pickFittingCourses(candidates, clash, {}, [], 6), ['MATH105', 'PHYS105']);
+});
+
 test('a lecture that needs its lab is suggested along with it, or not at all', () => {
   const lab = section('ISEC324', 'Tu 14:00-15:50', { credit_hours: 1 });
   const sections = [section('ISEC322', 'MoWe 11:00-12:15'), lab, section('MATH105', 'TuTh 11:00-12:15')];

@@ -50,7 +50,6 @@ $blue: #0470a8;
 :global(body):has(.planner) {
   // Otherwise the top bar's height is added to a full screen.
   height: auto;
-  transition: background-color 0.5s ease;
 
   :global(header) > div > div {
     background-color: #fff;
@@ -103,7 +102,6 @@ $blue: #0470a8;
 // The first screen
 
 .start {
-  animation: rise 0.4s chunky.$ease;
   color: #fff;
   display: flex;
   flex: 1;
@@ -201,7 +199,7 @@ $blue: #0470a8;
 
   // The one to fill in now.
   &[data-next="true"] {
-    animation: beckon 1.8s ease-in-out infinite;
+    box-shadow: 0 4px 0 rgba(0, 25, 45, 0.35), 0 0 0 5px rgba(255, 203, 46, 0.6);
   }
 }
 
@@ -228,7 +226,7 @@ $blue: #0470a8;
 
   // Where it wants an answer first.
   &[data-nudged="true"] {
-    animation: shake 0.4s ease, beckon 1.8s ease-in-out 0.4s infinite;
+    animation: shake 0.4s ease;
   }
 }
 
@@ -258,7 +256,6 @@ $blue: #0470a8;
   display: inline-flex;
 
   strong {
-    animation: pop 0.2s chunky.$ease;
     color: var(--ink);
     // Every number is as wide as the others.
     font-variant-numeric: tabular-nums;
@@ -305,14 +302,6 @@ $blue: #0470a8;
 
   @media (min-width: 769px) {
     max-width: 320px;
-  }
-
-  img {
-    transition: transform 0.25s ease;
-  }
-
-  &:hover img {
-    transform: rotate(-15deg) scale(1.2);
   }
 }
 
@@ -408,7 +397,6 @@ $blue: #0470a8;
 // The week
 
 .week {
-  animation: rise 0.4s chunky.$ease;
   display: flex;
   flex: 1;
 }
@@ -553,7 +541,6 @@ $blue: #0470a8;
 
   // Replaces the hint after a change, to say what it did.
   span {
-    animation: fade 0.3s ease;
     color: var(--color-action);
     display: inline-block;
   }
@@ -566,7 +553,7 @@ $blue: #0470a8;
 // Says why nothing happened, on top of the week so it can't be missed.
 .toast {
   align-items: center;
-  animation: toast 4.5s ease forwards;
+  animation: toast 4.5s forwards;
   background-color: #ffcb2e;
   border-radius: 16px;
   box-shadow: 0 4px 0 #cf9500, 0 12px 28px rgba(21, 32, 43, 0.25);
@@ -592,9 +579,9 @@ $blue: #0470a8;
     flex-shrink: 0;
   }
 
-  // Goes away by itself here too, without moving.
+  // Goes away by itself here too.
   @media (prefers-reduced-motion: reduce) {
-    animation: toast-still 4.5s forwards !important;
+    animation: toast 4.5s forwards !important;
   }
 }
 
@@ -619,17 +606,16 @@ $blue: #0470a8;
 
   > div {
     @include chunky.quiet-scrollbar;
-    background-color: var(--soft);
-    border-radius: 28px;
-    bottom: 16px;
+    border-right: 1px solid var(--line);
+    bottom: 0;
     opacity: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
     padding: 0 0 18px 14px;
     position: absolute;
     right: 16px;
-    top: 16px;
-    transition: opacity 0.18s ease, visibility 0.18s;
+    top: 0;
+    transition: opacity 0.12s ease, visibility 0.12s;
     visibility: hidden;
     width: calc(var(--list) + 28px);
   }
@@ -661,7 +647,7 @@ $blue: #0470a8;
 
 .closeButton {
   align-items: center;
-  background-color: var(--surface);
+  background-color: var(--soft);
   border: 0;
   border-radius: 50%;
   display: flex;
@@ -669,17 +655,13 @@ $blue: #0470a8;
   height: 44px;
   justify-content: center;
   width: 44px;
-
-  :global(dialog) & {
-    background-color: var(--soft);
-  }
 }
 
 
 // Stays in reach while the courses scroll.
 .pickerTop {
   align-items: center;
-  background-color: var(--soft);
+  background-color: var(--surface);
   display: flex;
   // The way out comes first for keyboards, but belongs in the corner.
   flex-direction: row-reverse;
@@ -696,7 +678,6 @@ $blue: #0470a8;
   }
 
   :global(dialog) & {
-    background-color: var(--surface);
     margin: 0 -18px;
     padding: 16px 18px 14px;
   }
@@ -888,14 +869,8 @@ $blue: #0470a8;
 }
 
 .search {
-  @include chunky.card;
-
-  :global(dialog) & {
-    background-color: var(--soft);
-    box-shadow: none;
-  }
-
   align-items: center;
+  background-color: var(--soft);
   border-radius: 16px;
   color: var(--muted);
   display: flex;
@@ -929,32 +904,21 @@ $blue: #0470a8;
 }
 
 .courses {
-  @include chunky.card;
-  border-radius: 20px;
   list-style: none;
-  overflow: hidden;
-
-  li + li {
-    border-top: 1px solid var(--soft);
-  }
-
-  // Already on white.
-  :global(dialog) & {
-    border: 1px solid var(--line);
-    box-shadow: none;
-  }
+  // The names line up with the search, and the background of a row sticks out.
+  margin: 0 -8px;
 }
 
 .courseRow {
   align-items: center;
   background: none;
   border: 0;
+  border-radius: 14px;
   display: flex;
-  gap: 10px;
-  min-height: 48px;
-  padding: 9px 10px 9px 14px;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px;
   text-align: left;
-  transition: background-color 0.2s, color 0.2s;
   width: 100%;
 
   // Rows touch each other, so the outline goes inside.
@@ -969,9 +933,9 @@ $blue: #0470a8;
 
   strong {
     display: block;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
     line-height: 1.3;
     overflow-wrap: anywhere;
     text-wrap: pretty;
@@ -980,26 +944,15 @@ $blue: #0470a8;
   small {
     color: var(--muted);
     display: block;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 500;
-    line-height: 1.35;
-    margin-top: 2px;
+    line-height: 1.4;
+    margin-top: 1px;
   }
 
-  // Lines up at the end, where it's easy to skip.
-  .code {
-    flex-shrink: 0;
-    font-size: 11.5px;
-    margin: 0;
-    text-align: right;
-
-    span {
-      display: block;
-    }
-  }
-
-  .tag {
+  em {
     color: #8a4b00;
+    font-style: normal;
     font-weight: 600;
   }
 
@@ -1012,53 +965,65 @@ $blue: #0470a8;
   &:active {
     background-color: var(--hover);
   }
+}
 
-  // In the color of its classes in the week.
-  &[aria-pressed="true"] {
-    background-color: var(--tint);
-    color: var(--edge);
+.choices {
+  background-color: var(--soft);
+  border-radius: 16px;
+  list-style: none;
+  margin: 2px 0 8px;
+  padding: 4px;
 
-    strong {
-      font-weight: 700;
-    }
+  .toggleIcon {
+    background-color: var(--surface);
+  }
 
-    small:not(.tag) {
-      color: inherit;
+  @media (hover: hover) {
+    .courseRow:hover {
+      background-color: var(--hover);
     }
   }
 }
 
 .toggleIcon {
   align-items: center;
+  background-color: var(--picked-tint);
   border-radius: 50%;
-  color: var(--color-action);
+  color: var(--picked);
   display: flex;
   flex-shrink: 0;
-  height: 26px;
+  height: 32px;
   justify-content: center;
-  transition: background-color 0.2s, color 0.2s;
-  width: 26px;
+  width: 32px;
 
   svg {
-    height: 15px;
-    width: 15px;
+    height: 16px;
+    transition: transform 0.15s;
+    width: 16px;
   }
 
-  [aria-pressed="true"] > & {
+  // Opens instead of adding something.
+  [aria-expanded] > & {
+    background: none;
+    color: var(--muted);
+  }
+
+  [aria-expanded="true"] > & svg {
+    transform: rotate(180deg);
+  }
+
+  // In the color of its classes in the week.
+  .courseRow[aria-pressed="true"]:not([aria-expanded="true"]) > & {
     background-color: var(--solid);
     color: #fff;
   }
 }
 
 // The options of a choice, which open below it.
-.choices {
-  background-color: var(--soft);
-  list-style: none;
-  padding-left: 14px;
-
-  li {
-    background-color: var(--surface);
-  }
+// The button above it already says they have to wait.
+.later em {
+  color: inherit;
+  font-weight: 500;
 }
 
 // Lines up with the note above it.
@@ -1069,29 +1034,25 @@ $blue: #0470a8;
 
 // Two lists, one at a time.
 .tabs {
-  background-color: var(--hover);
-  border-radius: 14px;
+  border-bottom: 1px solid var(--line);
   display: flex;
-  gap: 2px;
-  margin-bottom: 12px;
-  padding: 4px;
+  gap: 22px;
+  margin-bottom: 8px;
 
   button {
     background: none;
     border: 0;
-    border-radius: 11px;
+    border-bottom: 3px solid transparent;
     color: var(--muted);
-    flex: 1;
-    font-size: 13.5px;
+    font-size: 15px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    min-height: 38px;
-    padding: 0 4px;
-    transition: background-color 0.2s, color 0.2s;
+    margin-bottom: -1px;
+    min-height: 44px;
+    padding: 0;
 
     &[aria-pressed="true"] {
-      background-color: var(--surface);
-      box-shadow: 0 1px 3px rgba(21, 32, 43, 0.16);
+      border-color: var(--picked);
       color: var(--ink);
     }
   }
@@ -1101,7 +1062,7 @@ $blue: #0470a8;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.4;
-  padding: 14px 16px;
+  padding: 12px 8px;
 
   small {
     display: block;
@@ -1109,7 +1070,6 @@ $blue: #0470a8;
 }
 
 .notice {
-  animation: rise 0.3s ease;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
@@ -1194,40 +1154,12 @@ $blue: #0470a8;
   text-align: center;
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-}
-
-@keyframes fade {
-  from { opacity: 0; }
-}
-
-@keyframes beckon {
-  50% { box-shadow: 0 4px 0 rgba(0, 25, 45, 0.35), 0 0 0 7px rgba(255, 203, 46, 0.55); }
-}
-
 @keyframes shake {
   20%, 60% { transform: translateX(-7px); }
   40%, 80% { transform: translateX(7px); }
 }
 
-@keyframes toast-still {
+@keyframes toast {
   99% { opacity: 1; visibility: visible; }
   100% { opacity: 0; visibility: hidden; }
-}
-
-@keyframes toast {
-  0% { opacity: 0; transform: translate(-50%, -10px); }
-  6%, 90% { opacity: 1; transform: translate(-50%, 0); visibility: visible; }
-  100% { opacity: 0; transform: translate(-50%, -6px); visibility: hidden; }
 }

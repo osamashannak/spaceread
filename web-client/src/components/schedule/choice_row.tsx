@@ -4,7 +4,7 @@ import colors from "../../styles/components/schedule/colors.module.scss";
 import Collapse from "./collapse.tsx";
 import Icon from "./icon.tsx";
 import type {Entry} from "../../lib/schedule/entries.ts";
-import {listNames, plural} from "../../lib/schedule/format.ts";
+import {listNames} from "../../lib/schedule/format.ts";
 import type {OfferedCourse} from "../../lib/schedule/needs.ts";
 
 type ChoiceRowProps = {
@@ -26,9 +26,8 @@ export default function ChoiceRow({choice: {title, label, several, courses}, col
                     aria-pressed={Boolean(chosen)} aria-expanded={open} onClick={() => setOpen(!open)}>
                 <span>
                     <strong>{title ?? listNames(courses.map(({title}) => title), "or")}</strong>
-                    {picked.length > 0 && <small>{chosen ? chosen.title : listNames(picked.map(({tag}) => tag))}</small>}
+                    <small>{chosen ? chosen.title : picked.length ? `${label} · ${listNames(picked.map(({tag}) => tag))}` : label}</small>
                 </span>
-                <small className={styles.code}>{chosen ? chosen.tag : label}{chosen && chosen.creditHours !== 3 && <span>{plural(chosen.creditHours, "credit")}</span>}</small>
                 <span className={styles.toggleIcon}><Icon name={chosen && !open ? "check" : "down"}/></span>
             </button>
             <Collapse open={open}><ul className={styles.choices}>{courses.map((course) => row(course, () => !several && setOpen(false)))}</ul></Collapse>

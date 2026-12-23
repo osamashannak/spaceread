@@ -18,7 +18,7 @@ import type {Choice} from "../../lib/schedule/choices.ts";
 import {COLLEGES, shortDegreeName} from "../../lib/schedule/colleges.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
 import {courseColors, DAY_NAMES, listNames, plural} from "../../lib/schedule/format.ts";
-import {needEachOther, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
+import {isLabOf, needEachOther, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
 import type {Week as WeekState} from "../../lib/schedule/history.ts";
@@ -172,7 +172,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         // A fuller semester can take more candidates than the API sends at once.
         for (let from = 0, to = 0; from < candidates.length && hoursOf(picked) < goal && picked.length < MAX_COURSES; from = to) {
             to = from + MAX_COURSES;
-            while (candidates[to] && needEachOther(candidates[to - 1], candidates[to])) {
+            while (candidates[to] && (needEachOther(candidates[to - 1], candidates[to]) || isLabOf(candidates[to], candidates[to - 1].tag))) {
                 to--;
             }
             const batch = candidates.slice(from, to);
@@ -456,7 +456,7 @@ function Week({schedule, total, daysOff, busy, change, titles, colorOf, preferen
                         <Emoji code="1f6ab" size={20}/>{DAY_NAMES[impossible]} can't be free with these courses.
                     </p>
                 )}
-                <WeekGrid schedule={schedule} previous={change?.before} searching={busy} titles={titles} colorOf={colorOf} onSelect={onOpen}
+                <WeekGrid schedule={schedule} previous={change?.before} titles={titles} colorOf={colorOf} onSelect={onOpen}
                           dayPicker={picking && schedule && !fixed ? {possible: daysOff, current: dayOff, onPick: pickDay} : null}/>
             </div>
         </>

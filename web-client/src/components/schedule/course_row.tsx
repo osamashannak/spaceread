@@ -16,6 +16,9 @@ type CourseRowProps = {
     onToggle: () => void;
 };
 
+/** Stays on the line of what's before it. */
+const DOT = "\u00a0· ";
+
 export default function CourseRow({course, color, partners, replaces, found, onToggle}: CourseRowProps) {
     const {tag, title, creditHours, list, open, restriction, years, missing, either} = course;
     const selected = color !== undefined;
@@ -23,20 +26,19 @@ export default function CourseRow({course, color, partners, replaces, found, onT
         restriction === "year" ? `Usually for ${years}` : restriction === "college" ? "Usually for another college" : null,
         missing.length ? `Needs ${missing.slice(0, 2).map((options) => listNames(options.slice(0, 3), "or")).join(missing.some((options) => options.length > 1) ? ", and " : " and ")} first` : null,
         found && replaces.length ? `Replaces ${listNames(replaces)}` : found && either.length && either.length <= 2 ? `Choose ${listNames(["this", ...either], "or")}` : null,
-        partners.length ? `Take it with ${listNames(partners)}` : null,
         !open ? "Full" : null,
     ].filter((note) => note !== null);
+
+    // Nearly every course is 3 credits, so only the others say it.
+    const about = [tag, creditHours !== 3 && plural(creditHours, "credit"), list, partners.length > 0 && `Take it with ${listNames(partners)}`].filter(Boolean);
 
     return (
         <li>
             <button type="button" className={`${styles.courseRow} ${colors.course}`} data-color={color} aria-pressed={selected} onClick={onToggle}>
                 <span>
                     <strong>{title}</strong>
-                    {list && <small>{list}</small>}
-                    {notes.map((note) => <small key={note} className={styles.tag}>{note}</small>)}
+                    <small>{about.join(DOT)}{notes.map((note) => <span key={note}>{DOT}<em>{note}</em></span>)}</small>
                 </span>
-                {/* Nearly every course is 3 credits, so only the others say it. */}
-                <small className={styles.code}>{tag}{creditHours !== 3 && <span>{plural(creditHours, "credit")}</span>}</small>
                 <span className={styles.toggleIcon}><Icon name={selected ? "check" : "plus"}/></span>
             </button>
         </li>

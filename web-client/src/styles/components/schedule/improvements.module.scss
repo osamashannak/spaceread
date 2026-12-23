@@ -52,7 +52,6 @@
     font-size: 11px;
     font-weight: 700;
     line-height: 14px;
-    transition: color 0.4s;
     white-space: nowrap;
   }
 
@@ -75,7 +74,7 @@
   height: 58px;
   justify-content: center;
   position: relative;
-  transition: background-color 0.3s, box-shadow 0.4s, transform 0.15s;
+  transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s;
   width: 58px;
 
   @media (max-width: 360px) {
@@ -108,28 +107,17 @@
     padding: 3px;
     position: absolute;
     right: -4px;
-    transform: scale(0.4);
-    transition: opacity 0.2s, transform 0.25s chunky.$ease;
   }
 
   button:is([aria-pressed="true"], [data-active="true"]) > & {
     background-color: var(--picked-tint);
 
-    img {
-      animation: cheer 0.3s ease;
-    }
-
     svg {
       opacity: 1;
-      transform: none;
     }
   }
 
   button[aria-expanded="true"] > & {
     background-color: #ffcb2e;
   }
-}
-
-@keyframes cheer {
-  50% { transform: scale(1.18); }
 }

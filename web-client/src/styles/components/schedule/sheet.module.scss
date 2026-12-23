@@ -1,7 +1,7 @@
 @use "chunky";
 
 .sheet {
-  animation: slide 0.3s chunky.$ease;
+  animation: slide 0.2s chunky.$ease;
   background-color: #fff;
   border: 0;
   border-radius: 24px 24px 0 0;
@@ -16,7 +16,7 @@
   width: 100%;
 
   &::backdrop {
-    animation: fade 0.3s ease;
+    animation: fade 0.2s ease;
     background-color: rgba(21, 32, 43, 0.5);
   }
 
@@ -336,14 +336,14 @@
 @keyframes slide {
   from {
     opacity: 0;
-    transform: translateY(60px);
+    transform: translateY(24px);
   }
 }
 
 @keyframes slide-away {
   to {
     opacity: 0;
-    transform: translateY(60px);
+    transform: translateY(24px);
   }
 }
 

@@ -1,6 +1,6 @@
 import type {ScheduleSectionAPI} from "../../typed/schedule.ts";
 import type {Student} from "./eligibility.ts";
-import {needEachOther, type OfferedCourse} from "./needs.ts";
+import {isLabOf, needEachOther, type OfferedCourse} from "./needs.ts";
 import {planSchedule} from "./planner.ts";
 
 // Courses come in different sizes, so the target can't always be met exactly.
@@ -9,10 +9,11 @@ const NORMAL_MAXIMUM = 19;
 
 /**
  * Adds courses in order while they still fit together in open sections, up to
- * the credit hours the student wants. It only goes over when it would fall short.
+ * the credit hours the student wants. It only goes over when it would fall short,
+ * or to take a lab with its lecture.
  */
 export function pickFittingCourses(
-    candidates: Pick<OfferedCourse, "tag" | "together" | "either">[],
+    candidates: Pick<OfferedCourse, "tag" | "creditHours" | "together" | "either">[],
     sections: ScheduleSectionAPI[],
     student: Student,
     selected: string[],
@@ -20,7 +21,8 @@ export function pickFittingCourses(
 ): string[] {
     const picked = [...selected];
     let creditHours = selected.length ? planSchedule({courses: selected, sections, student}).schedule?.creditHours ?? 0 : 0;
-    for (const limit of [target, Math.max(target, Math.min(target + OVERSHOOT, NORMAL_MAXIMUM))]) {
+    const most = Math.max(target, Math.min(target + OVERSHOOT, NORMAL_MAXIMUM));
+    for (const limit of [target, most]) {
         for (const candidate of candidates) {
             const {tag: course, together, either} = candidate;
             if (creditHours >= target) {
@@ -32,10 +34,15 @@ export function pickFittingCourses(
                 continue;
             }
             const added = [course, ...partners];
-            const {schedule, unavailable} = planSchedule({courses: [...picked, ...added], sections, student});
-            if (schedule && !unavailable.length && schedule.creditHours <= limit && !schedule.warnings.some(({type}) => type !== "no_time")) {
-                picked.push(...added);
-                creditHours = schedule.creditHours;
+            const labs = candidates.filter((lab) => !picked.includes(lab.tag) && isLabOf(lab, course)
+                && lab.together.every((other) => picked.includes(other) || added.includes(other))).map(({tag}) => tag);
+            for (const [group, allowed] of [...(labs.length ? [[[...added, ...labs], most] as const] : []), [added, limit] as const]) {
+                const {schedule, unavailable} = planSchedule({courses: [...picked, ...group], sections, student});
+                if (schedule && !unavailable.length && schedule.creditHours <= allowed && !schedule.warnings.some(({type}) => type !== "no_time")) {
+                    picked.push(...group);
+                    creditHours = schedule.creditHours;
+                    break;
+                }
             }
         }
     }
