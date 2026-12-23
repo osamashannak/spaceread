@@ -1,0 +1,356 @@
+@use "chunky";
+
+.sheet {
+  animation: slide 0.2s chunky.$ease;
+  background-color: var(--surface);
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  color: var(--ink);
+  margin: auto 0 0;
+  max-height: 88vh;
+  max-height: 88dvh;
+  max-width: none;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  @include chunky.quiet-scrollbar;
+  width: 100%;
+
+  &::backdrop {
+    animation: fade 0.2s ease;
+    background-color: rgba(21, 32, 43, 0.5);
+  }
+
+  // As long as CLOSE_TIME in use_closing.ts.
+  &[data-closing="true"] {
+    animation: slide-away 0.2s ease-in forwards;
+
+    &::backdrop {
+      animation: fade-away 0.2s ease forwards;
+    }
+  }
+
+  @media (min-width: 769px) {
+    border-radius: 24px;
+    margin: auto;
+    width: 480px;
+  }
+
+  // Keeps the page behind from scrolling along.
+  @media (max-width: 768px) {
+    scrollbar-gutter: stable;
+
+    :global(html):has(&[open]) {
+      overflow: hidden;
+      scrollbar-gutter: stable;
+    }
+  }
+}
+
+.content {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 0 18px calc(20px + var(--mobile-safe-bottom));
+
+  // As wide as the sheet with or without a scroll bar, which goes over the edge.
+  @media (min-width: 769px) {
+    width: 480px;
+  }
+}
+
+.header {
+  align-items: flex-start;
+  background-color: var(--surface);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0 -18px;
+  padding: 18px 18px 14px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+
+  h2 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    padding-top: 4px;
+  }
+
+  p {
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+}
+
+.close {
+  align-items: center;
+  background-color: var(--soft);
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  display: flex;
+  flex-shrink: 0;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+// The header takes the color of the course.
+.colored .header {
+  background-color: var(--solid);
+  color: #fff;
+
+  .close {
+    background-color: rgba(255, 255, 255, 0.22);
+  }
+}
+
+.facts {
+  display: grid;
+  gap: 11px 0;
+  grid-template-columns: 34px 1fr;
+  margin-top: 18px;
+
+  img {
+    display: block;
+    margin-top: 1px;
+  }
+
+  dd > span {
+    display: block;
+  }
+
+  a {
+    color: var(--color-link);
+    font-weight: 700;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.warning {
+  background-color: var(--note-tint);
+  border-radius: 12px;
+  color: var(--note-text);
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 14px;
+  padding: 9px 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px 10px;
+  margin-top: 20px;
+
+  button {
+    @include chunky.plain-button;
+    flex: 1;
+    font-size: 14px;
+    padding: 0 12px;
+    white-space: nowrap;
+
+    &[aria-pressed="true"] {
+      background-color: var(--picked-tint);
+      border-color: var(--picked);
+      box-shadow: 0 3px 0 var(--picked);
+      color: var(--picked-text);
+    }
+  }
+
+  .swap {
+    @include chunky.button(#ffcb2e, #cf9500, #15202b);
+    align-items: center;
+    display: flex;
+    flex-basis: 100%;
+    font-size: 16px;
+    gap: 10px;
+    justify-content: center;
+  }
+}
+
+.guide {
+  li {
+    margin-left: 20px;
+
+    &::marker {
+      font-weight: 700;
+    }
+
+    & + li {
+      margin-top: 6px;
+    }
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  img {
+    vertical-align: -3px;
+  }
+}
+
+.register {
+  list-style: none;
+  margin-top: 10px;
+
+  li {
+    border-top: 1px solid var(--line);
+    padding: 4px 0;
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+}
+
+.course {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  display: flex;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 0;
+  text-align: left;
+  width: 100%;
+
+  // Keeps its color, so it's easy to match with the week.
+  .tick {
+    align-items: center;
+    border: 3px solid var(--solid);
+    border-radius: 50%;
+    box-sizing: border-box;
+    color: transparent;
+    display: flex;
+    flex-shrink: 0;
+    font-size: 15px;
+    font-weight: 800;
+    height: 28px;
+    justify-content: center;
+    transition: background-color 0.2s, color 0.2s;
+    width: 28px;
+  }
+
+  &[aria-checked="true"] .tick {
+    background-color: var(--solid);
+    color: #fff;
+  }
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+
+  strong {
+    display: block;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+
+  span {
+    color: var(--muted);
+    display: block;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+}
+
+.section {
+  color: var(--muted);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 45%;
+  text-align: right;
+
+  strong {
+    color: var(--ink);
+    display: block;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+}
+
+.name,
+.section {
+  transition: opacity 0.2s;
+
+  [data-ticked="true"] & {
+    opacity: 0.45;
+  }
+}
+
+.name .few {
+  background-color: var(--note-tint);
+  border-radius: 7px;
+  color: var(--note-text);
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 4px;
+  padding: 1px 8px;
+  width: fit-content;
+}
+
+.cantGetIn {
+  background: none;
+  border: 0;
+  color: var(--color-link);
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 6px auto -8px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+// Lines up with the name.
+.backup {
+  background-color: var(--tint);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0 0 8px 40px;
+  padding: 8px 12px;
+
+  strong {
+    font-weight: 800;
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes slide-away {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+@keyframes fade-away {
+  to { opacity: 0; }
+}

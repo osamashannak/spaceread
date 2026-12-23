@@ -1,0 +1,20 @@
+.week {
+  // One column for each day.
+  background: repeating-linear-gradient(90deg, var(--hover) 0 calc(20% - 2px), var(--surface) calc(20% - 2px) 20%);
+  border: 5px solid var(--surface);
+  border-radius: 11px;
+  display: block;
+  flex-shrink: 0;
+  height: 62px;
+  overflow: hidden;
+  position: relative;
+  width: 104px;
+
+  span {
+    background-color: var(--solid);
+    border-radius: 3px;
+    left: calc(var(--column) * 20%);
+    position: absolute;
+    width: calc(20% - 2px);
+  }
+}

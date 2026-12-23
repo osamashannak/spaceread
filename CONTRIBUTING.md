@@ -146,6 +146,44 @@ Tests that run the real programs are skipped unless `TEST_PREVIEW_PROGRAMS=1` is
 - `DIGEST_AWS_REGION`: the Amazon SES region.
 - `DIGEST_AWS_ROLE_ARN`: an AWS role that trusts the job's Google service account and may only send email. No AWS keys are stored.
 
+## Class Schedule Sync
+
+`services/cmd/schedulesync` copies UAEU's undergraduate class schedule from the university's public class search into the `schedule` tables. It runs once and exits, and Cloud Run bills at least a minute for each run, so it only runs when it's useful:
+
+- Once a day on a timer, which also finds new terms.
+- When someone opens the schedule planner and the copy is more than three hours old, or one hour while many seats are changing. The course service starts the job named in `SCHEDULE_SYNC_JOB`, and at most one copy an hour.
+
+Try it locally with:
+
+```powershell
+docker compose --profile schedule run --rm --build schedulesync
+```
+
+Each run replaces the sections and seat counts of every upcoming term. Registration rules (restrictions, prerequisites, corequisites and linked sections) need separate requests, so they are only fetched for new sections and once they are older than `SCHEDULE_DETAILS_MAX_AGE` (default `168h`, a week). The first run therefore takes several minutes and later ones are much shorter. `SCHEDULE_TERMS` limits the sync to certain term codes, like `202720` for Spring 2027, and `SCHEDULE_MAX_DURATION` (default `20m`) limits each run.
+
+A term keeps its last good copy when the class search is down or returns an incomplete list. Set `TEST_DATABASE_URL` (a migrated, disposable database) to run the database test, or `BANNER_LIVE_TEST=1` to test against the real class search.
+
+### Schedule planner
+
+The planner at `/schedule` builds schedules in the browser, from the course service's `/schedule/courses` and `/schedule/sections` endpoints. `VITE_SCHEDULE_PLANNER` in the web client's `.env` files turns on the page and every link to it. It's off in production until launch.
+
+Students follow the catalog of the year they started, so each year has its own file in `web-client/src/generated`. `degrees.json` is the current one. When UAEU publishes a new catalog, copy it to `degrees-<year>.json` and add that year in `web-client/src/lib/schedule/catalogs.ts`. Then update the current one and review the difference:
+
+```powershell
+cd web-client
+npm run sync-degrees
+npm run test:planner
+```
+
+Catalogs from before 2026 are only published as PDF files. `scripts/sync-old-degrees.mjs` explains how to read one again, including its minors. Both imports list any degree whose courses don't add up to its published credit hours.
+
+To launch the planner:
+
+1. Apply the `000028_schedule` migration.
+2. Merge to `main`, which deploys the course service and creates the `spaceread-schedulesync` job. The planner stays hidden.
+3. Give the job its `DB_*` variables, let the course service's account run it, run it once, and schedule it with `0 7 * * *` in the `Asia/Dubai` time zone.
+4. Set `VITE_SCHEDULE_PLANNER=true` in `web-client/.env.production` and merge that. It opens `/schedule`, its links, and its entry in the sitemap.
+
 ## Database Migrations
 
 Database migrations live in `services/migrations/` and are run through the Go helper in `services/cmd/migrate`.

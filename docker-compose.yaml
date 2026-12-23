@@ -76,6 +76,22 @@ services:
       - devdata
     restart: "no"
 
+  schedulesync:
+    build:
+      context: ./services
+      dockerfile: Dockerfile
+      args:
+        SERVICE: schedulesync
+    environment:
+      <<: *api-environment
+      SCHEDULE_TERMS: ${SCHEDULE_TERMS:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    profiles:
+      - schedule
+    restart: "no"
+
   course:
     build:
       context: ./services

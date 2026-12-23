@@ -195,6 +195,13 @@
   }
 }
 
+// The schedule planner uses the footer's space.
+@media (min-width: 1301px) {
+  :global(#root:has([data-wide])) .navLinkLogin {
+    display: flex;
+  }
+}
+
 
 @media (max-width: 1010px) {
   .navigation {

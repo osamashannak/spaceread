@@ -8,15 +8,19 @@ on:
       - 'services/cmd/course/**'
       - 'services/internal/api/v1/course_types.go'
       - 'services/internal/api/v1/error_types.go'
+      - 'services/internal/api/v1/schedule_types.go'
       - 'services/internal/course/**'
       - 'services/internal/middleware/**'
+      - 'services/internal/schedule/**'
       - 'services/pkg/authsession/**'
       - 'services/pkg/azure/blobstorage/**'
       - 'services/pkg/cache/**'
+      - 'services/pkg/cloudrun/**'
       - 'services/pkg/database/**'
       - 'services/pkg/gateway/**'
       - 'services/pkg/jsonutil/**'
       - 'services/pkg/logging/**'
+      - 'services/pkg/schedule/**'
       - 'services/pkg/server/**'
       - 'services/pkg/snowflake/**'
       - 'services/pkg/utils/**'
@@ -69,6 +73,9 @@ jobs:
           region: '${{ env.REGION }}'
           project_id: '${{ env.PROJECT_ID }}'
           image: '${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE }}/course:${{ github.sha }}'
+          # Visits to the schedule planner start this job when its copy gets old.
+          env_vars: |-
+            SCHEDULE_SYNC_JOB=projects/${{ env.PROJECT_ID }}/locations/${{ env.REGION }}/jobs/spaceread-schedulesync
 
       - name: 'Show output'
         run: |2-

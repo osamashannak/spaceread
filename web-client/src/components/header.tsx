@@ -4,8 +4,10 @@ import {useEffect, useState} from "react";
 import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
 import {setUnreadCount} from "../redux/slice/notification_slice.ts";
 import {logout as sendLogoutRequest} from "../api/auth.ts";
+import CalendarIcon from "./calendar_icon.tsx";
 import {DarkModeButton} from "./theme_switch.tsx";
 import {clearUser} from "../redux/slice/user_slice.ts";
+import {PLANNER_OPEN} from "../lib/features.ts";
 
 export default function Header() {
     const [selected, setSelected] = useState<string>((window.location.pathname || "").toString().split('/')[1] || "");
@@ -118,24 +120,15 @@ export default function Header() {
                                 <div className={styles.forUAEU}><span>for UAEU</span></div>
                             </div>
                         </Link>
-                        {/*<Link className={styles.navLink} to={"/schedule"} title={"Schedule Maker"}>
-                                {selected === "schedule" ?
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-                                        <path fill="currentColor"
-                                              d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12s4.48 10 10 10s10-4.48 10-10m-7-5.5l3.5 3.5l-3.5 3.5V11h-4V9h4zm-6 11L5.5 14L9 10.5V13h4v2H9z"/>
-                                    </svg>
-                                    :
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-                                        <path fill="currentColor"
-                                              d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99zM21 9l-3.99-4v3H10v2h7.01v3z"/>
-                                    </svg>
-
-                                }
+                        {PLANNER_OPEN && (
+                            <Link className={styles.navLink} viewTransition to={"/schedule"} title={"Schedule Planner"}>
+                                <CalendarIcon filled={selected === "schedule"}/>
                                 <div className={styles.hide}>
-                                    <span className={styles.navLinkText}>Schedule Maker</span>
+                                    <span className={styles.navLinkText}>Schedule Planner</span>
                                     <div className={styles.forUAEU}><span>for UAEU</span></div>
                                 </div>
-                            </Link>*/}
+                            </Link>
+                        )}
                         <Link className={styles.navLink} viewTransition to={"/notifications"} title={"Notification"}>
                             <span className={styles.notificationIcon}>
                                 {selected === "notifications" ?

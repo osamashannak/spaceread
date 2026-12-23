@@ -6,6 +6,7 @@ import UniversitySelector from "../components/professor/university_selector.tsx"
 import {universities} from "../lib/universities.ts";
 import {chooseUniversity} from "../lib/chosen_university.ts";
 import {createContext, type FormEvent, useEffect, useRef, useState} from "react";
+import PlannerLink from "../components/planner_link.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
 import {PROFESSOR_LOOKUP_TEXT} from "../lib/page_metadata_text.ts";
 import {prepareProfessorRequest, submitProfessorRequest} from "../api/professor.ts";
@@ -162,6 +163,7 @@ export default function ProfessorLookup() {
                         )}
                     </UniversityContext.Provider>
                 </section>
+                {university === "United Arab Emirates University" && <PlannerLink/>}
 
                 <section className={styles.professorRequestSection}>
                     <div className={styles.professorRequestInline}>

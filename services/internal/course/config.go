@@ -14,6 +14,9 @@ type Config struct {
 	Database database.Config
 	Azure    blobstorage.Config
 	Gateway  gateway.Config
+	// ScheduleSyncJob is the Cloud Run job that copies the class schedule, such as
+	// "projects/p/locations/l/jobs/j". Without it, only the job's own timer runs it.
+	ScheduleSyncJob string `env:"SCHEDULE_SYNC_JOB"`
 }
 
 func Setup(ctx context.Context) (*Config, error) {

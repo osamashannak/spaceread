@@ -1,3 +1,4 @@
+import {lazy, Suspense} from "react";
 import {createBrowserRouter, Navigate} from "react-router-dom";
 import Professor from "../pages/professor.tsx";
 import ProfessorLookup from "../pages/professor_lookup.tsx";
@@ -8,10 +9,14 @@ import Privacy from "../pages/legal/privacy.tsx";
 import Login from "../pages/login.tsx";
 import Layout from "../layouts/layout.tsx";
 import Notifications from "../pages/notifications.tsx";
-import ScheduleMaker from "../pages/schedule_maker.tsx";
 import PageNotFound from "../pages/page_not_found.tsx";
 import {ErrorPage} from "../pages/error_page.tsx";
 import RestrictedProfessor from "../pages/restricted_professor.tsx";
+import LoadingSuspense from "../components/loading_suspense.tsx";
+import {PLANNER_OPEN} from "../lib/features.ts";
+
+// Only students who plan need its code.
+const ScheduleMaker = lazy(() => import("../pages/schedule_maker.tsx"));
 
 const Router = createBrowserRouter([
     {
@@ -56,10 +61,11 @@ const Router = createBrowserRouter([
                 errorElement: <ErrorPage/>,
                 element: <Course/>,
             },
-            {
+            ...(PLANNER_OPEN ? [{
                 path: "schedule",
-                element: <ScheduleMaker/>
-            },
+                errorElement: <ErrorPage/>,
+                element: <Suspense fallback={<LoadingSuspense height="100vh"/>}><ScheduleMaker/></Suspense>
+            }] : []),
             {
                 path: "login",
                 element: <Login/>

@@ -3,6 +3,7 @@ import lookupStyles from "../styles/pages/lookup.module.scss";
 import PageMetadata from "../components/page_metadata.tsx";
 import {COURSE_LOOKUP_TEXT} from "../lib/page_metadata_text.ts";
 import PageTitle from "../components/page_title.tsx";
+import PlannerLink from "../components/planner_link.tsx";
 
 export default function CourseLookup() {
     return (
@@ -20,6 +21,7 @@ export default function CourseLookup() {
                         placeholder={"Search by course code or name"}
                     />
                 </section>
+                <PlannerLink/>
             </div>
         </>
     )

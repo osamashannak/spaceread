@@ -1,0 +1,61 @@
+// Command schedulesync copies UAEU's class schedule into the database once and exits.
+package main
+
+import (
+	"context"
+	"fmt"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/joho/godotenv"
+	"github.com/osamashannak/uaeu-space/services/internal/schedule"
+	scheduledb "github.com/osamashannak/uaeu-space/services/internal/schedule/database"
+	"github.com/osamashannak/uaeu-space/services/pkg/database"
+	"github.com/osamashannak/uaeu-space/services/pkg/logging"
+	"github.com/osamashannak/uaeu-space/services/pkg/schedule/banner"
+	"github.com/sethvargo/go-envconfig"
+)
+
+type config struct {
+	Database      database.Config
+	Terms         []string      `env:"SCHEDULE_TERMS"`
+	DetailsMaxAge time.Duration `env:"SCHEDULE_DETAILS_MAX_AGE, default=168h"`
+	MaxDuration   time.Duration `env:"SCHEDULE_MAX_DURATION, default=20m"`
+}
+
+func main() {
+	_ = godotenv.Load()
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	logger := logging.DefaultLogger()
+	ctx = logging.WithLogger(ctx, logger)
+
+	if err := run(ctx); err != nil {
+		logger.Fatal(err)
+	}
+	logger.Info("schedule sync finished")
+}
+
+func run(ctx context.Context) error {
+	var cfg config
+	if err := envconfig.Process(ctx, &cfg); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
+	db, err := database.NewDB(ctx, &cfg.Database)
+	if err != nil {
+		return fmt.Errorf("connect to database: %w", err)
+	}
+	defer db.Close(ctx)
+
+	ctx, cancel := context.WithTimeout(ctx, cfg.MaxDuration)
+	defer cancel()
+
+	return schedule.New(banner.New(banner.DefaultBaseURL), scheduledb.New(db), schedule.Options{
+		Terms:         cfg.Terms,
+		DetailsMaxAge: cfg.DetailsMaxAge,
+	}).Run(ctx)
+}

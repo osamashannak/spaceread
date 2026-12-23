@@ -1,85 +1,1228 @@
-.searchBoxWrapper {
-  margin-top: 12px;
-  margin-bottom: 12px;
-  position: relative;
-  max-width: 350px;
+@use "../components/schedule/chunky";
+@use "../components/schedule/palette" as colors;
+
+.planner {
+  @include colors.light;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
+  max-width: 640px;
+  min-height: 100vh;
+  padding: 0 14px;
+  scroll-margin-top: 80px;
+
+  // Fills the screen exactly, so short screens don't scroll.
+  @media (max-width: 768px) {
+    // The space that pages leave at their end.
+    margin-bottom: -24px;
+    min-height: calc(100vh - 12px - var(--mobile-shell-top-height) - var(--mobile-shell-bottom-height) - var(--mobile-safe-top) - var(--mobile-safe-bottom));
+    min-height: calc(100svh - 12px - var(--mobile-shell-top-height) - var(--mobile-shell-bottom-height) - var(--mobile-safe-top) - var(--mobile-safe-bottom));
+  }
+
+  @media (min-width: 1200px) {
+    max-width: none;
+    padding: 0 20px;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
 }
 
-.searchIcon {
+:global(body):has(.planner) {
+  // Otherwise the top bar's height is added to a full screen.
+  height: auto;
+
+  :global(header) > div > div {
+    background-color: var(--color-bg);
+  }
+}
+
+:global(body):has(.start) {
+  background-color: colors.$sky;
+
+  @media screen {
+    :global(:root[data-theme="dark"]) & {
+      background-color: colors.$night;
+    }
+  }
+}
+
+:global(main):has(.planner) {
+  // However many courses are in the bar.
+  min-width: 0;
+
+  @media (min-width: 769px) {
+    padding-top: 0;
+  }
+
+  @media (min-width: 1200px) {
+    flex: 0 1 960px;
+  }
+}
+
+// The week needs the space of the site's side panel. The first screen has its
+// links, and the menu links to Instagram (see header.module.scss).
+:global(#root):has(.planner) :global(footer) {
+  display: none;
+}
+
+:where(.planner) :where(button, input) {
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+.hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
   position: absolute;
-  top: 9px;
-  left: 15px;
-  color: #aaa;
+  width: 1px;
+}
+
+// The first screen
+
+.start {
+  color: #fff;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
+  @media (min-width: 1200px) {
+    column-gap: 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 350px;
+    grid-template-rows: 1fr auto;
+  }
+}
+
+.pitch {
+  padding-top: 18px;
+
+  button:focus-visible {
+    outline-color: #ffcb2e;
+  }
+
+  @media (min-width: 1200px) {
+    align-self: center;
+    padding: 40px 0;
+  }
+
+  // Laptops, where everything still fits without scrolling.
+  @media (min-width: 1200px) and (max-height: 840px) {
+    padding: 10px 0;
+  }
+
+  h1 {
+    color: #ffcb2e;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1;
+    margin-top: 8px;
+    text-wrap: balance;
+
+    @media (min-width: 769px) {
+      font-size: 60px;
+      margin-top: 12px;
+    }
+  }
+}
+
+// What the student fills in. Every line is one thing.
+.sentence {
+  display: grid;
+  font-size: 20px;
+  font-weight: 700;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  letter-spacing: -0.02em;
+  margin-top: 26px;
+
+  @media (min-width: 769px) {
+    font-size: 24px;
+    gap: 14px;
+    margin-top: 36px;
+  }
+
+  // Some degrees ask a question or two more, which still have to fit.
+  @media (min-width: 1200px) {
+    &:has(> p:nth-child(6)) {
+      gap: 8px;
+      margin-top: 24px;
+
+      p:not(:last-child) {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+      }
+
+      .blank {
+        min-width: 0;
+
+        span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+    }
+  }
+
+  @media (min-width: 1200px) and (max-height: 840px) {
+    gap: 8px;
+    margin-top: 22px;
+
+    &:has(> p:nth-child(6)) {
+      gap: 5px;
+      margin-top: 14px;
+    }
+
+    &:has(> p:nth-child(7)) {
+      gap: 4px;
+      margin-top: 10px;
+
+      :is(.switch, .blank, .stepper) {
+        min-height: 40px;
+      }
+    }
+  }
+
+  p {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  @media (max-width: 360px) {
+    font-size: 17px;
+
+    p {
+      gap: 6px 7px;
+    }
+  }
+}
+
+.switch,
+.blank,
+.stepper {
+  background-color: var(--pill);
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 rgba(0, 25, 45, 0.35);
+  color: var(--pill-text);
+  font-size: inherit;
+  font-weight: 800;
+  letter-spacing: inherit;
+  min-height: 44px;
+
+  @media (min-width: 769px) {
+    border-radius: 16px;
+    min-height: 52px;
+  }
+
+  @media (min-width: 1200px) and (max-height: 840px) {
+    min-height: 46px;
+  }
+
+  // The one to fill in now.
+  &[data-next="true"] {
+    box-shadow: 0 4px 0 rgba(0, 25, 45, 0.35), 0 0 0 5px rgba(255, 203, 46, 0.6);
+  }
+}
+
+.switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+
+  button {
+    background: none;
+    border: 0;
+    border-radius: 11px;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    padding: 0 12px;
+    transition: background-color 0.2s, color 0.2s;
+
+    &[aria-pressed="true"] {
+      background-color: #ffcb2e;
+      color: #15202b;
+    }
+  }
+
+  // Where it wants an answer first.
+  &[data-nudged="true"] {
+    animation: shake 0.4s ease;
+  }
+}
+
+.blank {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+  line-height: 1.15;
+  max-width: 100%;
+  padding: 6px 14px;
+  text-align: left;
+  @include chunky.press(4px);
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &[data-empty="true"] {
+    background-color: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.75);
+    color: #fff;
+  }
+}
+
+.stepper {
+  align-items: center;
+  display: inline-flex;
+
+  strong {
+    color: var(--ink);
+    // Every number is as wide as the others.
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    text-align: center;
+    width: 1.5em;
+  }
+
+  button {
+    align-items: center;
+    align-self: stretch;
+    background: none;
+    border: 0;
+    border-radius: inherit;
+    display: flex;
+    justify-content: center;
+    width: 44px;
+
+    &:disabled {
+      opacity: 0.35;
+    }
+  }
+}
+
+// Always takes up its line, so the button stays put while the number changes.
+.load {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  margin: 10px 0 12px;
+  min-height: 18px;
+}
+
+.buildButton {
+  @include chunky.button(#ffcb2e, #b98500, #15202b);
+  align-items: center;
+  border-radius: 20px;
+  display: flex;
+  font-size: 19px;
+  gap: 12px;
+  justify-content: center;
+  min-height: 62px;
+  width: 100%;
+
+  @media (min-width: 769px) {
+    max-width: 320px;
+  }
+}
+
+.pickButton {
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 14px;
+  min-height: 40px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  width: 100%;
+
+  &[data-hidden="true"] {
+    visibility: hidden;
+  }
+
+  @media (min-width: 769px) {
+    max-width: 320px;
+  }
+}
+
+// A look at what comes out, like a photo on a desk.
+.demo {
+  color: var(--ink);
+  margin: 26px 0 0;
+
+  @media (min-width: 1200px) {
+    align-self: center;
+    margin: 0;
+    transform: rotate(3deg);
+  }
+}
+
+.about {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: auto;
+  padding: 26px 0 18px;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  @media (min-width: 1200px) {
+    grid-column: 1 / -1;
+    padding: 0 0 22px;
+  }
+}
+
+.colleges {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+
+  button {
+    @include chunky.option;
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    gap: 9px;
+    padding: 20px 2px 17px;
+
+    @media (min-width: 769px) {
+      font-size: 14px;
+    }
+  }
+}
+
+.chosen {
+  @include chunky.option;
+  align-items: center;
+  display: flex;
+  font-size: 16px;
+  gap: 12px;
+  margin-bottom: 14px;
+  min-height: 56px;
+  padding: 0 16px;
+  width: 100%;
+
+  span {
+    color: var(--color-link);
+    font-size: 14px;
+    margin-left: auto;
+  }
+}
+
+// The week
+
+.week {
+  display: flex;
+  flex: 1;
+}
+
+.weekMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  @media (min-width: 769px) {
+    padding-top: 22px;
+  }
+
+  // Laptops, where the whole week still fits.
+  @media (min-width: 1200px) and (max-height: 840px) {
+    padding-top: 12px;
+  }
+}
+
+.answers {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  min-height: 40px;
+}
+
+.history {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+
+  button {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 12px;
+    color: var(--color-link);
+    display: flex;
+    justify-content: center;
+    min-height: 40px;
+    min-width: 40px;
+    transition: background-color 0.2s, opacity 0.2s;
+
+    &:hover:not(:disabled) {
+      background-color: var(--soft);
+    }
+
+    &:disabled {
+      color: var(--muted);
+      opacity: 0.4;
+    }
+  }
+}
+
+// The answers behind this week, and the way back to them.
+.you {
+  @include chunky.option;
+  align-items: center;
+  border-radius: 9999px;
+  color: var(--muted);
+  display: flex;
+  font-size: 13px;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 0;
+  padding: 0 14px 0 11px;
+  white-space: nowrap;
+
+  span {
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .total {
+    color: inherit;
+    flex-shrink: 0;
+
+    &::before {
+      content: "· ";
+    }
+  }
+
+  // Next to undo and redo, only the credits fit. Students know their major.
+  @media (max-width: 480px) {
+    span:first-of-type {
+      display: none;
+    }
+
+    .total {
+      color: var(--ink);
+
+      &::before {
+        content: none;
+      }
+    }
+  }
+
+  svg {
+    flex-shrink: 0;
+    margin-left: 2px;
+  }
+}
+
+.weekTop {
+  margin-top: 12px;
+
+  @media (min-width: 1200px) {
+    align-items: flex-end;
+    display: flex;
+    gap: 20px;
+    justify-content: space-between;
+    margin-top: 2px;
+
+    > :first-child {
+      flex: 1;
+      min-width: 0;
+      padding-bottom: 6px;
+    }
+  }
+}
+
+.heading {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  text-wrap: balance;
+
+  @media (min-width: 1200px) {
+    font-size: 32px;
+    line-height: 36px;
+    white-space: nowrap;
+  }
+}
+
+.result {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-top: 5px;
+  // Two lines, so the week stays put when the text changes.
+  min-height: 40px;
+
+  // Replaces the hint after a change, to say what it did.
+  span {
+    color: var(--color-link);
+    display: inline-block;
+  }
+}
+
+.gridBox {
+  position: relative;
+}
+
+// Says why nothing happened, on top of the week so it can't be missed.
+.toast {
+  align-items: center;
+  animation: toast 4.5s forwards;
+  background-color: #ffcb2e;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #cf9500, 0 12px 28px rgba(21, 32, 43, 0.25);
+  color: #15202b;
+  display: flex;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 10px;
+  left: 50%;
+  line-height: 1.35;
+  max-width: 440px;
+  padding: 12px 16px;
+  position: absolute;
+  top: 62px;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 5;
+
+  @media (max-width: 768px) {
+    max-width: calc(100% - 16px);
+  }
+
+  img {
+    flex-shrink: 0;
+  }
+
+  // Goes away by itself here too.
+  @media (prefers-reduced-motion: reduce) {
+    animation: toast 4.5s forwards !important;
+  }
+}
+
+// Courses to add. They take the place of the site's menu, so the week never has to move.
+.panel {
+  --list: 268px;
+  // Lies on the page instead of over it.
+  --surface: var(--color-bg);
+  align-self: flex-start;
+  flex: none;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  width: 0;
+  z-index: 3;
+
+  @media (min-width: 1360px) {
+    --list: 292px;
+  }
+
+  @media (min-width: 1440px) {
+    --list: 322px;
+  }
+
+  > div {
+    @include chunky.quiet-scrollbar;
+    border-right: 1px solid var(--line);
+    bottom: 0;
+    opacity: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding: 0 0 18px 14px;
+    position: absolute;
+    right: 16px;
+    top: 0;
+    transition: opacity 0.12s ease, visibility 0.12s;
+    visibility: hidden;
+    width: calc(var(--list) + 28px);
+  }
+
+  [data-adding="true"] > & > div {
+    opacity: 1;
+    // Visible right away, so it can take the focus.
+    transition: opacity 0.12s ease;
+    visibility: visible;
+  }
+
+  // The space next to it is for the scroll bar, so nothing moves when that appears.
+  .picker {
+    width: var(--list);
+  }
+}
+
+:global(#root):has(.planner) :global(header) {
+  @media (min-width: 1280px) {
+    transition: opacity 0.18s ease, visibility 0.18s;
+  }
+}
+
+// Wider screens have space for both.
+:global(#root):has([data-adding="true"]) :global(header) {
+  @media (min-width: 1280px) and (max-width: 1889px) {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.closeButton {
+  align-items: center;
+  background-color: var(--soft);
+  border: 0;
   border-radius: 50%;
   display: flex;
+  flex-shrink: 0;
+  height: 44px;
   justify-content: center;
+  width: 44px;
+}
+
+
+// Stays in reach while the courses scroll.
+.pickerTop {
   align-items: center;
-}
-
-.searchBox {
-  padding-left: 36px;
-  padding-top: 8px;
-  padding-bottom: 8px;
-
-  border-radius: 20px;
-
-  border: 1px solid #ccc;
-}
-
-.searchBoxInput {
-  border: none;
-  outline: none;
-
-
-}
-
-
-.sectionPreview {
-  border-radius: 8px;
-  padding: 16px 12px;
-  width: 300px;
-  margin-bottom: 0.8rem;
-  box-shadow: rgba(9, 30, 66, 0.25) 0px 1px 1px, rgba(9, 30, 66, 0.13) 0px 0px 1px 1px;
-
+  background-color: var(--surface);
   display: flex;
-}
+  // The way out comes first for keyboards, but belongs in the corner.
+  flex-direction: row-reverse;
+  gap: 10px;
+  margin: 0 -14px;
+  padding: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 
-.sectionCourse {
-  .courseTag {
-    font-weight: 500;
+  .search {
+    flex: 1;
+    min-width: 0;
   }
-  color: #049ae5;
+
+  :global(dialog) & {
+    margin: 0 -18px;
+    padding: 16px 18px 14px;
+  }
+}
+
+.intro {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  margin-top: 10px;
+}
+
+// Stays at the bottom of a sheet while its content scrolls.
+.sheetEnd {
+  background-color: var(--surface);
+  bottom: 0;
+  box-shadow: 0 -12px 12px var(--surface);
+  margin: 16px -4px calc(-20px - var(--mobile-safe-bottom));
+  padding: 8px 4px calc(20px + var(--mobile-safe-bottom));
+  position: sticky;
+  z-index: 3;
+}
+
+// Buttons
+
+.primaryButton {
+  @include chunky.button(var(--color-action), #034a70);
+  width: 100%;
+}
+
+.secondaryButton {
+  @include chunky.plain-button;
+  flex-shrink: 0;
+  margin-top: 14px;
+  width: 100%;
+}
+
+.linkButton {
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-link);
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 0 8px;
+
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+.fixButton {
+  @include chunky.button(#ffcb2e, #cf9500, #15202b);
+  display: block;
+  margin-top: 14px;
+  padding: 10px 18px;
+  width: 100%;
+
+  small {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+// Lists to pick from: majors and passed courses.
+
+.options {
+  display: grid;
+  gap: 6px;
+}
+
+.option {
+  @include chunky.option;
+  width: 100%;
+  align-items: center;
+  display: flex;
+  font-size: 14px;
+  gap: 12px;
+  line-height: 1.3;
+  min-height: 48px;
+  padding: 8px 14px;
+  text-align: left;
+
+  small {
+    color: var(--muted);
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  &[aria-pressed="true"] small {
+    color: inherit;
+  }
+
+  // The tint and the mark already stand out in a long list.
+  .group &[aria-pressed="true"] {
+    box-shadow: none;
+  }
+}
+
+.mark {
+  align-items: center;
+  background-color: var(--surface);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ring);
+  color: transparent;
+  display: flex;
+  flex-shrink: 0;
+  height: 22px;
+  justify-content: center;
+  transition: background-color 0.2s, box-shadow 0.2s;
+  width: 22px;
+
+  [aria-pressed="true"] > &,
+  [aria-checked="true"] > &,
+  [aria-checked="mixed"] > & {
+    background-color: var(--picked);
+    box-shadow: inset 0 0 0 2px var(--picked);
+    color: #fff;
+  }
+}
+
+.groups {
+  margin-top: -8px;
+}
+
+.group {
+  position: relative;
+
+  & + & {
+    border-top: 1px solid var(--soft);
+  }
+
+  summary {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    font-size: 16px;
+    font-weight: 700;
+    gap: 10px;
+    list-style: none;
+    min-height: 58px;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    > svg {
+      color: var(--muted);
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+  }
+
+  [open] > summary > svg {
+    transform: rotate(90deg);
+  }
+
+  .options {
+    padding: 2px 0 18px;
+  }
+}
+
+// Easy to hit, with the mark in the middle. On the line of the title, which opens the group.
+.tickAll {
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  padding: 8px;
+  position: absolute;
+  right: -8px;
+  top: 7px;
+
+  .mark {
+    height: 28px;
+    width: 28px;
+  }
+}
+
+.search {
+  align-items: center;
+  background-color: var(--soft);
+  border-radius: 16px;
+  color: var(--muted);
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 0 16px;
+
+  &:focus-within {
+    outline: 3px solid var(--color-brand);
+  }
+
+  input {
+    appearance: none;
+    background: none;
+    border: 0;
+    color: var(--ink);
+    cursor: text;
+    flex: 1;
+    // Anything smaller makes iPhones zoom in.
+    font-size: 16px;
+    font-weight: 500;
+    height: 50px;
+    min-width: 0;
+    outline: none;
+
+    &::placeholder {
+      color: var(--muted);
+      opacity: 1;
+    }
+  }
+}
+
+.courses {
+  list-style: none;
+  // The names line up with the search, and the background of a row sticks out.
+  margin: 0 -8px;
+}
+
+.courseRow {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 14px;
+  display: flex;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px;
+  text-align: left;
+  width: 100%;
+
+  // Rows touch each other, so the outline goes inside.
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+
+  > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  small {
+    color: var(--muted);
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-top: 1px;
+  }
+
+  em {
+    color: var(--note);
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--soft);
+    }
+  }
+
+  &:active {
+    background-color: var(--hover);
+  }
+}
+
+.choices {
+  background-color: var(--soft);
+  border-radius: 16px;
+  list-style: none;
+  margin: 2px 0 8px;
+  padding: 4px;
+
+  .toggleIcon {
+    background-color: var(--surface);
+  }
+
+  @media (hover: hover) {
+    .courseRow:hover {
+      background-color: var(--hover);
+    }
+  }
+}
+
+.toggleIcon {
+  align-items: center;
+  background-color: var(--picked-tint);
+  border-radius: 50%;
+  color: var(--color-link);
+  display: flex;
+  flex-shrink: 0;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+
+  svg {
+    height: 16px;
+    transition: transform 0.15s;
+    width: 16px;
+  }
+
+  // Opens instead of adding something.
+  [aria-expanded] > & {
+    background: none;
+    color: var(--muted);
+  }
+
+  [aria-expanded="true"] > & svg {
+    transform: rotate(180deg);
+  }
+
+  // In the color of its classes in the week.
+  .courseRow[aria-pressed="true"]:not([aria-expanded="true"]) > & {
+    background-color: var(--solid);
+    color: #fff;
+  }
+}
+
+// The options of a choice, which open below it.
+// The button above it already says they have to wait.
+.later em {
+  color: inherit;
+  font-weight: 500;
+}
+
+// Lines up with the note above it.
+.waiting {
+  font-size: 13px;
+  padding: 0;
+}
+
+// Two lists, one at a time.
+.tabs {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 22px;
+  margin-bottom: 8px;
+
+  button {
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: -1px;
+    min-height: 44px;
+    padding: 0;
+
+    &[aria-pressed="true"] {
+      border-color: var(--picked);
+      color: var(--ink);
+    }
+  }
+}
+
+.unavailable {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 12px 8px;
+
+  small {
+    display: block;
+  }
+}
+
+.notice {
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.4;
+  margin: 0 2px 14px;
 }
 
-.sectionDoctor {
+// Goes back to the week, with a thumbnail that fills up along the way.
+.weekButton {
+  @include chunky.button(var(--color-action), #034a70);
+  align-items: center;
+  border-radius: 20px;
   display: flex;
-  background: #eaf6fb;
-  padding: 4px;
-  margin-top: 12px;
-  margin-bottom: 12px;
-  width: fit-content;
-  border-radius: 4px;
-  color: #049ae5;
-  font-weight: 500;
-  font-size: 12px;
+  font-size: 17px;
+  gap: 14px;
+  padding: 8px 14px 8px 8px;
+  text-align: left;
+  width: 100%;
+
+  > span:nth-child(2) {
+    flex: 1;
+  }
+
+  small {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  &[data-conflict="true"] {
+    background-color: #ffcb2e;
+    box-shadow: 0 4px 0 #cf9500;
+    color: #15202b;
+  }
 }
 
-.sectionBuilding {
+.notes {
+  list-style: none;
+  margin-top: 4px;
+
+  button,
+  p {
+    align-items: center;
+    background-color: var(--note-tint);
+    border: 0;
+    border-radius: 14px;
+    color: var(--note-text);
+    display: flex;
+    font-size: 13px;
+    font-weight: 600;
+    gap: 10px;
+    line-height: 1.4;
+    margin-top: 8px;
+    padding: 9px 12px;
+    text-align: left;
+    width: 100%;
+  }
+
+  img {
+    flex-shrink: 0;
+  }
+}
+
+.warningBox {
+  align-items: center;
+  background-color: var(--note-tint);
+  border-radius: 16px;
+  color: var(--note-text);
   display: flex;
-  background: #eaf6fb;
-  padding: 4px;
-  margin-top: 12px;
-  margin-bottom: 12px;
-  width: fit-content;
-  border-radius: 4px;
-  color: #049ae5;
-  font-weight: 500;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 10px;
+  justify-content: space-between;
+  line-height: 1.45;
+  margin-bottom: 14px;
+  padding: 12px 14px;
 }
 
-.addButton {
-  width: 28px;
-  margin: auto;
-  cursor: pointer;
+.message {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 60px 24px;
+  text-align: center;
+}
+
+@keyframes shake {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+@keyframes toast {
+  99% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
 }

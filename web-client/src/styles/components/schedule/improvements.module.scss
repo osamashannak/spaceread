@@ -1,0 +1,123 @@
+@use "chunky";
+
+.improvements {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: 0;
+
+  @media (min-width: 1200px) {
+    flex-shrink: 0;
+    grid-template-columns: repeat(5, 78px);
+  }
+
+  button {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+    padding: 4px 0;
+
+    &:active:not(:disabled) .face {
+      transform: scale(0.92);
+    }
+
+    &:disabled {
+      color: var(--muted);
+    }
+  }
+
+  strong {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 15px;
+    margin-top: 7px;
+    white-space: nowrap;
+
+    @media (max-width: 360px) {
+      font-size: 9px;
+    }
+
+    @media (min-width: 769px) {
+      font-size: 12px;
+    }
+  }
+
+  // How the week does now.
+  small {
+    color: var(--note);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    white-space: nowrap;
+  }
+
+  [data-good="true"] small {
+    color: var(--good);
+  }
+
+  button:disabled small {
+    color: var(--muted);
+  }
+}
+
+// The ring says whether it's good already. Filled in means that the student asked for it.
+.face {
+  align-items: center;
+  background-color: var(--color-surface);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #ffcb2e;
+  display: flex;
+  height: 58px;
+  justify-content: center;
+  position: relative;
+  transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s;
+  width: 58px;
+
+  @media (max-width: 360px) {
+    height: 50px;
+    width: 50px;
+  }
+
+  [data-good="true"] > & {
+    box-shadow: inset 0 0 0 3px var(--good-ring);
+  }
+
+  button:disabled > & {
+    box-shadow: inset 0 0 0 3px var(--line);
+  }
+
+  @media (hover: hover) {
+    button:hover:not(:disabled) > & {
+      transform: scale(1.06);
+    }
+  }
+
+  svg {
+    background-color: var(--picked);
+    border: 2px solid var(--color-bg);
+    border-radius: 50%;
+    bottom: -3px;
+    box-sizing: content-box;
+    color: #fff;
+    opacity: 0;
+    padding: 3px;
+    position: absolute;
+    right: -4px;
+  }
+
+  button:is([aria-pressed="true"], [data-active="true"]) > & {
+    background-color: var(--picked-tint);
+
+    svg {
+      opacity: 1;
+    }
+  }
+
+  button[aria-expanded="true"] > & {
+    background-color: #ffcb2e;
+  }
+}

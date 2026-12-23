@@ -1,0 +1,24 @@
+@use "chunky";
+
+.collapse {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-rows: 0fr;
+  // Room for outlines and edges, which would be cut off otherwise.
+  margin: 0 -4px;
+  opacity: 0;
+  transition: grid-template-rows 0.2s chunky.$ease, opacity 0.15s ease, visibility 0.2s;
+  visibility: hidden;
+
+  &[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  > div {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 4px;
+  }
+}

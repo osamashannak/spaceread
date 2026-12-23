@@ -1,0 +1,29 @@
+.link {
+  align-items: center;
+  background-color: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
+  border-radius: 12px;
+  color: var(--color-link);
+  display: flex;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 12px;
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--color-link);
+    text-decoration: none;
+  }
+
+  span {
+    flex: 1;
+    line-height: 1.4;
+    min-width: 0;
+  }
+
+  svg {
+    flex: none;
+  }
+}

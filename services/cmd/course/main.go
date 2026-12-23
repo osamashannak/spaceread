@@ -12,6 +12,7 @@ import (
 	courseDB "github.com/osamashannak/uaeu-space/services/internal/course/database"
 	authsessionstore "github.com/osamashannak/uaeu-space/services/pkg/authsession/postgres"
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
+	"github.com/osamashannak/uaeu-space/services/pkg/cloudrun"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
@@ -107,7 +108,13 @@ func realMain(ctx context.Context) error {
 
 	gatewayClient := gateway.New(authSessionStore, sfGenerator, cfg.Gateway, authSessionStore)
 
-	courseServer, err := course.NewServer(courseDb, sfGenerator, blobStorage, gatewayClient)
+	var startSync func(context.Context) error
+	if cfg.ScheduleSyncJob != "" {
+		jobs := cloudrun.New()
+		startSync = func(ctx context.Context) error { return jobs.Run(ctx, cfg.ScheduleSyncJob) }
+	}
+
+	courseServer, err := course.NewServer(courseDb, sfGenerator, blobStorage, gatewayClient, startSync)
 	if err != nil {
 		return fmt.Errorf("publish.NewServer: %w", err)
 	}

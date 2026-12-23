@@ -1,6 +1,7 @@
 package course
 
 import (
+	"context"
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
 	"github.com/osamashannak/uaeu-space/services/internal/course/database"
 	"github.com/osamashannak/uaeu-space/services/internal/middleware"
@@ -16,19 +17,24 @@ type Server struct {
 	db        *database.CourseDB
 	generator *snowflake.Generator
 	cache     *cache.Cache[[]v1.CourseInList]
+	catalogs  *cache.Cache[v1.ScheduleCatalogResponse]
 	fileCache *cache.Cache[[]v1.CourseFileCount]
 	storage   *blobstorage.BlobStorage
 	gateway   *gateway.Gateway
+	// startSync starts the job that copies the class schedule. It's nil without one.
+	startSync func(context.Context) error
 }
 
-func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *blobstorage.BlobStorage, gateway *gateway.Gateway) (*Server, error) {
+func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *blobstorage.BlobStorage, gateway *gateway.Gateway, startSync func(context.Context) error) (*Server, error) {
 	return &Server{
 		db:        db,
 		generator: generator,
 		cache:     cache.New[[]v1.CourseInList](24 * time.Hour),
+		catalogs:  cache.New[v1.ScheduleCatalogResponse](scheduleCatalogTTL),
 		fileCache: cache.New[[]v1.CourseFileCount](time.Hour),
 		storage:   storage,
 		gateway:   gateway,
+		startSync: startSync,
 	}, nil
 }
 
@@ -44,6 +50,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /course/report", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.ReportCourseFile())))
 	mux.Handle("GET /course/download", s.DownloadCourseFile())
 	mux.Handle("GET /course/preview", s.PreviewCourseFile())
+	mux.Handle("GET /schedule/courses", s.GetScheduleCatalog())
+	mux.Handle("GET /schedule/sections", s.GetScheduleSections())
 
 	return middleware.CORS(mux)
 }
