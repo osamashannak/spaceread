@@ -13,7 +13,6 @@ export default function SmallPrint() {
                 <li><Link to="/terms-of-service">Terms</Link></li>
                 <li><Link to="/privacy">Privacy</Link></li>
                 <li><a href="https://github.com/Am4nso/uaeu-space" rel="noreferrer" target="_blank">Source code</a></li>
-                <li><a href="https://github.com/jdecked/twemoji" rel="noreferrer" target="_blank">Emojis by Twemoji</a></li>
             </ul>
         </div>
     );
