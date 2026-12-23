@@ -2,9 +2,11 @@ import {randomUUID} from 'node:crypto';
 import {mkdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {parseEnv} from 'node:util';
 import {
     COURSE_LOOKUP_TEXT,
     coursePageText,
+    PLANNER_TEXT,
     PROFESSOR_LOOKUP_TEXT,
     professorPageText,
 } from '../src/lib/page_metadata_text.ts';
@@ -21,6 +23,7 @@ const SITE_ORIGIN = 'https://spaceread.net';
 const DEFAULT_OUTPUT = fileURLToPath(new URL('../dist/sitemap.xml', import.meta.url));
 const DEFAULT_TEMPLATE = fileURLToPath(new URL('../dist/index.html', import.meta.url));
 const DEFAULT_PAGES_DIR = fileURLToPath(new URL('../dist/pages', import.meta.url));
+const PRODUCTION_ENV = fileURLToPath(new URL('../.env.production', import.meta.url));
 // This route displays a restriction notice rather than a public professor profile.
 const RESTRICTED_PROFESSORS = new Set(['jawadh@uaeu.ac.ae']);
 // App routes other than professor and course pages (see src/router/default.tsx). They get
@@ -61,10 +64,13 @@ function escapeHtml(value) {
     })[character]);
 }
 
-export function buildSitemap(professors, courses) {
+export function buildSitemap(professors, courses, {plannerOpen = false} = {}) {
     validateCatalog(professors, 'email', 'Professors');
     validateCatalog(courses, 'tag', 'Courses');
     const urls = new Set([`${SITE_ORIGIN}/professor`, `${SITE_ORIGIN}/course`]);
+    if (plannerOpen) {
+        urls.add(SITE_ORIGIN + PLANNER_TEXT.canonicalPath);
+    }
     for (const {email} of professors) {
         if (!RESTRICTED_PROFESSORS.has(email.toLowerCase())) {
             urls.add(`${SITE_ORIGIN}/professor/${encodeSegment(email)}`);
@@ -116,7 +122,7 @@ function cleanName(value) {
 // professor/<email> and course/<tag> map to S3 keys www/professor/<email> and
 // www/course/<tag>; routes/<name> maps to www/<name> (a local file cannot share its
 // name with the professor/ and course/ directories).
-export function buildPages(template, professors, courses) {
+export function buildPages(template, professors, courses, {plannerOpen = false} = {}) {
     validateCatalog(professors, 'email', 'Professors');
     validateCatalog(courses, 'tag', 'Courses');
     // Fail on a template the page text cannot be written into, before building thousands of pages.
@@ -132,6 +138,9 @@ export function buildPages(template, professors, courses) {
 
     add('routes/professor', applyPageText(template, PROFESSOR_LOOKUP_TEXT));
     add('routes/course', applyPageText(template, COURSE_LOOKUP_TEXT));
+    if (plannerOpen) {
+        add('routes/schedule', applyPageText(template, PLANNER_TEXT));
+    }
     for (const route of APP_ROUTES) {
         add(`routes/${route}`, template);
     }
@@ -213,6 +222,7 @@ export async function generateSitemap({
     courseApiOrigin = process.env.SITEMAP_COURSE_API_ORIGIN ?? 'https://course.api.spaceread.net',
     fetchImpl = fetch,
     timeoutMs = 15_000,
+    plannerOpen = false,
 } = {}) {
     const template = templatePath ? await readFile(templatePath, 'utf8') : undefined;
     const professorRequests = UNIVERSITIES.map(async university => {
@@ -227,9 +237,9 @@ export async function generateSitemap({
         fetchCatalog(new URL('/course/list', courseApiOrigin), 'tag', fetchImpl, timeoutMs),
     ]);
     const professors = professorCatalogs.flat();
-    const {xml, urlCount} = buildSitemap(professors, courses);
+    const {xml, urlCount} = buildSitemap(professors, courses, {plannerOpen});
     // Build every page in memory before touching the existing sitemap or pages.
-    const built = template === undefined ? undefined : buildPages(template, professors, courses);
+    const built = template === undefined ? undefined : buildPages(template, professors, courses, {plannerOpen});
 
     let pages;
     if (built) {
@@ -253,7 +263,11 @@ export async function generateSitemap({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-    generateSitemap({templatePath: DEFAULT_TEMPLATE}).then(({outputPath, urlCount, pagesDir, pageCount, skipped}) => {
+    readFile(PRODUCTION_ENV, 'utf8').then(env => generateSitemap({
+        templatePath: DEFAULT_TEMPLATE,
+        // The same setting that opens the planner in the app.
+        plannerOpen: parseEnv(env).VITE_SCHEDULE_PLANNER === 'true',
+    })).then(({outputPath, urlCount, pagesDir, pageCount, skipped}) => {
         console.log(`Generated ${outputPath} with ${urlCount} public URLs`);
         console.log(`Generated ${pageCount} page files in ${pagesDir} (${skipped} catalog entries left to the app fallback)`);
     }).catch(error => {

@@ -160,7 +160,7 @@ A term keeps its last good copy when the class search is down or returns an inco
 
 ### Schedule planner
 
-The planner at `/schedule` builds schedules in the browser, from the course service's `/schedule/courses` and `/schedule/sections` endpoints. `VITE_SCHEDULE_PLANNER` in the web client's `.env` files turns on the page and its menu links. It's off in production until launch.
+The planner at `/schedule` builds schedules in the browser, from the course service's `/schedule/courses` and `/schedule/sections` endpoints. `VITE_SCHEDULE_PLANNER` in the web client's `.env` files turns on the page and every link to it. It's off in production until launch.
 
 Students follow the catalog of the year they started, so each year has its own file in `web-client/src/generated`. `degrees.json` is the current one. When UAEU publishes a new catalog, copy it to `degrees-<year>.json` and add that year in `web-client/src/lib/schedule/catalogs.ts`. Then update the current one and review the difference:
 
@@ -175,10 +175,9 @@ Catalogs from before 2026 are only published as PDF files. `scripts/sync-old-deg
 To launch the planner:
 
 1. Apply the `000028_schedule` migration.
-2. Run the "Build and Deploy Schedule Sync Job to Cloud Run" workflow, then give the job its `DB_*` variables.
-3. Run the job once, and schedule it every 30 minutes.
-4. Deploy the course service.
-5. Set `VITE_SCHEDULE_PLANNER=true` in `web-client/.env.production`, and deploy the web client.
+2. Merge to `main`, which deploys the course service and creates the `spaceread-schedulesync` job. The planner stays hidden.
+3. Give the job its `DB_*` variables, run it once, and schedule it every 30 minutes.
+4. Set `VITE_SCHEDULE_PLANNER=true` in `web-client/.env.production` and merge that. It opens `/schedule`, its links, and its entry in the sitemap.
 
 ## Database Migrations
 

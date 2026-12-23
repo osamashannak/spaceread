@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {Link, NavLink, useLocation, useNavigate} from "react-router-dom";
 import {useAppSelector} from "../redux/hooks.ts";
+import CalendarIcon from "./calendar_icon.tsx";
 import {DarkModeRow} from "./theme_switch.tsx";
 import {PLANNER_OPEN} from "../lib/features.ts";
 import styles from "../styles/components/global/mobile_navigation.module.scss";
@@ -299,6 +300,17 @@ export default function MobileNavigation() {
                         </>
                     )}
                 </NavLink>
+
+                {PLANNER_OPEN && (
+                    <NavLink className={tabClassName} viewTransition to="/schedule">
+                        {({isActive}) => (
+                            <>
+                                <CalendarIcon filled={isActive}/>
+                                <span className={styles.mobileText}>Schedule</span>
+                            </>
+                        )}
+                    </NavLink>
+                )}
 
                 <NavLink className={tabClassName} viewTransition to="/notifications">
                     {({isActive}) => (

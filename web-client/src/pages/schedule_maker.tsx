@@ -6,6 +6,7 @@ import StartScreen from "../components/schedule/start_screen.tsx";
 import WeekScreen from "../components/schedule/week_screen.tsx";
 import LoadingSuspense from "../components/loading_suspense.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
+import {PLANNER_TEXT} from "../lib/page_metadata_text.ts";
 import {estimateYear, type College, type Student} from "../lib/schedule/eligibility.ts";
 import {NO_HISTORY, redo, remember, undo, type Week} from "../lib/schedule/history.ts";
 import {loadPlanner, savePlanner, type Answers, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
@@ -171,11 +172,7 @@ export default function ScheduleMaker() {
 
     return (
         <>
-            <PageMetadata
-                title="UAEU Schedule Planner · SpaceRead"
-                description="Pick your courses and get UAEU class schedules that fit together, with professor ratings from students."
-                canonicalPath="/schedule"
-            />
+            <PageMetadata {...PLANNER_TEXT}/>
             <div className={styles.planner} data-wide ref={topRef}>
                 {problem === "too_early" ? (
                     <div className={styles.message}>

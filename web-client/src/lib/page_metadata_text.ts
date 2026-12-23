@@ -26,6 +26,12 @@ export const COURSE_LOOKUP_TEXT: PageText = {
     canonicalPath: "/course",
 };
 
+export const PLANNER_TEXT: PageText = {
+    title: "UAEU Schedule Planner · SpaceRead",
+    description: "Pick your courses and get UAEU class schedules that fit together, with professor ratings from students.",
+    canonicalPath: "/schedule",
+};
+
 export function professorPageText(professor: { name: string; email: string; university: string }): PageText {
     const name = clean(professor.name);
     const university = clean(professor.university);

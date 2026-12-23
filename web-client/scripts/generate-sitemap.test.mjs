@@ -226,6 +226,13 @@ test('buildPages writes one page per safe professor and course, plus every app r
     }
 });
 
+test('the planner is only listed once it is open', () => {
+    assert.ok(!buildSitemap([], []).xml.includes('/schedule'));
+    assert.ok(buildSitemap([], [], {plannerOpen: true}).xml.includes('<loc>https://spaceread.net/schedule</loc>'));
+    const page = buildPages(template, [], [], {plannerOpen: true}).pages.find(({path}) => path === 'routes/schedule');
+    assert.deepEqual(head(page.html).canonicals, ['https://spaceread.net/schedule']);
+});
+
 test('generateSitemap writes pages beside the sitemap and replaces old pages', async t => {
     const {directory, outputPath} = await outputFixture(t);
     const templatePath = join(directory, 'index.html');

@@ -1,7 +1,19 @@
 name: 'Build and Deploy Schedule Sync Job to Cloud Run'
 
-# Manual only until the schedule planner is ready to launch.
 on:
+  push:
+    branches:
+      - 'main'
+    paths:
+      - '.github/workflows/deploy-schedulesync.yml'
+      - 'services/cmd/schedulesync/**'
+      - 'services/internal/schedule/**'
+      - 'services/pkg/database/**'
+      - 'services/pkg/logging/**'
+      - 'services/pkg/schedule/**'
+      - 'services/Dockerfile'
+      - 'services/go.mod'
+      - 'services/go.sum'
   workflow_dispatch:
 
 env:
