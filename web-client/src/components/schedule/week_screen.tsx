@@ -18,23 +18,15 @@ import type {Choice} from "../../lib/schedule/choices.ts";
 import {COLLEGES, shortDegreeName} from "../../lib/schedule/colleges.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
 import {courseColors, DAY_NAMES, listNames, plural} from "../../lib/schedule/format.ts";
-import {isTooEarly, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
+import {CLOSE, fillWeek, MAX_COURSES} from "../../lib/schedule/fill.ts";
+import {canTakeNow, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
 import type {Week as WeekState} from "../../lib/schedule/history.ts";
 import type {PlannerState} from "../../lib/schedule/storage.ts";
-import {pickFittingCourses} from "../../lib/schedule/suggest.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../../typed/schedule.ts";
 
-// The most the schedule API accepts, and more than anyone can register for.
-const MAX_COURSES = 12;
-// How many suggestions are compared at once, to find the ones that add up.
-const MAX_CHOICES = 2 * MAX_COURSES;
-// A total this close is as good as it gets, since most courses are 3 credits.
-const CLOSE = 2;
-// Fewer needs an approval.
-const MINIMUM = 12;
 // Most weeks are ready sooner than this, and a loading message would only flash by.
 const SLOW = 400;
 
@@ -170,32 +162,10 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         }
     };
 
-    /** Adds suggested courses that fit, up to the credit hours. Undefined when their times can't be loaded. */
-    const addFitting = async (courses: string[], goal: number, skip?: ReadonlySet<string>) => {
-        const needsLeft = remainingNeeds({degree, catalog, offered, student, passed, taking: courses});
-        const candidates = suggestionOrder(needsLeft, passed, courses).filter(({tag}) => !courses.includes(tag) && !skip?.has(tag));
-        let picked = courses;
-        const batches = [false, true].flatMap((early) => {
-            const some = candidates.filter(({tag}) => isTooEarly(tag, passed) === early);
-            return Array.from({length: Math.ceil(some.length / MAX_CHOICES)}, (_, i) => ({early, batch: some.slice(i * MAX_CHOICES, (i + 1) * MAX_CHOICES)}));
-        });
-        for (const {early, batch} of batches) {
-            const hours = hoursOf(picked);
-            // Advanced courses aren't worth it for a credit or two.
-            if (hours >= goal || picked.length >= MAX_COURSES || (early && hours >= goal - CLOSE && hours >= Math.min(goal, MINIMUM))) {
-                break;
-            }
-            // The API sends a few courses at a time.
-            const loaded = await Promise.all([picked, batch.slice(0, MAX_COURSES).map(({tag}) => tag), batch.slice(MAX_COURSES).map(({tag}) => tag)]
-                .map((tags) => getScheduleSections(offered.term, tags)));
-            const sections = loaded.flatMap((some) => some ?? []);
-            if (loaded.includes(undefined)) {
-                return undefined;
-            }
-            picked = pickFittingCourses(batch, sections, student, picked, goal).slice(0, MAX_COURSES);
-        }
-        return picked;
-    };
+    const addFitting = (courses: string[], goal: number, skip?: ReadonlySet<string>) => fillWeek({
+        degree, catalog, offered, student, passed, courses, goal, skip,
+        loadSections: (tags) => getScheduleSections(offered.term, tags),
+    });
 
     /** Under the title of the week, or in the list while there is no week. */
     const say = (note: string) => {
@@ -222,14 +192,21 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         // The first week is where undo ends.
         const off = hoursOf(picked) - credits;
         const short = off < 0;
+        const undecided = needs.some(({kind, courses}) => kind === "track" && courses.length);
         const labs = offered.courses.filter(({tag, credit_hours}) => credit_hours === 1 && picked.includes(tag) && !selected.includes(tag));
         const note = !off ? null
             : off > 0 && labs.length ? `That's ${hoursOf(picked)} credits, so the lab comes with its class.`
-            : Math.abs(off) <= CLOSE ? `That's the closest to ${credits} credits with open seats.` : "That's all that fits with open seats.";
+            : Math.abs(off) <= CLOSE ? `That's the closest to ${credits} credits with open seats.`
+            : undecided ? "That's all that fits. Your concentration is in the list."
+            : "That's all that fits with open seats.";
         select(picked, note, first ? onChange : onWeek);
         setFullest(short ? picked : undefined);
         if (!picked.length) {
-            say("Nothing with open seats fits. You can still pick a full course.");
+            const left = needs.flatMap(({courses}) => courses);
+            say(undecided ? "Your concentration is in the list, so pick from there."
+                : left.some(canTakeNow) ? "What you have left is in the list, so pick what you want to take."
+                : left.length ? "Nothing with open seats fits. You can still pick a full course."
+                : `${term} has no classes for what you have left.`);
         }
     };
 

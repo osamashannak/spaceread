@@ -48,7 +48,7 @@ export default function CoursePicker(props: CoursePickerProps) {
     const lists = useMemo(() => courseLists(needs, selected), [needs, selected]);
     const current = lists.find(({title}) => title === tab) ?? lists.find(({now}) => now.length) ?? lists[0];
     // Nothing to choose from, so these are only mentioned.
-    const open = needs.filter(({kind}) => kind === "free").map(({title, hoursLeft}) =>
+    const open = needs.filter(({kind, courses}) => kind === "free" && !courses.length).map(({title, hoursLeft}) =>
         `${plural(hoursLeft, "credit")} ${title === "Minor" ? "for a minor" : "of free electives"}`);
 
     const row = (course: OfferedCourse, options: {found?: boolean; onDone?: () => void} = {}) => (

@@ -4,7 +4,7 @@ import type {Preferences} from "./search.ts";
 export type PlannerStep = "start" | "week";
 
 /** What a week was built from. */
-export type Answers = Pick<PlannerState, "campus" | "degree" | "since" | "passed" | "credits">;
+export type Answers = Pick<PlannerState, "campus" | "degree" | "since" | "track" | "minor" | "passed" | "credits">;
 
 /** What a student told the planner. It only ever stays on their device. */
 export interface PlannerState {
@@ -12,6 +12,10 @@ export interface PlannerState {
     degree: string | null;
     /** The academic year the student was admitted in, which decides their requirements. */
     since: number | null;
+    /** The concentration, for degrees that have them. Null until the student says, and empty when they haven't decided. */
+    track: string | null;
+    /** The minor, for degrees that need one. Null and empty mean the same as for the concentration. */
+    minor: string | null;
     campus: Campus | null;
     /** Null when the student hasn't said. */
     passed: string[] | null;
@@ -35,6 +39,8 @@ export const EMPTY_PLANNER: PlannerState = {
     step: "start",
     degree: null,
     since: null,
+    track: null,
+    minor: null,
     campus: null,
     passed: null,
     term: null,

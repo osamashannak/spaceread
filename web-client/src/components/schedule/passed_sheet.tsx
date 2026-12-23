@@ -3,6 +3,7 @@ import styles from "../../styles/pages/schedule_maker.module.scss";
 import Icon from "./icon.tsx";
 import Sheet from "./sheet.tsx";
 import {alternativesIn, courseLevel} from "../../lib/schedule/needs.ts";
+import {isPlaceholder, placeholdersOf} from "../../lib/schedule/open_courses.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 
 type PassedSheetProps = {
@@ -38,7 +39,7 @@ export default function PassedSheet({degree, catalog, passed, onChange, closing,
     const creditHours = listed.reduce((sum, tag) => sum + catalog.courses[tag][1], 0);
 
     return (
-        <Sheet title="What have you finished?" subtitle={`${creditHours} of ${degree.credits} credits`} closing={closing} onClose={onClose}>
+        <Sheet title="What have you finished?" subtitle={`${Math.min(creditHours, degree.credits)} of ${degree.credits} credits`} closing={closing} onClose={onClose}>
             <div className={styles.groups}>
                 {groups.map(({title, courses, optional}) => {
                     const count = courses.filter((tag) => done.has(tag)).length;
@@ -62,7 +63,7 @@ export default function PassedSheet({degree, catalog, passed, onChange, closing,
                                     <button key={tag} type="button" className={styles.option} aria-pressed={done.has(tag)}
                                             onClick={() => toggle([tag], !done.has(tag))}>
                                         <span className={styles.mark}><Icon name="check" size={14}/></span>
-                                        <span>{catalog.courses[tag][0] || tag} <small>{tag}</small></span>
+                                        <span>{catalog.courses[tag][0] || tag} {!isPlaceholder(tag) && <small>{tag}</small>}</span>
                                     </button>
                                 ))}
                             </div>
@@ -110,6 +111,8 @@ function groupCourses(degree: Degree): CourseGroup[] {
     }));
     groups.splice(1, 0, {title: "General education", optional: true, courses: unseen(general)});
     groups.push({title: "Electives", optional: true, courses: unseen(electives)}, {title: "Concentrations", optional: true, courses: unseen(tracks)});
+    const open = degree.groups.flatMap(({blocks}) => blocks).filter((block) => placeholdersOf(block).length);
+    groups.push({title: open.map(({title}, i) => i ? title.toLowerCase() : title).join(" and "), optional: true, courses: open.flatMap(placeholdersOf)});
     return groups
         .map((group) => ({...group, courses: group.courses.sort((a, b) => a.localeCompare(b))}))
         .filter(({courses}) => courses.length);

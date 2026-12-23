@@ -105,7 +105,8 @@ function toChoice(course: string, main: ScheduleSectionAPI, sections: ScheduleSe
         course,
         sections,
         main,
-        creditHours: sections.reduce((total, section) => total + section.credit_hours, 0),
+        // Some labs repeat the credit hours of their lecture.
+        creditHours: Math.max(...sections.map((section) => section.credit_hours)),
         campus: Array.from(campuses)[0] ?? null,
         classes: classes.flat(),
         exams: sections.flatMap((section) => slots(section, "final")),

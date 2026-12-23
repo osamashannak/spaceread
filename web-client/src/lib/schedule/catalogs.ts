@@ -1,5 +1,5 @@
 import type {ScheduleCatalogAPI} from "../../typed/schedule.ts";
-import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
+import type {Degree, DegreeCatalog, Minor} from "../../typed/degree.ts";
 
 /** The catalog on UAEU's website. Earlier ones come from scripts/sync-old-degrees.mjs. */
 export const CURRENT_CATALOG = 2026;
@@ -80,15 +80,19 @@ export function updateCodes(earlier: DegreeCatalog, current: DegreeCatalog, offe
         courses[code] = courses[code] && courses[code][0] !== course[0] ? current.courses[code] ?? course : course;
     }
 
+    const updateGroups = <T extends Minor>(degree: T): T => ({
+        ...degree,
+        groups: degree.groups.map((group) => ({...group, blocks: group.blocks.map((block) => ({...block, courses: update(block.courses)}))})),
+    });
     const update = (tags: string[]) => Array.from(new Set(tags.map((tag) => codes.get(tag) ?? tag)));
     return {
         degrees: {
             courses,
             degrees: earlier.degrees.map((degree) => ({
-                ...degree,
-                groups: degree.groups.map((group) => ({...group, blocks: group.blocks.map((block) => ({...block, courses: update(block.courses)}))})),
+                ...updateGroups(degree),
                 ...(degree.either && {either: degree.either.map(update)}),
             })),
+            ...(earlier.minors && {minors: earlier.minors.map(updateGroups)}),
             retired,
         },
         offered: {
@@ -115,7 +119,7 @@ export function withoutInternships(catalog: DegreeCatalog, current: DegreeCatalo
         .filter(([, title]) => INTERNSHIP.test(title)).map(([tag]) => tag));
     const hoursOf = (tags: string[]) => tags.reduce((sum, tag) => sum + (catalog.courses[tag]?.[1] ?? 0), 0);
 
-    const degrees = catalog.degrees.map((degree) => ({
+    const remove = <T extends Minor>(degree: T): T => ({
         ...degree,
         groups: degree.groups.map((group) => {
             const blocks = group.blocks.map((block) => {
@@ -136,9 +140,9 @@ export function withoutInternships(catalog: DegreeCatalog, current: DegreeCatalo
                 blocks: blocks.filter((block, i) => block.courses.length || !group.blocks[i].courses.length),
             };
         }).filter(({blocks}) => blocks.length),
-    }));
+    });
     return {
-        degrees: {...catalog, degrees},
+        degrees: {...catalog, degrees: catalog.degrees.map(remove), ...(catalog.minors && {minors: catalog.minors.map(remove)})},
         offered: {
             ...offered,
             courses: offered.courses.filter(({tag}) => !internships.has(tag)).map((course) => ({

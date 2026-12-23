@@ -156,6 +156,7 @@
   font-size: 20px;
   font-weight: 700;
   gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
   letter-spacing: -0.02em;
   margin-top: 26px;
 
@@ -165,9 +166,45 @@
     margin-top: 36px;
   }
 
+  // Some degrees ask a question or two more, which still have to fit.
+  @media (min-width: 1200px) {
+    &:has(> p:nth-child(6)) {
+      gap: 8px;
+      margin-top: 24px;
+
+      p:not(:last-child) {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+      }
+
+      .blank {
+        min-width: 0;
+
+        span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+    }
+  }
+
   @media (min-width: 1200px) and (max-height: 840px) {
     gap: 8px;
     margin-top: 22px;
+
+    &:has(> p:nth-child(6)) {
+      gap: 5px;
+      margin-top: 14px;
+    }
+
+    &:has(> p:nth-child(7)) {
+      gap: 4px;
+      margin-top: 10px;
+
+      :is(.switch, .blank, .stepper) {
+        min-height: 40px;
+      }
+    }
   }
 
   p {
@@ -202,6 +239,10 @@
   @media (min-width: 769px) {
     border-radius: 16px;
     min-height: 52px;
+  }
+
+  @media (min-width: 1200px) and (max-height: 840px) {
+    min-height: 46px;
   }
 
   // The one to fill in now.

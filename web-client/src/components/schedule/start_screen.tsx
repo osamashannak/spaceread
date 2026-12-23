@@ -6,13 +6,16 @@ import Emoji from "./emoji.tsx";
 import Icon from "./icon.tsx";
 import MajorSheet from "./major_sheet.tsx";
 import PassedSheet from "./passed_sheet.tsx";
-import SinceSheet from "./since_sheet.tsx";
-import {describeCatalog} from "../../lib/schedule/catalogs.ts";
+import OptionSheet from "./option_sheet.tsx";
+import {CATALOG_YEARS, describeCatalog} from "../../lib/schedule/catalogs.ts";
 import {useClosing} from "./use_closing.ts";
 import {shortDegreeName} from "../../lib/schedule/colleges.ts";
 import {creditLoadNote} from "../../lib/schedule/eligibility.ts";
 import {plural} from "../../lib/schedule/format.ts";
+import {placeholdersOf} from "../../lib/schedule/open_courses.ts";
+import {nextQuestion, reachable, type Question} from "../../lib/schedule/questions.ts";
 import type {PlannerState} from "../../lib/schedule/storage.ts";
+import {minorsFor, studiedDegree, tracksOf} from "../../lib/schedule/tracks.ts";
 import type {DegreeCatalog} from "../../typed/degree.ts";
 
 const LOWEST = 3;
@@ -27,34 +30,41 @@ type StartScreenProps = {
     /** Whether there is a week for exactly these answers. */
     ready: boolean;
     onChange: (changes: Partial<PlannerState>) => void;
-    /** Changes the year, and says whether it had the same major. */
-    onSince: (year: number) => Promise<boolean>;
+    /** Changes the year, and says what to ask next. */
+    onSince: (year: number) => Promise<Question | null>;
     onBuild: () => void;
     onPick: () => void;
 };
 
 /** One sentence about the student, which says everything the planner needs to know. */
 export default function StartScreen({term, catalog, state, ready, onChange, onSince, onBuild, onPick}: StartScreenProps) {
-    const [open, setOpen] = useState<"major" | "since" | "passed" | null>(null);
+    const [open, setOpen] = useState<Question | null>(null);
     const [nudged, setNudged] = useState(0);
     const {closing, close} = useClosing(() => setOpen(null));
-    const {campus, since, passed, credits} = state;
-    const degree = catalog?.degrees.find(({id}) => id === state.degree);
+    const {campus, since, track, minor, passed, credits} = state;
+    const major = catalog?.degrees.find(({id}) => id === state.degree);
+    const degree = major && catalog && studiedDegree(major, catalog, state);
+    const tracks = major ? tracksOf(major) : [];
+    const minors = major && catalog ? minorsFor(major, catalog) : [];
     // Other years can have other courses, which stay ticked in case the year changes back.
-    const listed = new Set(degree?.groups.flatMap(({blocks}) => blocks.flatMap(({courses}) => courses)));
+    const listed = new Set(degree?.groups.flatMap(({blocks}) => blocks.flatMap((block) => [...block.courses, ...placeholdersOf(block)])));
     const finished = passed?.filter((tag) => listed.has(tag)).length;
     const load = creditLoadNote(credits);
 
+    const question = nextQuestion(state, major, catalog);
+    const ask = (wanted: Question) => setOpen(reachable(wanted, question));
+    const blank = (wanted: Question, answer: string | undefined, empty: string) => (
+        <button type="button" className={styles.blank} data-empty={answer === undefined} data-next={question === wanted} aria-haspopup="dialog" onClick={() => ask(wanted)}>
+            <span>{answer ?? empty}</span><Icon name="down" size={16}/>
+        </button>
+    );
+
     /** Goes on, or to the first blank that's still open. */
     const next = (go: () => void) => {
-        if (!campus) {
+        if (question === "campus") {
             setNudged(nudged + 1);
-        } else if (!since) {
-            setOpen("since");
-        } else if (!degree) {
-            setOpen("major");
-        } else if (!passed) {
-            setOpen("passed");
+        } else if (question) {
+            setOpen(question);
         } else {
             go();
         }
@@ -75,24 +85,11 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
                         </span>
                         student
                     </p>
-                    <p>
-                        since
-                        <button type="button" className={styles.blank} data-empty={!since} data-next={Boolean(campus) && !since} aria-haspopup="dialog" onClick={() => setOpen("since")}>
-                            {since ? describeCatalog(since) : "which year"}<Icon name="down" size={16}/>
-                        </button>
-                    </p>
-                    <p>
-                        studying
-                        <button type="button" className={styles.blank} data-empty={!degree} data-next={Boolean(campus && since) && !degree} aria-haspopup="dialog" onClick={() => setOpen(since ? "major" : "since")}>
-                            {degree ? shortDegreeName(degree.name) : "your major"}<Icon name="down" size={16}/>
-                        </button>
-                    </p>
-                    <p>
-                        I've finished
-                        <button type="button" className={styles.blank} data-empty={!passed} data-next={Boolean(campus && degree && since) && !passed} aria-haspopup="dialog" onClick={() => setOpen(!since ? "since" : degree ? "passed" : "major")}>
-                            {!passed ? "these courses" : finished ? plural(finished, "course") : "nothing yet"}<Icon name="down" size={16}/>
-                        </button>
-                    </p>
+                    <p>since {blank("since", since ? describeCatalog(since) : undefined, "which year")}</p>
+                    <p>studying {blank("major", major && shortDegreeName(major.name), "your major")}</p>
+                    {tracks.length > 0 && <p>specializing in {blank("track", track === "" ? "not decided yet" : track ?? undefined, "which part")}</p>}
+                    {minors.length > 0 && <p>with a minor in {blank("minor", minor === "" ? "not decided yet" : minor ?? undefined, "which subject")}</p>}
+                    <p>I've finished {blank("passed", finished === undefined ? undefined : finished ? plural(finished, "course") : "nothing yet", "these courses")}</p>
                     <p>
                         and want to register
                         <span className={styles.stepper}>
@@ -120,27 +117,39 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
                 <a href="https://instagram.com/uaeu.space" target="_blank" rel="noreferrer">Instagram</a> · <Link to="/terms-of-service">Terms</Link> · <Link to="/privacy">Privacy</Link>
             </div>
 
+            {open === "since" && (
+                <OptionSheet title="When did you join UAEU?" picked={since} closing={closing} onClose={close}
+                             options={CATALOG_YEARS.map((year, i) => ({value: year, label: `${describeCatalog(year)}${i === CATALOG_YEARS.length - 1 ? " or earlier" : ""}`}))}
+                             onPick={async (year) => setOpen(await onSince(year))}/>
+            )}
             {open === "major" && catalog && (
-                <MajorSheet degrees={catalog.degrees} degree={degree} closing={closing} onClose={close}
-                            onPick={({id}) => {
-                                if (id === state.degree) {
+                <MajorSheet degrees={catalog.degrees} degree={major} closing={closing} onClose={close}
+                            onPick={(picked) => {
+                                if (picked.id === state.degree) {
                                     close();
                                 } else {
                                     // Another degree has other courses to tick, so that's the next question.
-                                    onChange({degree: id, passed: null});
-                                    setOpen("passed");
+                                    const changes = {degree: picked.id, track: null, minor: null, passed: null};
+                                    onChange(changes);
+                                    setOpen(nextQuestion({...state, ...changes}, picked, catalog));
                                 }
                             }}/>
             )}
-            {open === "since" && (
-                <SinceSheet since={since} closing={closing} onClose={close} onPick={async (year) => {
-                    if (year === since) {
-                        close();
-                    } else {
-                        const found = await onSince(year);
-                        setOpen(!found ? "major" : passed ? null : "passed");
-                    }
-                }}/>
+            {open === "track" && (
+                <OptionSheet title="Which concentration?" picked={track} closing={closing} onClose={close}
+                             options={[...tracks.map(({name}) => ({value: name, label: name})), {value: "", label: "I haven't decided yet"}]}
+                             onPick={(name) => {
+                                 onChange({track: name});
+                                 setOpen(nextQuestion({...state, track: name}, major, catalog));
+                             }}/>
+            )}
+            {open === "minor" && (
+                <OptionSheet title="Which minor?" picked={minor} closing={closing} onClose={close}
+                             options={[{value: "", label: "I haven't decided yet"}, ...minors.map(({name}) => ({value: name, label: name}))]}
+                             onPick={(name) => {
+                                 onChange({minor: name});
+                                 setOpen(nextQuestion({...state, minor: name}, major, catalog));
+                             }}/>
             )}
             {open === "passed" && catalog && degree && (
                 <PassedSheet degree={degree} catalog={catalog} passed={passed} onChange={(courses) => onChange({passed: courses})} closing={closing} onClose={close}/>

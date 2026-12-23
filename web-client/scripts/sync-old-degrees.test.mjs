@@ -34,3 +34,18 @@ test('a degree without its total gets the hours of its lists, and the next one s
     ['Bachelor of Science in Chemistry', 3, ['CHEM111']], ['Bachelor of Science in Physics', 3, ['PHYS105']],
   ]);
 });
+
+test('the second minor can be free electives, and minors are listed when a degree needs one', () => {
+  const { degrees, minors } = read(
+    '      Minor in Tourism ........................ 185', '      Minor in Mechatronics .................. 190',
+    ...program('Arts in Geography', 60, 'Geography Major', 'Required Courses', `${HOURS}12)`, course('GEO110', 'Maps', 12),
+      'Minors (Req. CH:36)', 'Minor (1)', `${HOURS}18)`, '', 'Minor (2)', '(Students can either take Minor (2) or 18 credit hours from any free elective courses.)', `${HOURS}18)`,
+      'Free Electives', `${HOURS}12)`),
+    '                    Minor in Tourism', 'Description', 'The Minor in Tourism is an 18-credit hour program.', '',
+    'Degree Requirements:', 'Required Credit Hours: 18 hours', 'Tourism Requirements', 'Required Courses', `${HOURS}12)`, course('TOR101', 'Tourism', 12), 'Elective Courses', `${HOURS}6)`, course('TOR201', 'Hotels'), course('TOR202', 'Heritage'), course('TOR203', 'Museums'),
+    '                    Minor in Mechatronics', 'Description', 'Required Courses for EE Major', `${HOURS}18)`, course('MECH101', 'Robots', 18),
+  );
+  assert.deepEqual(degrees[0].groups.flatMap(({ blocks }) => blocks).slice(-2).map(({ title, hours }) => [title, hours]), [['Minor', 18], ['Free electives', 30]]);
+  // The other one depends on the student's major.
+  assert.deepEqual(minors.map(({ name, groups }) => [name, groups.flatMap(({ blocks }) => blocks.map(({ hours, courses }) => [hours, courses.length]))]), [['Tourism', [[12, 1], [6, 3]]]]);
+});

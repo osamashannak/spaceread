@@ -9,7 +9,10 @@ import PageMetadata from "../components/page_metadata.tsx";
 import {estimateYear, type College, type Student} from "../lib/schedule/eligibility.ts";
 import {NO_HISTORY, redo, remember, undo, type Week} from "../lib/schedule/history.ts";
 import {loadPlanner, savePlanner, type Answers, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
+import {withPlaceholders} from "../lib/schedule/open_courses.ts";
+import {nextQuestion} from "../lib/schedule/questions.ts";
 import {withFullTitles} from "../lib/schedule/titles.ts";
+import {minorsFor, studiedDegree, tracksOf} from "../lib/schedule/tracks.ts";
 import {CURRENT_CATALOG, findDegree, updateCodes, withoutInternships} from "../lib/schedule/catalogs.ts";
 import type {DegreeCatalog} from "../typed/degree.ts";
 import type {ScheduleCatalogAPI} from "../typed/schedule.ts";
@@ -17,8 +20,8 @@ import type {ScheduleCatalogAPI} from "../typed/schedule.ts";
 // Room for the courses next to the week.
 const WIDE_SCREEN = "(min-width: 1280px)";
 
-const sameAnswers = (built: Answers | null, {campus, degree, since, passed, credits}: PlannerState) =>
-    JSON.stringify([built?.campus, built?.degree, built?.since, built?.passed, built?.credits]) === JSON.stringify([campus, degree, since, passed, credits]);
+const sameAnswers = (built: Answers | null, {campus, degree, since, track, minor, passed, credits}: PlannerState) =>
+    JSON.stringify([built?.campus, built?.degree, built?.since, built?.track, built?.minor, built?.passed, built?.credits]) === JSON.stringify([campus, degree, since, track, minor, passed, credits]);
 
 /** Loads the classes, and the requirements for students who started in a year. */
 async function loadCatalogs(since: number | null) {
@@ -29,7 +32,8 @@ async function loadCatalogs(since: number | null) {
         return undefined;
     }
     const {degrees, offered} = updateCodes(earlier ?? current, current, classes);
-    return withoutInternships(degrees, current, withFullTitles(offered, {...current, courses: {...degrees.courses, ...current.courses}}));
+    const catalogs = withoutInternships(degrees, current, withFullTitles(offered, {...current, courses: {...degrees.courses, ...current.courses}}));
+    return {...catalogs, degrees: withPlaceholders(catalogs.degrees)};
 }
 
 export default function ScheduleMaker() {
@@ -113,16 +117,23 @@ export default function ScheduleMaker() {
         const loaded = await loadCatalogs(since);
         if (!loaded) {
             setFailed(true);
-            return true;
+            return null;
         }
-        const same = findDegree(latest.current.degree, loaded.degrees);
+        const {degree, track, minor, passed} = latest.current;
+        const same = findDegree(degree, loaded.degrees);
+        const keeps = track === "" || (same && tracksOf(same).some(({name}) => name === track));
+        const keepsMinor = minor === "" || (same && minorsFor(same, loaded.degrees).some(({name}) => name === minor));
+        const changes = {since, track: keeps ? track : null, minor: keepsMinor ? minor : null, passed: same ? passed : null};
         setDegrees(loaded.degrees);
         setOffered(loaded.offered);
-        update({since, degree: same?.id ?? null, ...(!same && {passed: null})});
-        return Boolean(same);
+        update({...changes, degree: same?.id ?? null});
+        return nextQuestion({...latest.current, ...changes}, same, loaded.degrees);
     };
 
-    const degree = degrees?.degrees.find(({id}) => id === state.degree);
+    const degree = useMemo(() => {
+        const major = degrees?.degrees.find(({id}) => id === state.degree);
+        return major && degrees && studiedDegree(major, degrees, {track: state.track, minor: state.minor});
+    }, [degrees, state.degree, state.track, state.minor]);
     const student = useMemo<Student>(() => ({
         campus: state.campus ?? undefined,
         college: degree?.college as College | undefined,
@@ -143,16 +154,16 @@ export default function ScheduleMaker() {
 
     /** Opens the week. What was picked before stays, as long as it still fits the answers. */
     const build = (next: "fill" | "pick") => {
-        const {campus, degree, since, passed, credits, built} = state;
+        const {campus, degree, since, track, minor, passed, credits, built} = state;
         // Other answers need other courses. Only more credits can go on top of what's there.
-        const starts = built?.campus !== campus || built?.degree !== degree || built?.since !== since
+        const starts = built?.campus !== campus || built?.degree !== degree || built?.since !== since || built?.track !== track || built?.minor !== minor
             || (next === "fill" && (credits < built.credits || JSON.stringify(passed) !== JSON.stringify(built.passed)));
         const selected = starts ? [] : state.selected.filter((tag) => !passed?.includes(tag));
         setOpening(ready ? null : next);
         if (!ready) {
             setHistory(NO_HISTORY);
         }
-        goTo("week", {selected, built: {campus, degree, since, passed, credits}, ...(!selected.length && {preferences: {}, registered: []})});
+        goTo("week", {selected, built: {campus, degree, since, track, minor, passed, credits}, ...(!selected.length && {preferences: {}, registered: []})});
     };
 
     return (

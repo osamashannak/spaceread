@@ -2,6 +2,7 @@ import type {Degree, DegreeBlock, DegreeCatalog} from "../../typed/degree.ts";
 import type {ScheduleCatalogAPI, ScheduleCourseAPI} from "../../typed/schedule.ts";
 import {describeYears, likelyRestriction, reservedCampus, type Student} from "./eligibility.ts";
 import {MOSTLY_REQUIRED, REMOVED_COURSES} from "./catalogs.ts";
+import {electivesFor, placeholdersOf, USUAL_HOURS} from "./open_courses.ts";
 import {corequisitesOf, missingPrerequisites} from "./prerequisites.ts";
 
 export interface OfferedCourse {
@@ -69,7 +70,6 @@ const ORDER: NeedSection["kind"][] = ["required", "general", "choice", "track", 
 /** Lists what a student still needs for their degree, limited to what they can take this term. */
 export function remainingNeeds({degree, catalog, offered, student, passed, taking = []}: NeedsRequest): NeedSection[] {
     const offeredByTag = new Map(offered.courses.map((course) => [course.tag, course]));
-    const done = new Set([...(passed ?? []), ...taking]);
     const listed = new Set<string>();
     const sections = new Map<string, NeedSection>();
     const hoursOf = (tag: string) => catalog.courses[tag]?.[1] ?? 0;
@@ -81,20 +81,26 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
         ...(oneSubject ? courses.filter((other) => subjectOf(other) !== subjectOf(tag)) : []),
     ];
 
-    const groups = degree.groups.map((group) => {
+    /** What is left of every list, after these courses. */
+    const progress = (done: ReadonlySet<string>) => degree.groups.map((group) => {
         const shared = group.hours !== undefined;
         const general = group.title === "General Education";
         const blocks = group.blocks.map((block) => {
             const either = eitherIn(block);
-            // Only one of two alternatives counts, even when both were passed.
-            const earned = block.courses.filter((tag, i) => done.has(tag) && !either(tag).some((other) => done.has(other) && block.courses.indexOf(other) < i))
-                .reduce((sum, tag) => sum + hoursOf(tag), 0);
-            const total = block.courses.reduce((sum, tag) => sum + hoursOf(tag), 0);
+            const sum = (tags: string[]) => tags.reduce((total, tag) => total + hoursOf(tag), 0);
+            const passedHere = block.courses.filter((tag) => done.has(tag));
+            const bySubject = passedHere.map((tag) => passedHere.filter((other) => subjectOf(other) === subjectOf(tag)));
+            // Another language is no reason to start over with the first.
+            const counted = block.oneSubject ? bySubject.reduce((most, tags) => sum(tags) > sum(most) ? tags : most, [])
+                // Only one of two alternatives counts, even when both were passed.
+                : passedHere.filter((tag) => !either(tag).some((other) => done.has(other) && block.courses.indexOf(other) < block.courses.indexOf(tag)));
+            const ticked = placeholdersOf(block).filter((tag) => done.has(tag)).length * USUAL_HOURS;
             const removed = block.courses.length > 0 && block.courses.every((tag) => REMOVED_COURSES.has(tag));
-            const left = removed ? 0 : Math.max(0, block.hours - earned);
-            const options = block.courses.filter((tag) => !done.has(tag) && !either(tag).some((other) => done.has(other)));
+            const left = removed ? 0 : Math.max(0, block.hours - sum(counted) - ticked);
+            const options = block.courses.filter((tag) => !done.has(tag)
+                && (block.oneSubject && counted.length ? subjectOf(tag) === subjectOf(counted[0]) : !either(tag).some((other) => done.has(other))));
             const one = oneIsEnough(options, left, catalog);
-            const all = options.length > 0 && (block.hours >= total * MOSTLY_REQUIRED || (one && general && !shared && options.length <= FEW_OPTIONS));
+            const all = options.length > 0 && (block.hours >= sum(block.courses) * MOSTLY_REQUIRED || (one && general && !shared && options.length <= FEW_OPTIONS));
             return {...block, left, options, either, one, all};
         });
         // Several lists can share fewer hours than they add up to.
@@ -102,6 +108,12 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
         const earned = blocks.reduce((sum, block) => sum + block.hours - block.left, 0);
         return {...group, blocks, shared, general, left: shared ? Math.max(0, group.hours! - earned) : left};
     });
+
+    const groups = progress(new Set([...(passed ?? []), ...taking]));
+    // What can still count for something else isn't a free elective yet.
+    const undecided = new Set(progress(passed ?? new Set()).filter(({left}) => left > 0)
+        .flatMap(({blocks}) => blocks.filter(({left}) => left > 0).flatMap(({options}) => options)));
+    const electives = electivesFor(degree, catalog).filter((tag) => !passed?.has(tag) && !undecided.has(tag));
 
     for (const group of groups) {
         const {general} = group;
@@ -111,6 +123,23 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
                 continue;
             }
             const free = block.courses.length === 0;
+            if (free && block.title === "Free electives") {
+                const courses = electives.flatMap((tag) => {
+                    const course = offeredByTag.get(tag);
+                    const described = course && describeOffered(course, offered, student, passed);
+                    return described && isReadyFor(described) ? described : [];
+                });
+                const left = block.left - courses.filter(({tag}) => taking.includes(tag)).reduce((sum, {creditHours}) => sum + creditHours, 0);
+                const options = courses.filter(({tag}) => !taking.includes(tag));
+                const one = left <= USUAL_HOURS;
+                if (left > 0) {
+                    sections.set(block.title, {
+                        kind: "free", title: block.title, hoursLeft: left, all: false, notOffered: [], retired: [],
+                        courses: options.map((course) => ({...course, either: one ? options.filter((other) => other !== course).map(({tag}) => tag) : []})),
+                    });
+                }
+                continue;
+            }
             const all = block.all && !group.shared;
             const kind = free ? "free" : group.track ? "track" : general ? "general" : all ? "required" : "choice";
             const title = free ? block.title
@@ -152,7 +181,9 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
     const result = Array.from(sections.values());
     const available = new Set(result.flatMap(({courses}) => courses.map(({tag}) => tag)));
     for (const section of result) {
-        section.courses = section.courses.map((course) => ({...course, either: course.either.filter((tag) => available.has(tag))})).sort(compareCourses);
+        section.courses = section.courses.map((course) => ({...course, either: course.either.filter((tag) => available.has(tag))}))
+            // Free electives already start with the most common ones.
+            .sort(section.kind === "free" ? (a, b) => Number(b.open) - Number(a.open) : compareCourses);
     }
     return result.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
@@ -244,8 +275,8 @@ export function wholeArea(group: OfferedCourse[], needs: NeedSection[], selected
         return group;
     }
     const area = [first.tag, ...first.either];
-    const others = needs.flatMap(({courses}) => courses).filter(({tag, missing}) =>
-        first.either.includes(tag) && !group.some((course) => course.tag === tag)
+    const others = needs.flatMap(({courses}) => courses).filter(({tag, list, missing}) =>
+        list === first.list && first.either.includes(tag) && !group.some((course) => course.tag === tag)
         && (selected.includes(tag) || !missing.flat().some((earlier) => area.includes(earlier))));
     return [...group, ...others];
 }
@@ -268,12 +299,14 @@ export const isTooEarly = (tag: string, passed: ReadonlySet<string> | null): boo
 
 /**
  * Orders the courses to suggest: two for the major, then one for general
- * education, and so on. Courses that are too early come last, and
- * concentrations are left for the student to pick from.
+ * education, and so on. Free electives come after those, and courses that are too
+ * early come last. Nothing comes from a concentration until there is a choice.
  */
 export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string> | null, taking: string[] = []): OfferedCourse[] {
     // Alternatives for when the first one doesn't fit.
     const spare: OfferedCourse[] = [];
+    // Projects and capstones, for students who already take courses at that level.
+    const last: OfferedCourse[] = [];
     const ready = (kind: NeedSection["kind"]) => needs
         .filter((section) => section.kind === kind)
         .flatMap((section) => {
@@ -281,7 +314,13 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
             const counted = new Set<string>();
             let hoursLeft = section.hoursLeft;
             return section.courses.filter((course) => {
-                if (!canTakeNow(course) || !course.creditHours || SPECIAL.test(course.title)) {
+                if (!canTakeNow(course) || !course.creditHours) {
+                    return false;
+                }
+                if (SPECIAL.test(course.title)) {
+                    if (passed && Array.from(passed, courseLevel).includes(courseLevel(course.tag))) {
+                        last.push(course);
+                    }
                     return false;
                 }
                 if (course.either.some((other) => counted.has(other))) {
@@ -308,8 +347,9 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
         order.push(...major.splice(0, 2), ...general.splice(0, 1));
     }
     const tooEarly = (course: OfferedCourse) => isTooEarly(course.tag, passed);
-    order.push(...spare);
-    const sorted = [...order.filter((course) => !tooEarly(course)), ...order.filter(tooEarly)];
+    order.push(...spare.splice(0));
+    const free = [...ready("free"), ...spare];
+    const sorted = [...order.filter((course) => !tooEarly(course)), ...last, ...free, ...order.filter(tooEarly)];
 
     // A lab comes right after its lecture, or not at all.
     const labsOf = (lecture: string) => sorted.filter((course) => isLabOf(course, lecture) && !ordered.has(course));
@@ -346,7 +386,7 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
 export const needEachOther = (a: Pick<OfferedCourse, "tag" | "together">, b: Pick<OfferedCourse, "tag" | "together">) =>
     a.together.includes(b.tag) && b.together.includes(a.tag);
 
-// Students arrange these with their department, and some take a whole semester.
+// Meant for the end of a degree, and students often arrange them with their department.
 const SPECIAL = /internship|training|practicum|field experience|project|thesis|capstone|independent study/i;
 
 /** Whether it's the lab of a lecture that has its own course code. */

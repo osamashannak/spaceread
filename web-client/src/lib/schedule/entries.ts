@@ -1,5 +1,6 @@
 import {plural} from "./format.ts";
 import {groupChoices, isReadyFor, wholeArea, type NeedSection, type OfferedCourse} from "./needs.ts";
+import {USUAL_HOURS} from "./open_courses.ts";
 
 /** One line of the course list: a course, or a choice that opens. */
 export interface Entry {
@@ -26,7 +27,7 @@ export interface CourseList {
 }
 
 const LISTS: {title: string; kinds: NeedSection["kind"][]}[] = [
-    {title: "Your major", kinds: ["required", "choice", "track"]},
+    {title: "Your major", kinds: ["required", "choice", "track", "free"]},
     {title: "General education", kinds: ["general"]},
 ];
 
@@ -58,6 +59,12 @@ export function courseLists(needs: NeedSection[], selected: string[]): CourseLis
         // Students only have one of these, so they don't each need a line.
         const tracks = sections.filter(({kind}) => kind === "track");
         add({title: "Concentrations", label: "Open yours", several: true, courses: tracks.flatMap((section) => section.courses.map((course) => ({...course, list: section.title})))});
+
+        const free = sections.find(({kind, courses}) => kind === "free" && courses.length);
+        if (free) {
+            const number = Math.ceil(free.hoursLeft / USUAL_HOURS);
+            add({title: free.title, label: `Choose ${number === 1 ? "one" : number}`, several: number > 1, courses: free.courses});
+        }
 
         const areas = sections.find(({kind, all}) => kind === "general" && !all);
         const needed = areas && amount(areas.hoursLeft, areas.courses);

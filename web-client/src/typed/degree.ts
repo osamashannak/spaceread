@@ -3,16 +3,21 @@ export interface DegreeCatalog {
     /** Title and credit hours of every course a degree mentions. */
     courses: Record<string, [title: string, creditHours: number]>;
     degrees: Degree[];
+    /** Only in the catalogs with a degree that needs one. */
+    minors?: Minor[];
     /** Courses of an earlier catalog that nothing current has replaced, as far as we know. */
     retired?: string[];
 }
 
-export interface Degree {
+export interface Minor {
     id: string;
     name: string;
-    college: string;
     credits: number;
     groups: DegreeGroup[];
+}
+
+export interface Degree extends Minor {
+    college: string;
     /** Courses in the lists where any one is enough, such as either of two sciences. */
     either?: string[][];
 }
