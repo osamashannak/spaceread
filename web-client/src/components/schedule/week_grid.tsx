@@ -120,7 +120,7 @@ function ClassBlock({block: {choice, slot, color}, title, column, firstHour, lea
         } as CSSProperties}>
             <button type="button" data-color={color} disabled={leaving} onClick={onSelect}
                     className={`${styles.card} ${colors.course} ${slot.onCampus ? "" : styles.online}`}
-                    aria-label={[title, `${DAY_NAMES[day]} ${formatTime(start)} to ${formatTime(end)}`, place].filter(Boolean).join(", ")}>
+                    aria-label={[title, choice.course, `${DAY_NAMES[day]} ${formatTime(start)} to ${formatTime(end)}`, place].filter(Boolean).join(", ")}>
                 <strong className={styles.code}>{choice.course}</strong>
                 <strong className={styles.title}>{title}</strong>
                 <span>{clock(start)} <span className={styles.end}>to {clock(end)}</span></span>

@@ -73,6 +73,8 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
     const [adding, setAdding] = useState(opening === "pick" || (!opening && !selected.length));
     // Courses the student swapped away, so they don't come right back.
     const swappedAway = useRef(new Set<string>());
+    const panelRef = useRef<HTMLElement>(null);
+    const addRef = useRef<HTMLButtonElement>(null);
     const latest = useRef(selected);
     latest.current = selected;
 
@@ -268,16 +270,29 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         return !selected.length ? null : isRough(preferences) && (plan?.total ?? 0) > 1 ? "improve" : "register";
     };
 
+    /** Opens or closes the list next to the week, and takes the keyboard along. */
+    const showList = (show: boolean) => {
+        const inList = panelRef.current?.contains(document.activeElement);
+        const byKeyboard = document.activeElement?.matches(":focus-visible");
+        setAdding(show);
+        if (wide && show && byKeyboard) {
+            // It can't have focus until it's visible.
+            requestAnimationFrame(() => panelRef.current?.querySelector("input")?.focus());
+        } else if (wide && !show && inList) {
+            addRef.current?.focus();
+        }
+    };
+
     const major = shortDegreeName(degree.name);
     const picker = (
         <CoursePicker term={term} offered={offered} student={student} passed={passed} needs={needs} selected={selected} colorOf={colorOf}
-                      notice={notice} onToggle={toggle} onClose={wide ? () => setAdding(false) : closeSheet}/>
+                      notice={notice} onToggle={toggle} onClose={wide ? () => showList(false) : closeSheet}/>
     );
 
     return (
         <section className={styles.week} aria-label="Your week" aria-busy={waiting || filling} data-adding={adding && wide}>
             {wide && (
-                <aside className={styles.panel} aria-label="Add a course" inert={!adding}>
+                <aside ref={panelRef} className={styles.panel} aria-label="Add a course" inert={!adding} onKeyDown={(event) => event.key === "Escape" && showList(false)}>
                     <div>{picker}</div>
                 </aside>
             )}
@@ -318,9 +333,9 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
                         )}
                     </>
                 )}
-                <Dock selected={selected} colorOf={colorOf} adding={adding} filling={filling}
+                <Dock addRef={addRef} selected={selected} colorOf={colorOf} adding={adding} filling={filling}
                       left={credits - hoursOf(selected)} action={nextStep()}
-                      onAdd={() => setAdding(!adding)} onRemove={toggle} onFill={() => fill()}
+                      onAdd={() => showList(!adding)} onRemove={toggle} onFill={() => fill()}
                       onImprove={() => adjust({...preferences, avoidEarly: true, bestProfessors: true, fewerDays: true, shortGaps: true})}
                       onRegister={() => setRegistering(true)}/>
             </div>

@@ -1,9 +1,11 @@
+import type {Ref} from "react";
 import styles from "../../styles/components/schedule/dock.module.scss";
 import colors from "../../styles/components/schedule/colors.module.scss";
 import Emoji from "./emoji.tsx";
 import Icon from "./icon.tsx";
 
 type DockProps = {
+    addRef: Ref<HTMLButtonElement>;
     selected: string[];
     colorOf: Record<string, number>;
     /** Whether courses are being added right now. */
@@ -21,11 +23,11 @@ type DockProps = {
 };
 
 /** The courses in the week, always at hand, with the next thing to do. */
-export default function Dock({selected, colorOf, adding, filling, left, action, onAdd, onRemove, onFill, onImprove, onRegister}: DockProps) {
+export default function Dock({addRef, selected, colorOf, adding, filling, left, action, onAdd, onRemove, onFill, onImprove, onRegister}: DockProps) {
     return (
         <div className={styles.dock}>
             <div className={styles.courses}>
-                <button type="button" className={styles.add} aria-expanded={adding} onClick={onAdd}><Icon name="plus"/>Add</button>
+                <button ref={addRef} type="button" className={styles.add} aria-expanded={adding} onClick={onAdd}><Icon name="plus"/>Add</button>
                 <ul aria-label="Your courses">
                     {selected.map((tag) => (
                         <li key={tag}>

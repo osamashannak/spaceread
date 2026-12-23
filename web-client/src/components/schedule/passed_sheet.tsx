@@ -48,26 +48,26 @@ export default function PassedSheet({degree, catalog, passed, onChange, closing,
                         options.includes(tag) && options.some((other) => done.has(other) || courses.slice(0, i).includes(other))));
                     const all = count === needed.length;
                     return (
-                        <details key={title} className={styles.group}>
-                            <summary>
-                                <Icon name="chevron"/>{title}
-                                {!optional && (
-                                    <button type="button" className={styles.tickAll} role="checkbox" aria-checked={all || (count > 0 && "mixed")}
-                                            aria-label={`All ${title}`} onClick={() => toggle(all ? courses : needed, !all)}>
-                                        <span className={styles.mark}><Icon name={all || !count ? "check" : "minus"}/></span>
-                                    </button>
-                                )}
-                            </summary>
-                            <div className={styles.options}>
-                                {courses.map((tag) => (
-                                    <button key={tag} type="button" className={styles.option} aria-pressed={done.has(tag)}
-                                            onClick={() => toggle([tag], !done.has(tag))}>
-                                        <span className={styles.mark}><Icon name="check" size={14}/></span>
-                                        <span>{catalog.courses[tag][0] || tag} {!isPlaceholder(tag) && <small>{tag}</small>}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        </details>
+                        <div key={title} className={styles.group}>
+                            {!optional && (
+                                <button type="button" className={styles.tickAll} role="checkbox" aria-checked={all || (count > 0 && "mixed")}
+                                        aria-label={`All ${title}`} onClick={() => toggle(all ? courses : needed, !all)}>
+                                    <span className={styles.mark}><Icon name={all || !count ? "check" : "minus"}/></span>
+                                </button>
+                            )}
+                            <details>
+                                <summary><Icon name="chevron"/>{title}</summary>
+                                <div className={styles.options}>
+                                    {courses.map((tag) => (
+                                        <button key={tag} type="button" className={styles.option} aria-pressed={done.has(tag)}
+                                                onClick={() => toggle([tag], !done.has(tag))}>
+                                            <span className={styles.mark}><Icon name="check" size={14}/></span>
+                                            <span>{catalog.courses[tag][0] || tag} {!isPlaceholder(tag) && <small>{tag}</small>}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </details>
+                        </div>
                     );
                 })}
             </div>

@@ -60,7 +60,7 @@ $edge: 4px;
 
     // Still says why when tapped.
     &[data-possible="false"]:not([aria-pressed="true"]) {
-      background-color: var(--hover);
+      background-color: var(--soft);
       box-shadow: none;
       color: var(--muted);
       text-decoration: line-through;

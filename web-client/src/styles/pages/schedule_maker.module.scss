@@ -134,8 +134,9 @@
 
   h1 {
     color: #ffcb2e;
-    font-size: 15px;
+    font-size: 19px;
     font-weight: 800;
+    letter-spacing: -0.01em;
   }
 
   h2 {
@@ -390,7 +391,7 @@
 }
 
 .about {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 12px;
   line-height: 1.6;
   margin-top: auto;
@@ -681,6 +682,8 @@
 
   [data-adding="true"] > & > div {
     opacity: 1;
+    // Visible right away, so it can take the focus.
+    transition: opacity 0.12s ease;
     visibility: visible;
   }
 
@@ -875,6 +878,8 @@
 }
 
 .group {
+  position: relative;
+
   & + & {
     border-top: 1px solid var(--soft);
   }
@@ -900,26 +905,24 @@
     }
   }
 
-  .tickAll {
-    margin-left: auto;
-  }
-
-  &[open] > summary > svg {
+  [open] > summary > svg {
     transform: rotate(90deg);
   }
 
-  > .options {
+  .options {
     padding: 2px 0 18px;
   }
 }
 
-// Easy to hit, with the mark in the middle.
+// Easy to hit, with the mark in the middle. On the line of the title, which opens the group.
 .tickAll {
   background: none;
   border: 0;
   border-radius: 50%;
-  margin-right: -8px;
   padding: 8px;
+  position: absolute;
+  right: -8px;
+  top: 7px;
 
   .mark {
     height: 28px;

@@ -23,12 +23,19 @@ export default function Sheet({title, bare, subtitle, className = "", color, clo
 
     useEffect(() => {
         const dialog = ref.current;
+        const opener = document.activeElement;
         if (typeof dialog?.showModal === "function") {
             dialog.showModal();
         } else {
             dialog?.setAttribute("open", "");
         }
-        return () => dialog?.close?.();
+        return () => {
+            dialog?.close?.();
+            // Back to where the student was, which is usually what opened it.
+            if (opener instanceof HTMLElement && opener.isConnected) {
+                opener.focus({preventScroll: true});
+            }
+        };
     }, []);
 
     return (
