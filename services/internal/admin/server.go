@@ -12,13 +12,15 @@ type Server struct {
 	db                *database.AdminDB
 	gateway           *gateway.Gateway
 	courseFileStorage CourseFileStorage
+	previewStorage    ObjectReader
 }
 
-func NewServer(db *database.AdminDB, gatewayClient *gateway.Gateway, courseFileStorage CourseFileStorage) (*Server, error) {
+func NewServer(db *database.AdminDB, gatewayClient *gateway.Gateway, courseFileStorage CourseFileStorage, previewStorage ObjectReader) (*Server, error) {
 	return &Server{
 		db:                db,
 		gateway:           gatewayClient,
 		courseFileStorage: courseFileStorage,
+		previewStorage:    previewStorage,
 	}, nil
 }
 
@@ -53,6 +55,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /course-files", s.gateway.RequireAdmin(s.ListCourseFiles()))
 	mux.Handle("GET /course-files/{fileID}", s.gateway.RequireAdmin(s.GetCourseFile()))
 	mux.Handle("GET /course-files/{fileID}/content", s.gateway.RequireAdmin(s.GetCourseFileContent()))
+	mux.Handle("GET /course-files/{fileID}/preview", s.gateway.RequireAdmin(s.GetCourseFilePreview()))
 	mux.Handle("GET /course-files/{fileID}/link", s.gateway.RequireAdmin(s.GetCourseFileLink()))
 	mux.Handle("GET /review-replies/{replyID}", s.gateway.RequireAdmin(s.GetReviewReply()))
 	mux.Handle("GET /sessions/{sessionID}", s.gateway.RequireAdmin(s.GetSessionDetail()))

@@ -169,7 +169,7 @@
 }
 
 .dialog :is(button, a):focus-visible {
-  outline: 2px solid #049ae5;
+  outline: 2px solid var(--color-brand);
   outline-offset: 3px;
 }
 

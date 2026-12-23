@@ -1,6 +1,11 @@
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
+    <!-- Fetched right away, so the page can be drawn in its own font from the start. See src/lib/fonts.ts. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-regular.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-500.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-700.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-800.woff2"/>
     <style>
         @font-face {
             font-display: swap;
@@ -40,46 +45,53 @@
             margin: 0;
         }
 
-        .loading-screen {
+        html[data-theme="dark"] {
+            background: #1f262e;
+        }
+
+        /* The top bar on its own, for when the code takes a while. It sits exactly where the real one will.
+           Not drawn right away: until something is, browsers keep showing the previous page, so a normal
+           refresh goes straight from the old page to the new one. */
+        .starting {
+            animation: start-showing 0s 0.4s forwards;
+            align-items: center;
+            color: var(--color-brand);
+            display: flex;
+            font-size: 26px;
+            font-weight: 800;
+            gap: 10px;
+            left: 0;
+            letter-spacing: -0.03em;
+            padding: calc(12px + 1rem) 0 0 1.8rem;
             position: fixed;
             top: 0;
-            right: 0;
-            bottom: 0;
-            left: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: stretch;
-
+            visibility: hidden;
         }
 
-        .loading-screen svg {
-            position: absolute;
-            top: 0;
-            right: 0;
-            left: 0;
-            bottom: 0;
-            margin: auto;
-
-            user-select: none;
-            -webkit-user-select: none;
-            -moz-user-select: none;
-
-            animation: pulse 2s infinite;
-        }
-
-        @keyframes pulse {
-            0% {
-                transform: scale(1);
+        @media (max-width: 768px) {
+            .starting {
+                border-bottom: 1px solid var(--color-border);
+                box-sizing: border-box;
+                font-size: 15px;
+                font-weight: 700;
+                gap: 8px;
+                height: calc(55px + env(safe-area-inset-top, 0px));
+                justify-content: center;
+                letter-spacing: -0.01em;
+                padding: env(safe-area-inset-top, 0px) 0 0;
+                width: 100%;
             }
-            50% {
-                transform: scale(1.1);
-            }
-            100% {
-                transform: scale(1);
+            .starting svg {
+                height: 25px;
+                width: 25px;
             }
         }
 
-
+        @keyframes start-showing {
+            to {
+                visibility: visible;
+            }
+        }
     </style>
 
     <link
@@ -101,6 +113,28 @@
     <meta name="description" content="Find professor reviews and ratings for UAE universities, and browse shared course materials on SpaceRead." data-rh="true"/>
 
     <meta name="theme-color" content="#ffffff"/>
+    <!-- Picks light or dark before anything is drawn, so dark mode never flashes white. See src/lib/theme.ts. -->
+    <script>
+        (function () {
+            var theme;
+            try { theme = localStorage.getItem("theme"); } catch (e) {}
+            if (theme !== "light" && theme !== "dark") {
+                theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            document.documentElement.setAttribute("data-theme", theme);
+            if (theme === "dark") {
+                document.querySelector('meta[name="theme-color"]').setAttribute("content", "#1f262e");
+            }
+        })();
+    </script>
+    <!-- On a refresh the fonts are in the browser's cache. Taking them out now has them ready when the code runs. -->
+    <script>
+        if (document.fonts && document.fonts.load) {
+            [400, 500, 600, 700].forEach(function (weight) {
+                document.fonts.load(weight + " 16px Montserrat").catch(function () {});
+            });
+        }
+    </script>
     <meta name="mobile-web-app-capable" content="yes">
 
     <meta name="apple-mobile-web-app-title" content="SpaceRead">
@@ -125,17 +159,15 @@
 </head>
 <body>
 <div id="root" style="width: 100%; display: flex">
-    <div class="loading-screen">
-
-        <svg width="192" height="192" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <div class="starting">
+        <svg width="34" height="34" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="96" cy="96" r="96" fill="#0599E5"/>
             <path d="M89.1191 141.493C79.9991 136.213 52.1591 119.701 50.7191 117.973C49.3751 116.533 48.6071 114.613 48.6071 109.813C48.6071 106.447 48.6071 105.013 48.6071 102.613C48.9911 102.613 55.5191 105.493 62.7191 108.373C69.3541 111.027 81.4391 116.053 81.4391 116.053C81.4391 116.053 72.3191 111.658 54.0791 100.213C29.5991 84.8526 25.2791 83.3816 29.5991 81.0126C44.4791 72.8526 42.5591 74.6271 60.3191 65.6526C91.9991 49.6442 93.7271 48.2766 95.8391 48.8526C95.8391 48.8526 95.8391 48.8526 162.559 81.4926C164.383 82.385 164.453 83.9054 163.519 84.3726C160.639 85.8126 163.519 84.3726 135.199 100.693C107.381 116.724 107.839 117.493 107.839 117.493C107.839 117.493 107.839 117.493 124.428 110.101C142.111 102.613 142.111 102.613 142.111 102.613C142.111 102.613 142.111 104.533 142.111 109.813C142.111 118.098 139.039 119.413 139.039 119.413C139.039 119.413 111.116 138.96 99.1991 142.933C97.7591 143.413 93.2646 143.893 89.1191 141.493Z"
                   fill="white"/>
             <path d="M146.239 117.973V101.077L153.919 97.8127C153.919 97.8127 153.919 106.069 153.919 116.053C153.919 126.133 153.919 133.333 153.919 134.293L150.079 131.893L146.239 134.293C146.239 134.293 146.239 134.293 146.239 117.973Z"
                   fill="white"/>
         </svg>
-
-
+        <span>SpaceRead</span>
     </div>
 </div>
 <script type="module" src="/src/main.tsx"></script>

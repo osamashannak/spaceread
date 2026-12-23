@@ -1,0 +1,70 @@
+// The professor's score, with a small chart of how the ratings are spread.
+.summary {
+  align-items: center;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-top: 28px;
+}
+
+.score {
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.recommend {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 18px;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
+.chart {
+  display: grid;
+  gap: 6px;
+}
+
+.row {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: grid;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 10px;
+  grid-template-columns: 8px minmax(0, 1fr);
+  line-height: 14px;
+}
+
+.track {
+  background-color: var(--color-fill);
+  border-radius: 9999px;
+  height: 6px;
+  overflow: hidden;
+}
+
+.bar {
+  background-color: var(--color-brand);
+  border-radius: inherit;
+  display: block;
+  height: 100%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    transform-origin: left;
+  }
+}
+
+@for $i from 2 through 5 {
+  .row:nth-child(#{$i}) .bar {
+    animation-delay: #{($i - 1) * 50}ms;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}

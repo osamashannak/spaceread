@@ -642,6 +642,28 @@ export type AdminCourseFileScan = {
     error?: string;
     sha256?: string;
     duplicate_count: number;
+    /** Identical uploads in the same course that are public or waiting for review. */
+    copy_count: number;
+    public_copy_count: number;
+    /** Missing until the preview job has handled the file. */
+    preview?: AdminCourseFilePreview;
+    /** Missing, or version 0, until every page has been checked. */
+    check?: AdminCourseFileCheck;
+};
+
+export type AdminCourseFileCheck = {
+    version: number;
+    pages: number;
+    warnings: { page?: number; category: string; score: number }[] | null;
+    more_warnings?: number;
+};
+
+export type AdminCourseFilePreview = {
+    status: "ready" | "failed";
+    /** A PDF copy is available from getAdminCourseFilePreview. */
+    converted: boolean;
+    hidden: { kind: string; page?: number; text?: string }[];
+    more_hidden?: number;
 };
 
 export type AdminCourseFileReport = {
@@ -1060,6 +1082,12 @@ export async function getAdminCourseFileContent(fileId: string) {
     return response.arrayBuffer();
 }
 
+/** The PDF copy of an Office file. */
+export async function getAdminCourseFilePreview(fileId: string) {
+    const response = await adminRequest(`/course-files/${encodeURIComponent(fileId)}/preview`);
+    return response.arrayBuffer();
+}
+
 export async function getAdminReviewReply(replyId: string, signal?: AbortSignal) {
     return adminFetch<AdminReviewReplyResponse>(`/review-replies/${encodeURIComponent(replyId)}`, {signal});
 }
@@ -1120,7 +1148,7 @@ export async function saveReviewNote(reviewId: string, body: { note: string }) {
 
 export async function setCourseFileVisibility(
     fileId: string,
-    body: { visible: boolean; reason_code?: string; note?: string },
+    body: { visible: boolean; reason_code?: string; note?: string; include_copies?: boolean },
 ) {
     return adminFetch<AdminCourseFileDecisionResponse>(`/course-files/${encodeURIComponent(fileId)}/visibility`, {
         method: "POST",

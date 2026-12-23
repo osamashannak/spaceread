@@ -1,25 +1,30 @@
 import {CourseAPI} from "../typed/course.ts";
-import {lazy, useEffect, useState} from "react";
-import {useParams} from "react-router-dom";
+import {useEffect, useState} from "react";
+import {useLocation, useParams} from "react-router-dom";
 import {getCourse} from "../api/course.ts";
 import Skeleton from "react-loading-skeleton";
 import styles from "../styles/pages/course.module.scss";
 import fileStyles from "../styles/components/course/file.module.scss";
 import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
+import {headingFromState} from "../lib/view_transition.ts";
 import {coursePageText} from "../lib/page_metadata_text.ts";
+import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
+import {savedPart, savePart} from "../lib/saved_page.ts";
+import FileSkeleton from "../components/skeletons/file.tsx";
+import TextSkeleton from "../components/skeletons/text.tsx";
+import FileUpload from "../components/course/file_upload.tsx";
+import File from "../components/course/file.tsx";
 
 
-const FileSkeleton = lazy(
-    async () => await import("../components/skeletons/file.tsx")
-);
-const FileUpload = lazy(
-    async () => await import("../components/course/file_upload.tsx")
-);
-const File = lazy(
-    async () => await import("../components/course/file.tsx")
-);
+// The least height a row of files takes up.
+const FILE_HEIGHT = 75;
 
+// The course as it was before a refresh.
+function savedCourse(tag: string) {
+    const course = savedPart<CourseAPI>("course");
+    return course?.tag.toLowerCase() === tag.toLowerCase() ? course : undefined;
+}
 
 export default function Course() {
     const [result, setResult] = useState<{
@@ -27,7 +32,11 @@ export default function Course() {
         course: CourseAPI | undefined | null;
     }>();
     const {tag} = useParams();
+    const heading = headingFromState(useLocation().state);
+    const rowsToKeepPlace = useRowsToKeepPlace(FILE_HEIGHT);
     const course = result && result.tag === tag ? result.course : undefined;
+
+    useEffect(() => savePart("course", () => course === undefined ? savedPart("course") : course), [course]);
 
     useEffect(() => {
         let active = true;
@@ -40,7 +49,8 @@ export default function Course() {
 
         getCourse(tag.toLowerCase()).then((course) => {
             if (active) {
-                setResult({tag, course});
+                // Without a connection, a refresh shows the files that were already here.
+                setResult({tag, course: course === undefined ? savedCourse(tag) : course});
             }
         });
 
@@ -50,24 +60,39 @@ export default function Course() {
     }, [tag]);
 
     if (course === undefined) {
+        const name = heading ?? (tag ? savedCourse(tag)?.name : undefined);
+
         return (
-            <div className={styles.coursePage}>
+            // Same key and same first elements as the loaded page below, so the heading stays put when the data arrives.
+            <div key={tag} className={styles.coursePage} data-loading>
                 <PageMetadata
                     title="UAEU Course Materials · SpaceRead"
                     description="Find notes, slides, videos, and files for courses at United Arab Emirates University (UAEU)."
                 />
                 <BackArrow text={"Course"}/>
-                <section className={styles.courseInfoHead} style={{width: "100%", borderBottom: 0}}>
+                <section className={styles.courseInfoHead}>
                     <h2 style={{width: "100px"}}><Skeleton/></h2>
-                    <h1 style={{width: "200px"}}><Skeleton/></h1>
+                    {heading
+                        ? <h1 className="gliding-heading">{heading}</h1>
+                        : <h1><TextSkeleton text={name} width={200}/></h1>}
                 </section>
 
-                <section className={styles.fileList}>
+                {/* A long name takes two lines, and would push this down. So it waits for the name, and nobody sees it move. */}
+                <section key={name ? "upload" : "upload-loading"}>
+                    {name ? <FileUpload courseTag={tag ?? ""}/> : <div className={styles.uploadSkeleton}>
+                        <Skeleton width={150} height={18}/>
+                        <div className={styles.uploadSkeletonBox}/>
+                        <Skeleton width={130} height={38} borderRadius={19}/>
+                    </div>}
+                </section>
+
+                <section key={name ? "files" : "files-loading"} className={styles.fileList}>
+                    <div className={styles.fileListHeader}>
+                        <h2>{name ? "Files" : <Skeleton width={60}/>}</h2>
+                        <span style={{width: "40px"}}><Skeleton/></span>
+                    </div>
                     <div className={styles.fileGrid}>
-                        <FileSkeleton/>
-                        <FileSkeleton/>
-                        <FileSkeleton/>
-                        <FileSkeleton/>
+                        {Array.from({length: Math.max(4, rowsToKeepPlace)}, (_, index) => <FileSkeleton key={index}/>)}
                     </div>
                 </section>
 
@@ -95,35 +120,33 @@ export default function Course() {
     const fileCount = course.files.length;
 
     return (
-        <>
+        <div key={tag} className={styles.coursePage}>
             <PageMetadata {...coursePageText(course)}/>
-            <div className={styles.coursePage}>
-                <BackArrow text={"Course"}/>
-                <section className={styles.courseInfoHead}>
-                    <h2>{course.tag}</h2>
-                    <h1>{course.name}</h1>
-                </section>
+            <BackArrow text={"Course"}/>
+            <section className={styles.courseInfoHead}>
+                <h2>{course.tag}</h2>
+                <h1 className="gliding-heading">{course.name}</h1>
+            </section>
 
-                <section>
-                    <FileUpload courseTag={course.tag}/>
-                </section>
+            <section key="upload">
+                <FileUpload courseTag={course.tag}/>
+            </section>
 
-                <section className={styles.fileList}>
-                    <div className={styles.fileListHeader}>
-                        <h2>Files</h2>
-                        <span>{fileCount} {fileCount === 1 ? "file" : "files"}</span>
+            <section key="files" className={styles.fileList}>
+                <div className={styles.fileListHeader}>
+                    <h2>Files</h2>
+                    <span>{fileCount} {fileCount === 1 ? "file" : "files"}</span>
+                </div>
+                {fileCount > 0 ? (
+                    <div className={styles.fileGrid}>
+                        {course.files.map((value, index) => (
+                            <File key={index} {...value}/>
+                        ))}
                     </div>
-                    {fileCount > 0 ? (
-                        <div className={styles.fileGrid}>
-                            {course.files.map((value, index) => (
-                                <File key={index} {...value}/>
-                            ))}
-                        </div>
-                    ) : <p className={fileStyles.emptyState}>{"No files yet."}</p>}
-                </section>
+                ) : <p className={fileStyles.emptyState}>{"No files yet."}</p>}
+            </section>
 
-            </div>
-        </>
+        </div>
     );
 }
 

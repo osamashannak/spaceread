@@ -1,36 +1,44 @@
 import einstein from "../assets/images/einstien.png";
-import {lazy, Suspense, useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import styles from "../styles/pages/professor.module.scss";
+import listStyles from "../styles/components/professor/review_list.module.scss";
 import {getProfessor} from "../api/professor.ts";
 import {useLocation, useParams} from "react-router-dom";
 import Skeleton from "react-loading-skeleton";
 import 'react-loading-skeleton/dist/skeleton.css'
 import {useDispatch, useSelector} from "react-redux";
-import {clearProfessor, selectProfessor, setProfessor} from "../redux/slice/professor_slice.ts";
+import {clearProfessor, savedProfessor, selectProfessor, setProfessor} from "../redux/slice/professor_slice.ts";
 import {ProfessorAPI, ProfessorHistory} from "../typed/professor.ts";
-import LoadingSuspense from "../components/loading_suspense.tsx";
 import ReviewSkeleton from "../components/skeletons/review.tsx";
+import TextSkeleton from "../components/skeletons/text.tsx";
 import DisabledReviewForm from "../components/professor/disabled_review_form.tsx";
 import BackArrow from "../components/backarrow.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
 import {professorPageText} from "../lib/page_metadata_text.ts";
-import {pluralize} from "../utils.tsx";
+import {headingFromState} from "../lib/view_transition.ts";
+import RatingSummary from "../components/professor/rating_summary.tsx";
+import {averageScore} from "../lib/review_filters.ts";
+import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
+import ReviewForm from "../components/professor/review_form.tsx";
+import ReviewSection from "../components/professor/review_section.tsx";
 
-const ReviewForm = lazy(async () => {
-    const [moduleExports] = await Promise.all([
-        await import("../components/professor/review_form.tsx"),
-        new Promise(resolve => setTimeout(resolve, 500))
-    ]);
-    return moduleExports;
-});
+// The least height a review takes up, with the gap below it.
+const REVIEW_HEIGHT = 165;
 
-const ReviewSection = lazy(async () => {
-    const [moduleExports] = await Promise.all([
-        await import("../components/professor/review_section.tsx"),
-        new Promise(resolve => setTimeout(resolve, 500))
-    ]);
-    return moduleExports;
-});
+// Shown until the reviews are ready, so the page fills in place.
+function ReviewSkeletons({count}: { count: number }) {
+    return (
+        <div className={listStyles.list} aria-hidden="true">
+            <div className={listStyles.heading}><h2><Skeleton width={120}/></h2></div>
+            <div className={listStyles.chips}>
+                <div className={listStyles.chipsSkeleton}><Skeleton height={36} borderRadius={10}/></div>
+            </div>
+            <div className={listStyles.reviews}>
+                {Array.from({length: count}, (_, index) => <ReviewSkeleton key={index}/>)}
+            </div>
+        </div>
+    );
+}
 
 function reviewIdFromHash(hash: string) {
     let value = hash.replace(/^#/, "").trim();
@@ -51,6 +59,7 @@ export default function Professor() {
     const dispatch = useDispatch();
     const professorState = useSelector(selectProfessor);
     const latestReq = useRef<symbol | null>(null);
+    const isFirstPage = useRef(true);
     const lastScrolledReviewTarget = useRef("");
     // The route email the API confirmed does not exist (404), so the page can be kept out of search results.
     const [missingEmail, setMissingEmail] = useState<string | null>(null);
@@ -58,6 +67,8 @@ export default function Professor() {
     const professor = professorState.professor as ProfessorAPI | undefined | null;
     const focusedReviewId = reviewIdFromHash(location.hash);
     const professorEmail = professor?.email ?? "";
+    const heading = headingFromState(location.state);
+    const rowsToKeepPlace = useRowsToKeepPlace(REVIEW_HEIGHT);
 
     useEffect(() => {
         if (!email) {
@@ -66,7 +77,9 @@ export default function Professor() {
         }
 
         const ac = new AbortController();
-        dispatch(clearProfessor());
+        // After a refresh, the chosen order and filter still apply to this professor.
+        const previous = isFirstPage.current ? savedProfessor(email) : null;
+        if (!previous) dispatch(clearProfessor());
 
         const reqToken = Symbol("professor");
         latestReq.current = reqToken;
@@ -75,12 +88,15 @@ export default function Professor() {
             try {
                 const data = await getProfessor(email.toLowerCase(), ac);
                 if (ac.signal.aborted || latestReq.current !== reqToken) return;
+                isFirstPage.current = false;
                 setMissingEmail(data === null ? email : null);
                 dispatch(setProfessor(data));
             } catch (err: any) {
                 if (err?.name === "AbortError" || ac.signal.aborted || latestReq.current !== reqToken) return;
+                isFirstPage.current = false;
                 setMissingEmail(null);
-                dispatch(setProfessor(null));
+                // Without a connection, a refresh shows the reviews that were already here.
+                dispatch(setProfessor(previous));
             }
         })();
 
@@ -149,44 +165,34 @@ export default function Professor() {
     const isStale = email && professor && professor.email.toLowerCase() !== email.toLowerCase();
 
     if (professor === undefined || isStale) {
+        // The loaded page below starts with the same elements under the same key, so the heading stays put
+        // when the data arrives. Replacing it would cut its glide short.
+        const known = email ? savedProfessor(email) : null;
+
         return (
 
-            <div className={styles.profPage}>
+            <div key={email} className={styles.profPage} data-loading>
                 <PageMetadata
                     title="Professor Reviews & Ratings · SpaceRead"
                     description="Read student reviews and ratings for professors at UAE universities on SpaceRead."
                 />
                 <BackArrow text={"Professor"} />
 
-                <section className={styles.profInfoHead} style={{borderBottom: "none"}}>
+                <section className={styles.professorHead}>
                     <div className={styles.profIdentity}>
                         <p className={styles.universityName} style={{width: "210px"}}><Skeleton/></p>
-                        <h1 style={{width: "150px"}}><Skeleton/></h1>
-                        <p className={styles.collegeName} style={{width: "130px"}}><Skeleton/></p>
+                        {heading
+                            ? <h1 className="gliding-heading">{heading}</h1>
+                            : <h1><TextSkeleton text={known?.name} width={150}/></h1>}
+                        <p className={styles.collegeName}><TextSkeleton text={known?.college} width={130}/></p>
                     </div>
 
-                    <div className={styles.profMetrics} aria-hidden="true">
-                        <div className={styles.ratingMetric}>
-                            <span className={styles.metricSkeleton} style={{width: "72px"}}><Skeleton/></span>
-                        </div>
-                        <span className={styles.metricDivider}/>
-                        <div className={styles.recommendationMetric}>
-                            <span className={styles.metricSkeleton} style={{width: "150px"}}><Skeleton/></span>
-                        </div>
-                    </div>
+                    <div className={styles.summarySkeleton}><Skeleton height={92} borderRadius={14}/></div>
                 </section>
 
                 <DisabledReviewForm/>
 
-                <div className={styles.commentsSection}>
-
-
-                    <ReviewSkeleton/>
-                    <ReviewSkeleton/>
-                    <ReviewSkeleton/>
-                    <ReviewSkeleton/>
-
-                </div>
+                <ReviewSkeletons count={Math.max(3, rowsToKeepPlace)}/>
 
             </div>
         );
@@ -216,84 +222,35 @@ export default function Professor() {
         );
     }
 
-    const recommendationCount = professor.reviews.length;
+    const {reviews} = professor;
     // The API's average doesn't include a review posted just now, which matters when it's the first one.
-    const averageScore = professor.score > 0 || recommendationCount === 0
-        ? professor.score
-        : professor.reviews.reduce((total, review) => total + review.score, 0) / recommendationCount;
-    const score = parseFloat(averageScore.toFixed(1));
-    const recommendCount = professor.reviews.reduce((count, review) => count + (review.positive ? 1 : 0), 0);
-    const recommendPercentage = recommendationCount > 0
-        ? Math.round((recommendCount / recommendationCount) * 100)
-        : 0;
-    const recommendationDescription =
-        `${recommendPercentage}% recommend, based on ${recommendationCount} ${pluralize(recommendationCount, "review")} from the last 2 years.`;
+    const score = professor.score > 0 || reviews.length === 0 ? professor.score : averageScore(reviews);
+
     return (
-        <>
+        <div key={email} className={styles.profPage}>
             <PageMetadata {...professorPageText(professor)}/>
-            <div className={styles.profPage}>
-                <BackArrow text={"Professor"} />
+            <BackArrow text={"Professor"} />
 
-                <section className={styles.profInfoHead}>
-                    <div className={styles.profIdentity}>
-                        <p className={styles.universityName}>{professor.university}</p>
-                        <h1>{professor.name}</h1>
-                        <p className={styles.collegeName}>{professor.college}</p>
-                    </div>
+            <section className={styles.professorHead}>
+                <div className={styles.profIdentity}>
+                    <p className={styles.universityName}>{professor.university}</p>
+                    <h1 className="gliding-heading">{professor.name}</h1>
+                    <p className={styles.collegeName}>{professor.college}</p>
+                </div>
 
-                    {recommendationCount > 0 && <div className={styles.profMetrics}>
-                        <div
-                            className={styles.ratingMetric}
-                            role="img"
-                            aria-label={score > 0 ? `${score} out of 5 overall rating.` : "No overall rating yet."}
-                        >
-                            <div className={styles.ratingValue} aria-hidden="true">
-                                <span className={styles.score}>{score > 0 ? score : "N/A"}</span>
-                                {score > 0 && <span className={styles.outOf}>/5</span>}
-                            </div>
-                            <span className={styles.metricCaption} aria-hidden="true">overall rating</span>
-                        </div>
+                {reviews.length > 0 && <RatingSummary score={score} reviews={reviews}/>}
+            </section>
 
-                        <span className={styles.metricDivider} aria-hidden="true"/>
+            <ReviewForm courses={professor.courses} courseOptions={professor.course_options}
+                        professorEmail={professor.email} canReview={!professor.reviewed}/>
 
-                        <div
-                            className={styles.recommendationMetric}
-                            role="img"
-                            aria-label={recommendationDescription}
-                            title={recommendationDescription}
-                        >
-                            <div className={styles.recommendationHeading} aria-hidden="true">
-                                <span className={styles.recommendationValue}>{recommendPercentage}%</span>
-                                <span className={styles.recommendationLabel}>recommend</span>
-                            </div>
-                            <div className={styles.recommendationBar} aria-hidden="true">
-                                <span
-                                    className={styles.recommendSegment}
-                                    style={{width: `${recommendPercentage}%`}}
-                                />
-                            </div>
-                            <span className={styles.metricCaption} aria-hidden="true">
-                                {recommendationCount} {pluralize(recommendationCount, "review")} from the last 2 years
-                            </span>
-                        </div>
-                    </div>}
+            <ReviewSection
+                professorReviews={reviews}
+                focusedReviewId={focusedReviewId}
+                relatedReviews={professor.similar_professors}
+                minVisible={rowsToKeepPlace}
+            />
 
-                </section>
-
-                <Suspense fallback={<DisabledReviewForm/>}>
-                    <ReviewForm courses={professor.courses} courseOptions={professor.course_options}
-                                professorEmail={professor.email} canReview={!professor.reviewed}/>
-                </Suspense>
-
-                <Suspense fallback={<LoadingSuspense height={"400px"}/>}>
-                    <ReviewSection
-                        professorReviews={professor.reviews}
-                        focusedReviewId={focusedReviewId}
-                        relatedReviews={professor.similar_professors}
-                    />
-                </Suspense>
-
-            </div>
-        </>
+        </div>
     );
 }

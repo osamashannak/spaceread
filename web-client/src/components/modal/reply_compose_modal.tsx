@@ -26,6 +26,7 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
 
     const [content, setContent] = useState<ReplyContent>({comment: "", gif: undefined});
     const commentRef = useRef<LexicalEditor | null | undefined>(null);
+    const modalRef = useRef<HTMLDivElement>(null);
     const gifSelectorRef = useRef<HTMLDivElement>(null);
     const [gifOpen, setGifOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -65,6 +66,18 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
         }
 
     }, []);
+
+    // Keyboard users continue inside this window, then return to the button that opened it.
+    useEffect(() => {
+        const opener = document.activeElement as HTMLElement | null;
+        return () => opener?.focus?.({preventScroll: true});
+    }, []);
+
+    const isReady = Boolean(name);
+
+    useEffect(() => {
+        if (isReady) modalRef.current?.focus({preventScroll: true});
+    }, [isReady]);
 
     useEffect(() => {
         getReplyName(props.reviewId).then((n) => {
@@ -173,7 +186,8 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
             e.stopPropagation();
             props.showReplyCompose(false);
         }}>
-            <div className={styles.replyFormModal} onClick={(e) => {
+            <div ref={modalRef} className={styles.replyFormModal} role="dialog" aria-modal="true" aria-label="Reply"
+                 tabIndex={-1} onClick={(e) => {
                 e.stopPropagation()
                 hideGifSelector();
             }}>

@@ -6,9 +6,19 @@ import styles from "./pdf_pages.module.scss";
 
 const worker = new PDFWorker({port: new PdfWorker() as never});
 
+const overviewPageWidth = 180;
+
+/** Something in the file that isn't drawn on its pages. */
+export type PdfNote = { kind: "comment" | "link"; page: number; text: string };
+
 type PdfPagesProps = {
     load: () => Promise<ArrayBuffer>;
     zoom: number;
+    /** Shows small versions of all pages, with one of them selected. */
+    overview: boolean;
+    selectedPage: number;
+    onOpenPage: (page: number) => void;
+    onNotes: (notes: PdfNote[]) => void;
     onError: (error: unknown) => void;
     onReady: (pageCount: number) => void;
 };
@@ -17,11 +27,11 @@ type PdfPagesProps = {
  * Draws a PDF as plain images. Scripts, links and forms in the file never run.
  * Render it with a key per file; it loads once.
  */
-export default function PdfPages({load, zoom, onError, onReady}: PdfPagesProps) {
+export default function PdfPages({load, zoom, overview, selectedPage, onOpenPage, onNotes, onError, onReady}: PdfPagesProps) {
     const rootRef = useRef<HTMLDivElement>(null);
-    const callbacks = useRef({load, onError, onReady});
+    const callbacks = useRef({load, onNotes, onError, onReady});
     const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
-    const [ratio, setRatio] = useState(1.4);
+    const [ratios, setRatios] = useState<number[]>([]);
     const [width, setWidth] = useState(0);
 
     useEffect(() => {
@@ -33,11 +43,14 @@ export default function PdfPages({load, zoom, onError, onReady}: PdfPagesProps) 
                 if (cancelled) return;
                 task = getDocument({data, worker, isEvalSupported: false, enableXfa: false});
                 const loaded = await task.promise;
-                const {width: pageWidth, height} = (await loaded.getPage(1)).getViewport({scale: 1});
+                // Knowing every page's shape first keeps pages from moving as they are drawn.
+                const shapes = await Promise.all(Array.from({length: loaded.numPages}, (_, index) => pageRatio(loaded, index + 1)));
                 if (cancelled) return;
-                setRatio(height / pageWidth);
+                setRatios(shapes);
                 setPdf(loaded);
                 callbacks.current.onReady(loaded.numPages);
+                const notes = await readNotes(loaded, () => cancelled).catch(() => []);
+                if (!cancelled) callbacks.current.onNotes(notes);
             } catch (error) {
                 if (!cancelled) callbacks.current.onError(error);
             }
@@ -56,21 +69,73 @@ export default function PdfPages({load, zoom, onError, onReady}: PdfPagesProps) 
         return () => observer.disconnect();
     }, []);
 
-    const pageWidth = Math.round(Math.min(width, 1000) * zoom);
+    const pageWidth = overview ? overviewPageWidth : Math.round(Math.min(width, 1000) * zoom);
     return (
-        <div className={styles.pages} ref={rootRef}>
+        <div className={overview ? styles.overview : styles.pages} ref={rootRef}>
             {pdf && pageWidth > 0 && Array.from({length: pdf.numPages}, (_, index) => (
-                <PdfPage key={index} defaultRatio={ratio} number={index + 1} pdf={pdf} width={pageWidth}/>
+                <PdfPage
+                    key={index}
+                    number={index + 1}
+                    pdf={pdf}
+                    ratio={ratios[index]}
+                    selected={overview && selectedPage === index + 1}
+                    width={pageWidth}
+                    onOpen={overview ? onOpenPage : undefined}
+                />
             ))}
         </div>
     );
 }
 
-function PdfPage({pdf, number, width, defaultRatio}: { pdf: PDFDocumentProxy; number: number; width: number; defaultRatio: number }) {
+async function pageRatio(pdf: PDFDocumentProxy, number: number) {
+    try {
+        const {width, height} = (await pdf.getPage(number)).getViewport({scale: 1});
+        return height / width;
+    } catch {
+        return 1.4; // The page itself will say that it can't be shown.
+    }
+}
+
+/** Lists comments, and the first link to each website. */
+async function readNotes(pdf: PDFDocumentProxy, cancelled: () => boolean) {
+    const notes: PdfNote[] = [];
+    const sites = new Set<string>();
+    for (let number = 1; number <= pdf.numPages && !cancelled(); number++) {
+        const page = await pdf.getPage(number);
+        for (const annotation of await page.getAnnotations()) {
+            const url: unknown = annotation.unsafeUrl ?? annotation.url;
+            if (typeof url === "string" && url) {
+                const site = siteName(url);
+                if (!sites.has(site)) notes.push({kind: "link", page: number, text: url});
+                sites.add(site);
+            } else if (!["Link", "Popup", "Widget", "FreeText"].includes(annotation.subtype)) {
+                const text = String(annotation.contentsObj?.str ?? "").trim();
+                if (text) notes.push({kind: "comment", page: number, text});
+            }
+        }
+    }
+    return notes;
+}
+
+function siteName(url: string) {
+    try {
+        return new URL(url).host || url;
+    } catch {
+        return url;
+    }
+}
+
+function PdfPage({pdf, number, width, ratio, selected, onOpen}: {
+    pdf: PDFDocumentProxy;
+    number: number;
+    width: number;
+    ratio: number;
+    selected: boolean;
+    onOpen?: (page: number) => void;
+}) {
     const pageRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [near, setNear] = useState(false);
-    const [ratio, setRatio] = useState(defaultRatio);
     const [failed, setFailed] = useState(false);
 
     // Long files only keep the pages around the visible one in memory.
@@ -95,7 +160,6 @@ function PdfPage({pdf, number, width, defaultRatio}: { pdf: PDFDocumentProxy; nu
                 const page = await pdf.getPage(number);
                 if (cancelled) return;
                 const base = page.getViewport({scale: 1});
-                setRatio(base.height / base.width);
                 const density = Math.min(window.devicePixelRatio || 1, 2);
                 const viewport = page.getViewport({scale: width / base.width * density});
                 canvas.width = Math.floor(viewport.width);
@@ -118,9 +182,16 @@ function PdfPage({pdf, number, width, defaultRatio}: { pdf: PDFDocumentProxy; nu
     }, [near, number, pdf, width]);
 
     return (
-        <div className={styles.page} ref={pageRef} style={{width, height: Math.round(width * ratio)}}>
+        <div
+            aria-current={selected || undefined}
+            className={styles.page}
+            data-page={number}
+            ref={pageRef}
+            style={{width, height: Math.round(width * ratio)}}
+            onClick={onOpen && (() => onOpen(number))}
+        >
             <canvas aria-label={`Page ${number} of ${pdf.numPages}`} ref={canvasRef} role="img"/>
-            {failed && <span className={styles.failed} role="alert">Page {number} could not be shown. Press O to open the file in a new tab.</span>}
+            {failed && <span className={styles.failed} role="alert">Page {number} could not be shown.</span>}
             <span aria-hidden="true" className={styles.number}>{number} / {pdf.numPages}</span>
         </div>
     );

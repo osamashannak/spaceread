@@ -1,0 +1,170 @@
+// One review. Reads top to bottom: which course, the verdict, the words, then what you can do with it.
+.card {
+  background-color: var(--color-surface-subtle);
+  border-radius: 18px;
+  padding: 20px;
+}
+
+.justPosted {
+  animation: appear 0.6s ease;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.heading {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+}
+
+.about {
+  flex: 1;
+  min-width: 0;
+}
+
+.course {
+  align-items: flex-start;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+
+  h3 {
+    color: var(--color-text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 21px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.grade {
+  background-color: var(--color-fill);
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 21px;
+  min-width: 22px;
+  padding: 0 6px;
+  text-align: center;
+}
+
+.verdict {
+  align-items: center;
+  color: var(--color-text-muted);
+  column-gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.stars {
+  color: var(--color-brand);
+  display: flex;
+  gap: 1px;
+
+  .emptyStar {
+    color: var(--color-border-strong);
+    opacity: 0.6;
+  }
+}
+
+.verified {
+  align-items: center;
+  color: var(--color-link);
+  display: flex;
+  font-weight: 600;
+  gap: 3px;
+}
+
+.srOnly {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.menu {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.body {
+  margin-top: 16px;
+
+  p {
+    color: var(--color-text);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 27px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    transition: opacity 0.2s ease;
+  }
+
+  // While it is being translated.
+  p[aria-busy="true"] {
+    opacity: 0.45;
+  }
+}
+
+.actions {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  // Lines the first icon up with the text above it.
+  margin: 16px 0 0 -2px;
+  min-height: 28px;
+  row-gap: 10px;
+}
+
+// Who or where it came from. Down here because the line with the stars has no room left on phones.
+.origin {
+  margin-left: auto;
+}
+
+// Replies sit inside the review they belong to, under a hairline.
+.replies {
+  &:not(:empty) {
+    border-top: 1px solid var(--color-border);
+    margin-top: 18px;
+    padding-top: 16px;
+  }
+
+  // The shared reply list is laid out for a full-width page.
+  > div:first-child {
+    padding: 0;
+
+    > div:first-child {
+      border-radius: 9999px;
+      margin: 0 14px 0 0;
+      width: 3px;
+    }
+  }
+
+  > button {
+    color: var(--color-link);
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  > div + button {
+    margin-top: 16px;
+  }
+
+  [data-reply-dash] {
+    display: none;
+  }
+}

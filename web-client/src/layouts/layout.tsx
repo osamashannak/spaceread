@@ -14,12 +14,15 @@ import {setUser} from "../redux/slice/user_slice.ts";
 import {recaptchaDisabled} from "../lib/recaptcha.ts";
 import NotificationSummaryPoller from "../components/notification_summary_poller.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
+import {useScrollMemory} from "../lib/scroll_memory.ts";
 import {SITE_DESCRIPTION, SITE_TITLE} from "../lib/metadata.ts";
 
 export default function Layout() {
 
     const [width, setWidth] = useState(window.innerWidth);
     const dispatch = useAppDispatch();
+    const isWide = width > 1300;
+    useScrollMemory();
 
     useEffect(() => {
         const handleResize = () => {
@@ -78,9 +81,11 @@ export default function Layout() {
                         </GoogleReCaptchaProvider>
                     )}
                 </ToastProvider>
+                {/* Without room beside the page, it comes at the end of it. */}
+                {!isWide && <Footer/>}
             </main>
 
-            <Footer/>
+            {isWide && <Footer/>}
 
             <div className={styles.right}/>
 

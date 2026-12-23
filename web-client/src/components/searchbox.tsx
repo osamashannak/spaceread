@@ -6,6 +6,7 @@ import type {CourseItem, Item, ProfessorItem} from "../typed/searchbox.ts";
 import {getCoursesList} from "../api/course.ts";
 import {getProfessorsList} from "../api/professor.ts";
 import {UniversityContext} from "../pages/professor_lookup.tsx";
+import {glideFrom, type HeadingState} from "../lib/view_transition.ts";
 import {createSearchIndex, searchPreparedIndex} from "../lib/search.ts";
 import type {PreparedSearchIndex, SearchMode} from "../lib/search.ts";
 
@@ -80,6 +81,8 @@ export default function SearchBox(props: SearchBoxProps) {
     const pendingSearches = useRef(new Map<string, Promise<PreparedSearchIndex | undefined>>());
     const activeSearchId = useRef(0);
     const debounceTimer = useRef<number | undefined>(undefined);
+    const menuRef = useRef<HTMLUListElement | null>(null);
+    const isLeaving = useRef(false);
     const navigate = useNavigate();
 
     const ensureSearchIndex = async (activeSearchKey: string, activeSearchMode: SearchMode): Promise<PreparedSearchIndex | undefined> => {
@@ -187,13 +190,16 @@ export default function SearchBox(props: SearchBoxProps) {
     };
 
     const openItem = (item: Item) => {
+        // The list stays up until the next page replaces it, so the chosen name can glide into its heading.
+        isLeaving.current = true;
         inputRef.current?.blur();
 
-        if (isProfessorItem(item)) {
-            navigate(`/professor/${item.email}`);
-        } else if (isCourseItem(item)) {
-            navigate(`/course/${item.tag}`);
-        }
+        const index = items.indexOf(item);
+        glideFrom(menuRef.current?.querySelector<HTMLElement>(`[data-result="${index}"]`));
+
+        const state: HeadingState = {heading: item.name};
+        const path = isProfessorItem(item) ? `/professor/${item.email}` : `/course/${item.tag}`;
+        navigate(path, {state, viewTransition: true});
     };
 
     const {
@@ -211,6 +217,11 @@ export default function SearchBox(props: SearchBoxProps) {
             scheduleSearch(nextInputValue);
         },
         items,
+        stateReducer(_state, {changes, type}) {
+            const hasChosen = type === useCombobox.stateChangeTypes.ItemClick
+                || (type === useCombobox.stateChangeTypes.InputKeyDownEnter && changes.selectedItem);
+            return isLeaving.current || hasChosen ? {...changes, isOpen: true} : changes;
+        },
         isItemDisabled(item: SearchBoxItem): boolean {
             return isLoadingItem(item);
         },
@@ -295,7 +306,7 @@ export default function SearchBox(props: SearchBoxProps) {
 
 
             <div className={styles.parentDataList}>
-                <ul className={`${styles.datalist} ${showMenu ? "" : styles.hiddenDataList}`} {...getMenuProps()}>
+                <ul className={`${styles.datalist} ${showMenu ? "" : styles.hiddenDataList}`} {...getMenuProps({ref: menuRef})}>
                     {showMenu &&
                         items.map((element, index) => (
                             <li className={`${styles.datalistOption} ${highlightedIndex === index && ` ${styles.bgBlueOption}`}`}
@@ -310,12 +321,12 @@ export default function SearchBox(props: SearchBoxProps) {
                                             <span>
                                                 {element.tag}<br/>
                                             </span>
-                                        <span>{element.name}</span>
+                                        <span className={styles.courseName} data-result={index}>{element.name}</span>
                                     </>
                                 }
                                 {isProfessorItem(element) &&
                                     <div className={styles.professorItem}>
-                                        <span className={styles.professorName}>{element.name}</span>
+                                        <span className={styles.professorName} data-result={index}>{element.name}</span>
                                         <span className={styles.email}>
                                                     {element.email}
                                                 </span>

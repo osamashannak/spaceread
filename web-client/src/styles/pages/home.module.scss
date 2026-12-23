@@ -14,7 +14,7 @@
     font-size: 18px;
     margin-top: 8px;
     margin-bottom: 8px;
-    color: rgb(139, 152, 165);
+    color: var(--color-text-faint);
   }
 
   .universityList {
@@ -31,7 +31,7 @@
 
   .moreComingSoon {
     font-size: 14px;
-    color: rgb(139, 152, 165);
+    color: var(--color-text-faint);
   }
 
   .writingPuppy {
@@ -95,8 +95,8 @@
   margin-bottom: 16px;
 
   .spaceread {
-    background: rgb(5, 154, 229);
-    background: linear-gradient(to right, rgba(5, 154, 229, 1) 0%, rgba(173, 216, 255, 1) 100%);
+    background: var(--color-brand);
+    background: linear-gradient(to right, var(--color-brand) 0%, var(--color-logo-end) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     font-size: 1.2em;
@@ -158,8 +158,8 @@
 
     padding: 8px 16px;
     border-radius: 20px;
-    color: var(--color-action);
-    border: 2px solid var(--color-action);
+    color: var(--color-link);
+    border: 2px solid var(--color-link);
     font-size: 15px;
     font-weight: 600;
     cursor: pointer;
@@ -181,7 +181,7 @@
   display: flex;
   text-align: center;
 
-  border-bottom: 1px solid #E5E5E5;
+  border-bottom: 1px solid var(--color-border-medium);
 }
 
 .button {
@@ -192,7 +192,7 @@
   transition: background-color 0.3s;
 
   &:hover {
-    background-color: #f5f5f5;
+    background-color: var(--color-surface-subtle);
   }
 }
 
@@ -215,7 +215,7 @@
 
   .emptyText {
     font-size: 14px;
-    color: rgb(139, 152, 165);
+    color: var(--color-text-faint);
     width: fit-content;
     margin: 16px auto auto;
     display: block;

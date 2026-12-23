@@ -33,6 +33,7 @@ import type {CourseItem} from "../../typed/searchbox.ts";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import {trackGifEvent} from "../../lib/klipy.ts";
 import {collectReviewClientFingerprint} from "../../lib/browser_fingerprint.ts";
+import Dropdown from "../dropdown.tsx";
 
 const DEFAULT_PROFESSOR_COURSE_LIMIT = 12;
 const PROFESSOR_COURSE_SEARCH_LIMIT = 6;
@@ -60,6 +61,10 @@ function uniqueCoursesByTag(courses: CourseItem[]): CourseItem[] {
 
     return uniqueCourses;
 }
+
+const GRADES = ["A", "B", "C", "D", "F"].map((grade) => ({value: grade, name: grade}));
+// Only worth offering once there is a grade to take back.
+const GRADES_OR_NONE = [...GRADES, {value: "", name: "None"}];
 
 export default function ReviewForm(props: { courses: string[] | null; courseOptions?: CourseItem[]; professorEmail: string; canReview: boolean }) {
     const [details, setDetails] = useState<ReviewFormDraft>({
@@ -659,25 +664,15 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                             )}
                         </div>
 
-                        <div className={styles.inputField}>
-                            <label className={styles.inputTitle} htmlFor="review-grade-select">Grade received (optional)</label>
-                            <div className={styles.selectContainer}>
-                                <select id="review-grade-select" className={styles.nativeSelect} value={details.grade_received}
-                                        onChange={(e) => {
-                                            setDetails(prev => ({...prev, grade_received: e.target.value}));
-                                        }}>
-                                    <option value=""></option>
-                                    <option value="A">A</option>
-                                    <option value="B">B</option>
-                                    <option value="C">C</option>
-                                    <option value="D">D</option>
-                                    <option value="F">F</option>
-                                </select>
-                            </div>
-                        </div>
+                        <Dropdown label="Grade (optional)" labelClassName={styles.inputTitle} placeholder="Select"
+                                  options={details.grade_received ? GRADES_OR_NONE : GRADES} value={details.grade_received ?? ""} align="fill"
+                                  buttonClassName={styles.selectButton}
+                                  onChange={(grade) => setDetails(prev => ({...prev, grade_received: grade}))}>
+                            {(button, list) => <div className={styles.inputField}>{button}{list}</div>}
+                        </Dropdown>
                     </div>}
 
-                    {!submitting && <div className={styles.inputField} id="field-positive" style={{position: 'relative'}}>
+                    {!submitting && <div className={styles.inputField} id="field-positive">
 
                         {activeError === 'positive' && (
                             <div id={positiveErrorId} className={styles.errorTooltip} role="alert">
@@ -685,9 +680,9 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                             </div>
                         )}
 
-                        <label className={styles.inputTitle}>Would you recommend?</label>
+                        <span className={styles.inputTitle} id="recommend-label">Would you recommend?</span>
 
-                        <div className={styles.recommendGroup}>
+                        <div className={styles.recommendGroup} role="group" aria-labelledby="recommend-label">
                             <button
                                 type="button"
                                 aria-pressed={details.positive === true}
@@ -695,7 +690,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                                     setDetails(prev => ({...prev, positive: true}));
                                     clearError();
                                 }}
-                                className={details.positive === true ? styles.btnYesActive : styles.recommendBtn}
+                                className={`${styles.recommendBtn} ${details.positive === true ? styles.btnYesActive : ""}`}
                             >
                                 <span>👍</span> Yes
                             </button>
@@ -707,7 +702,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                                     setDetails(prev => ({...prev, positive: false}));
                                     clearError();
                                 }}
-                                className={details.positive === false ? styles.btnNoActive : styles.recommendBtn}
+                                className={`${styles.recommendBtn} ${details.positive === false ? styles.btnNoActive : ""}`}
                             >
                                 <span>👎</span> No
                             </button>

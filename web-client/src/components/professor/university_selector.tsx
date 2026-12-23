@@ -23,7 +23,7 @@ export default function UniversitySelector() {
                         aria-pressed={selected}
                         className={`${styles.universityChip} ${selected ? styles.universityChipSelected : ""}`}>
                         <span className={`${styles.universityChipLogo} ${styles[`${item.accent}Logo`] ?? ""}`}>
-                            <img src={item.image} alt="" width={20} height={20}/>
+                            <img src={item.image} alt="" width={20} height={20} decoding="sync"/>
                         </span>
                         <span className={styles.universityChipName}>{item.shortName}</span>
                         {item.isNew ? <span className={styles.universityChipNew}>New</span> : null}

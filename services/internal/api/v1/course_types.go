@@ -5,6 +5,12 @@ type CourseInList struct {
 	Name string `json:"name"`
 }
 
+type CourseFileCount struct {
+	Tag   string `json:"tag"`
+	Name  string `json:"name"`
+	Files int    `json:"files"`
+}
+
 type CourseFind struct {
 	Tag string `json:"tag" required:"true"`
 }

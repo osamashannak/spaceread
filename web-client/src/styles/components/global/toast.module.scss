@@ -16,11 +16,11 @@
 .toast {
   align-items: center;
   animation: toastEnter 260ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
-  background-color: #fff;
-  border: 1px solid #dbe4ec;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(21, 32, 43, 0.12);
-  color: #15202b;
+  color: var(--color-text);
   display: flex;
   gap: 10px;
   min-height: 48px;
@@ -55,7 +55,7 @@
 
 .info {
   .toastMarker {
-    background-color: #059ae5;
+    background-color: var(--color-brand);
   }
 }
 
@@ -73,7 +73,7 @@
   }
 
   span {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 12px;
     font-weight: 600;
     line-height: 1.35;
@@ -85,7 +85,7 @@
   background-color: transparent;
   border: 0;
   border-radius: 6px;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   cursor: pointer;
   display: inline-flex;
   flex: 0 0 auto;
@@ -98,7 +98,7 @@
   width: 28px;
 
   &:hover {
-    background-color: #edf2f6;
+    background-color: var(--color-fill);
   }
 }
 

@@ -1,0 +1,270 @@
+@use "../../button";
+
+.list {
+  margin: 0 auto;
+  max-width: 600px;
+  min-height: 500px;
+  padding: 36px 20px 40px;
+  width: 100%;
+
+  @media (max-width: 815px) {
+    max-width: 100%;
+  }
+}
+
+// Room for the filters to stay where they were tapped, even when only one review is left below them.
+.filtered {
+  min-height: 100vh;
+}
+
+.reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.heading {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  min-height: 36px;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+}
+
+// Beside the count, not under it, so choosing a course doesn't push the reviews down.
+.average {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1;
+  margin-left: 10px;
+  white-space: nowrap;
+
+  svg {
+    color: var(--color-brand);
+    margin-right: 3px;
+    vertical-align: -2px;
+  }
+
+  @media (max-width: 350px) {
+    display: none;
+  }
+}
+
+.srOnly {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+  // Runs to the screen edge, so a half-visible chip shows there is more to swipe to.
+  margin: 10px -20px 0;
+  overflow-x: auto;
+  padding: 4px 20px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.reviews,
+.empty {
+  margin-top: 20px;
+}
+
+.chipsSkeleton {
+  height: 36px;
+  line-height: 1;
+  max-width: 100%;
+  width: 300px;
+}
+
+.chip {
+  @include button.reset;
+  align-items: center;
+  background-color: var(--color-fill);
+  border-radius: 10px;
+  color: var(--color-text);
+  display: flex;
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 4px;
+  height: 36px;
+  padding: 0 13px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:focus-visible {
+    border-radius: 10px;
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled):not(.chosen) {
+      background-color: var(--color-border-medium);
+    }
+  }
+}
+
+.chosen {
+  background-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+// Positioned, so the course list opens under the row instead of being cut off inside it.
+.filters {
+  position: relative;
+}
+
+.coursePicker {
+  justify-content: space-between;
+  width: 126px;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.sortControl {
+  flex-shrink: 0;
+  position: relative;
+}
+
+.sort {
+  background: none;
+  color: var(--color-text-muted);
+  margin-right: -10px;
+  padding: 0 10px;
+}
+
+.empty {
+  background-color: var(--color-surface-subtle);
+  border-radius: 18px;
+  padding: 32px 20px;
+  text-align: center;
+
+  h3 {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  p {
+    color: var(--color-text-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+
+  button {
+    @include button.reset;
+    color: var(--color-link);
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 8px;
+  }
+}
+
+// Placeholders after the rendered reviews; getting near them loads the next batch.
+.loadMore {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+// Outlined instead of filled, so it can't be mistaken for another review.
+.related {
+  padding: 10px 0;
+
+  h2 {
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+}
+
+.relatedRow {
+  display: flex;
+  gap: 10px;
+  margin: 6px -20px 0;
+  overflow-x: auto;
+  padding: 4px 20px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.relatedProfessor {
+  border: 1px solid var(--color-border-medium);
+  border-radius: 14px;
+  color: inherit;
+  display: flex;
+  flex: 1 0 172px;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 14px;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--color-surface-subtle);
+    text-decoration: none;
+  }
+
+  // A mouse can't swipe, so all of them have to fit.
+  @media (min-width: 816px) {
+    flex: 1 1 0;
+  }
+}
+
+.relatedName {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.relatedInfo {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  font-size: 13px;
+  gap: 4px;
+  line-height: 18px;
+  white-space: nowrap;
+
+  svg {
+    color: var(--color-brand);
+    flex-shrink: 0;
+  }
+
+  strong {
+    color: var(--color-text);
+    font-weight: 700;
+    margin-right: 4px;
+  }
+}

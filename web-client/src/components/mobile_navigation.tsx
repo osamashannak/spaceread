@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {Link, NavLink, useLocation, useNavigate} from "react-router-dom";
 import {useAppSelector} from "../redux/hooks.ts";
+import {DarkModeRow} from "./theme_switch.tsx";
 import styles from "../styles/components/global/mobile_navigation.module.scss";
 
 type ActiveLinkProps = {
@@ -119,7 +120,7 @@ export default function MobileNavigation() {
             return;
         }
 
-        navigate(context.backTo);
+        navigate(context.backTo, {viewTransition: true});
     };
 
     useEffect(() => {
@@ -188,7 +189,7 @@ export default function MobileNavigation() {
                         </button>
                     )}
 
-                    <Link className={`${styles.title} ${styles.brandLink}`} to="/professor"
+                    <Link className={`${styles.title} ${styles.brandLink}`} viewTransition to="/professor"
                           aria-label="SpaceRead home">
                         <LogoMark/>
                         <span className={styles.titleText}>SpaceRead</span>
@@ -240,10 +241,10 @@ export default function MobileNavigation() {
                                      aria-labelledby="mobile-primary-links">
                                 <h3 id="mobile-primary-links" className={styles.menuSectionLabel}>Explore</h3>
                                 <ul className={styles.menuList}>
-                                    <li><NavLink className={menuLinkClassName} to="/professor">Professors</NavLink></li>
-                                    <li><NavLink className={menuLinkClassName} to="/course">Courses</NavLink></li>
+                                    <li><NavLink className={menuLinkClassName} viewTransition to="/professor">Professors</NavLink></li>
+                                    <li><NavLink className={menuLinkClassName} viewTransition to="/course">Courses</NavLink></li>
                                     <li>
-                                        <NavLink className={menuLinkClassName} to="/notifications">
+                                        <NavLink className={menuLinkClassName} viewTransition to="/notifications">
                                             <span>Notifications</span>
                                             <NotificationBadge count={unreadCount}/>
                                         </NavLink>
@@ -268,8 +269,9 @@ export default function MobileNavigation() {
                                             </svg>
                                         </a>
                                     </li>
-                                    <li><NavLink className={menuLinkClassName} to="/terms-of-service">Terms</NavLink></li>
-                                    <li><NavLink className={menuLinkClassName} to="/privacy">Privacy</NavLink></li>
+                                    <li><DarkModeRow/></li>
+                                    <li><NavLink className={menuLinkClassName} viewTransition to="/terms-of-service">Terms</NavLink></li>
+                                    <li><NavLink className={menuLinkClassName} viewTransition to="/privacy">Privacy</NavLink></li>
                                 </ul>
                             </section>
                         </nav>
@@ -278,7 +280,7 @@ export default function MobileNavigation() {
             )}
 
             <nav className={styles.bottomNav} aria-label="Primary navigation" data-mobile-shell="tabs">
-                <NavLink className={tabClassName} to="/professor">
+                <NavLink className={tabClassName} viewTransition to="/professor">
                     {({isActive}) => (
                         <>
                             <ProfessorIcon filled={isActive}/>
@@ -287,7 +289,7 @@ export default function MobileNavigation() {
                     )}
                 </NavLink>
 
-                <NavLink className={tabClassName} to="/course">
+                <NavLink className={tabClassName} viewTransition to="/course">
                     {({isActive}) => (
                         <>
                             <CourseIcon filled={isActive}/>
@@ -296,7 +298,7 @@ export default function MobileNavigation() {
                     )}
                 </NavLink>
 
-                <NavLink className={tabClassName} to="/notifications">
+                <NavLink className={tabClassName} viewTransition to="/notifications">
                     {({isActive}) => (
                         <>
                             <span className={styles.notificationIcon}>

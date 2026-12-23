@@ -13,7 +13,7 @@
 .like, .dislike {
   display: flex;
   align-items: center;
-  margin-right: 12px;
+  margin-right: 22px;
 }
 
 .ratingIconTemp {
@@ -38,22 +38,15 @@
   transition-duration: 0.2s;
 }
 
-.ratingCountWrapper {
-  min-width: calc(1em + 24px);
-}
-
-.emptyRatingCount {
-  padding-left: 8px;
-}
-
-
+// The number sits right beside its icon, and takes no space when there isn't one.
 .ratingCount {
-  @extend .emptyRatingCount;
+  line-height: 20px;
+  padding-left: 6px;
   cursor: pointer;
 
   @media (min-width: 768px) {
     &:hover {
-      color: #049AE5;
+      color: var(--color-brand);
     }
   }
 
@@ -67,7 +60,7 @@
 }
 
 .filledRatingIcon {
-  color: #049AE5;
+  color: var(--color-brand);
 }
 
 .buttonWrapper {
@@ -83,7 +76,7 @@
 
   @media (min-width: 768px) {
     &:hover {
-      color: #049AE5;
+      color: var(--color-brand);
 
       .ratingIconBg {
         background-color: rgba(4, 154, 229, 0.1);

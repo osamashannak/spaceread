@@ -28,7 +28,7 @@
     max-width: 200px;
 
     svg {
-      color: #059AE5;
+      color: var(--color-brand);
     }
 
   }
@@ -40,7 +40,7 @@
   margin: auto;
   max-width: 600px;
   width: 100%;
-  border-bottom: solid 1px rgb(239, 243, 244);
+  border-bottom: solid 1px var(--color-border);
 
   @media (max-width: 768px) {
     margin: 0;
@@ -86,7 +86,7 @@
   }
 
   span {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 12px;
     font-weight: 500;
   }
@@ -96,8 +96,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
-  background-color: rgb(239, 243, 244);
-  border: 1px solid rgb(239, 243, 244);
+  background-color: var(--color-fill);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   overflow: hidden;
   margin-bottom: 40px;
@@ -110,4 +110,34 @@
 .courseNotFound {
   padding-bottom: 1rem;
   min-height: 85vh;
+}
+
+// As tall as the upload form it stands in for.
+.uploadSkeleton {
+  height: 286px;
+  padding: 16px;
+
+  @media (max-width: 768px) {
+    height: 271px;
+    margin-top: 15px;
+  }
+
+  @media (max-width: 520px) {
+    height: 375px;
+  }
+
+  @media (max-width: 350px) {
+    height: 404px;
+  }
+}
+
+.uploadSkeletonBox {
+  background-color: var(--color-surface-subtle);
+  border-radius: 8px;
+  height: 92px;
+  margin: 14px 0 40px;
+
+  @media (max-width: 520px) {
+    height: 196px;
+  }
 }

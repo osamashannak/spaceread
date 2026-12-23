@@ -15,9 +15,9 @@
   gap: 16px;
   margin-top: 1rem;
   padding: 16px;
-  border: 1px dashed rgb(207, 217, 222);
+  border: 1px dashed var(--color-border-strong);
   border-radius: 8px;
-  background-color: rgb(248, 251, 253);
+  background-color: var(--color-surface-subtle);
   cursor: pointer;
   transition: background-color 0.2s, border-color 0.2s;
 
@@ -29,7 +29,7 @@
 
 .dropZoneActive {
   background-color: rgba(4, 154, 229, 0.08);
-  border-color: #049AE5;
+  border-color: var(--color-brand);
 }
 
 .dropZoneText {
@@ -38,13 +38,13 @@
 
   span {
     display: block;
-    color: rgb(15, 23, 42);
+    color: var(--color-text);
     font-weight: 600;
     margin-bottom: 4px;
   }
 
   p {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 12px;
     line-height: 1.45;
   }
@@ -57,9 +57,9 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  color: #049AE5;
-  background-color: white;
-  border: 1px solid rgb(239, 243, 244);
+  color: var(--color-brand);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 50%;
 }
 
@@ -80,7 +80,7 @@
   font-size: 0.75rem;
   margin-top: 0.75rem;
   font-weight: 400;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -111,7 +111,7 @@
 
 .previewHeader {
   margin-top: 1.25rem;
-  color: rgb(15, 23, 42);
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 700;
 }
@@ -125,7 +125,7 @@
   align-items: center;
   gap: 12px;
   margin-top: 10px;
-  border: 1px solid rgb(239, 243, 244);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   max-width: 35rem;
   width: 100%;
@@ -163,7 +163,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   background-color: transparent;
   border: none;
   border-radius: 50%;
@@ -177,7 +177,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid #add8ff;
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 }
@@ -190,7 +190,7 @@
 
 .filePreviewExtension {
   flex: 0 0 auto;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
@@ -198,7 +198,7 @@
   display: block;
   width: 100%;
   min-width: 0;
-  color: rgb(15, 23, 42);
+  color: var(--color-text);
   font: inherit;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -211,12 +211,12 @@
   cursor: text;
 
   &:focus {
-    border-color: #add8ff;
-    background-color: white;
+    border-color: var(--color-focus);
+    background-color: var(--color-surface);
   }
 
   &:disabled {
-    color: rgb(15, 23, 42);
+    color: var(--color-text);
     cursor: default;
   }
 }
@@ -226,7 +226,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 12px;
   margin-top: 2px;
 }
@@ -235,7 +235,7 @@
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background-color: rgb(207, 217, 222);
+  background-color: var(--color-border-strong);
 }
 
 @media (max-width: 520px) {

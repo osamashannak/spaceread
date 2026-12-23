@@ -122,6 +122,22 @@ Two tests need real services and are skipped unless `TEST_DATABASE_URL` (a migra
 
 Students can report a public file. Reported files move to the top of the admin queue, and a file is hidden automatically once people on three different network addresses have open reports on it. Any decision on the file closes its reports.
 
+### Duplicates
+
+Scanned files with the same contents in the same course are decided together on the fast review page. Approving publishes one copy, rejecting takes down all of them, and undo restores every copy. The scanner marks a new copy of an approved file as a duplicate, so it never needs a review. The full queue still decides one upload at a time.
+
+### Previews
+
+Word, PowerPoint and Excel files are shown on the fast review page as PDF copies. `services/cmd/filepreview` makes them with LibreOffice after a file passes the malware scan, and stores them in the `PREVIEWS_CONTAINER` blob container (default `previews`), which must not allow public access. Only the admin API reads it; students always download the original.
+
+The command also lists content that is easy to miss: text that can't be seen or is too small to read, hidden slides and sheets, speaker notes, comments and deleted text. Text covered by a picture isn't detected. The review page adds links and PDF comments itself.
+
+It prepares files once and exits. Build it with `docker build -f services/Dockerfile.filepreview services`. It needs the `DB_*`, `AZURE_STORAGE_*` and `MATERIALS_CONTAINER` variables, about 2 GB of memory, and to start as root on Linux: LibreOffice and Poppler run as another user with no network and no secrets, and the command stops if it can't set that up. With Docker or Podman, add `--cap-add SYS_ADMIN`. Raise `filepreview.Version` to prepare every waiting file again.
+
+With `OPENAI_API_KEY` set, the same command then scores every page's picture and text with OpenAI's free moderation endpoint, reading scans with Tesseract first. High scores become warnings on the review page; nothing is decided automatically. It misses a lot of abusive Arabic text. `CHECK_INTERVAL` (default `1s`) and `CHECK_MAX_REQUESTS` (default `2000`) leave most of the shared limit to professor reviews, and unfinished files wait for the next run. Raise `filepreview.CheckVersion` to check every waiting file again.
+
+Tests that run the real programs are skipped unless `TEST_PREVIEW_PROGRAMS=1` is set.
+
 ### Weekly email
 
 `services/cmd/filedigest` emails a summary of files that need a decision, and sends nothing when there are none. It runs weekly on Cloud Run and needs the `DB_*` variables plus:

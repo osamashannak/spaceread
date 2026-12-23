@@ -29,7 +29,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: 9999px;
-  background-color: #E6F4FD;
+  background-color: var(--color-accent-soft);
 }
 
 .submitProgressBar {
@@ -39,13 +39,13 @@
   left: 0;
   width: 42%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #87CEFA 0%, #049AE5 55%, #87CEFA 100%);
+  background: linear-gradient(90deg, var(--color-action-disabled) 0%, var(--color-brand) 55%, var(--color-action-disabled) 100%);
   animation: submit-progress-slide 1.2s ease-in-out infinite;
 }
 
 .submitProgressText {
   margin: 8px 0 0;
-  color: #536471;
+  color: var(--color-text-muted);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
@@ -79,33 +79,26 @@
 }
 
 .reviewSubmittedNotice {
-  width: 100%;
-  max-width: 600px;
-  margin: 0 auto auto;
-  padding: 16px;
-  box-sizing: border-box;
-  background-color: white;
+  background-color: var(--color-surface-subtle);
+  border-radius: 18px;
+  margin: 28px 20px 0;
+  padding: 20px;
   display: flex;
   align-items: flex-start;
   gap: 12px;
 
   h2 {
     margin: 0;
-    color: #172A3A;
+    color: var(--color-text);
     font-size: 16px;
     line-height: 1.3;
   }
 
   p {
     margin: 4px 0 0;
-    color: #536471;
+    color: var(--color-text-muted);
     font-size: 14px;
     line-height: 1.45;
-  }
-
-  @media (max-width: 815px) {
-    max-width: 100%;
-    margin-top: 1rem;
   }
 }
 
@@ -152,7 +145,7 @@
   cursor: pointer;
   display: flex;
   align-items: center;
-  color: #808080;
+  color: var(--color-text-muted);
   font-weight: 500;
   font-size: 13px;
   margin-bottom: 12px;
@@ -164,7 +157,7 @@
 .verifiedBadge {
   display: flex;
   align-items: center;
-  color: green;
+  color: var(--color-success);
   font-weight: 500;
   font-size: 13px;
   margin-bottom: 12px;
@@ -197,7 +190,7 @@
 }
 
 .warningWindow {
-  background-color: white;
+  background-color: var(--color-surface);
   border-radius: 8px;
   padding: 1rem;
   display: flex;
@@ -295,7 +288,7 @@
 }
 
 .postLink {
-  color: var(--color-action);
+  color: var(--color-link);
 
 }
 
@@ -309,7 +302,7 @@
 }
 
 .postPlaceholder {
-  color: #536471;
+  color: var(--color-text-muted);
   position: absolute;
   user-select: none;
   -webkit-user-select: none;
@@ -327,7 +320,7 @@
   max-width: 150px;
 
   border-radius: 16px;
-  border: 1px solid #E5E5E5;
+  border: 1px solid var(--color-border-medium);
 
   overflow: hidden;
   z-index: 1;
@@ -482,7 +475,7 @@
   margin-right: 8px;
 
   &:hover {
-    color: #049AE5;
+    color: var(--color-brand);
   }
 
   @media (min-width: 768px) {
@@ -549,7 +542,7 @@
 }
 
 .formOptionLabel {
-  color: rgb(110, 112, 114);
+  color: var(--color-text-muted);
   margin-bottom: 8px;
 }
 
@@ -567,154 +560,140 @@
 }
 
 .commentLengthGood {
-  @include commentLength(#808080);
+  @include commentLength(var(--color-text-muted));
   transform: scale(1.1);
 }
 
 .commentLength {
-  @include commentLength(#808080);
+  @include commentLength(var(--color-text-muted));
 }
 
 .commentLengthWarning {
-  @include commentLength(#FF0000);
+  @include commentLength(var(--color-danger));
   //font-size: 0.9rem;
   transform: scale(1.3);
 
 }
 
 .commentLengthPerfect {
-  @include commentLength(var(--color-action));
+  @include commentLength(var(--color-link));
   transform: scale(1.1);
 }
 
-/* RECOMMEND BUTTON GROUP */
+// Two separate buttons. Sharing a border between them made a line flash in the middle when the choice changed.
 .recommendGroup {
   display: flex;
-  width: 100%;
-  margin-top: 5px;
+  gap: 8px;
 }
 
 .recommendBtn {
+  @include button.reset;
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  display: flex;
   flex: 1;
-  font-family: inherit;
-  padding: 10px;
   font-size: 14px;
   font-weight: 600;
-  cursor: pointer;
-  background-color: white;
-  border: 1px solid #E5E5E5;
-  color: #808080;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 6px;
+  height: 46px;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 
-  &:hover {
-    background-color: #F9F9F9;
+  &:focus-visible {
+    border-radius: 10px;
+    outline-offset: 1px;
   }
 
-  /* Rounded corners for the group */
-  &:first-child {
-    border-top-left-radius: 8px;
-    border-bottom-left-radius: 8px;
-    border-right: none; /* Merge borders */
-  }
-
-  &:last-child {
-    border-top-right-radius: 8px;
-    border-bottom-right-radius: 8px;
+  // Touch screens keep :hover on the last button tapped, which hid the chosen colour.
+  @media (hover: hover) {
+    &:hover:not(.btnYesActive):not(.btnNoActive) {
+      background-color: var(--color-fill);
+    }
   }
 }
 
-/* Active State: YES (Green) */
 .btnYesActive {
-  @extend .recommendBtn;
-  background-color: #F0F9FF; /* Light Green */
-  color: var(--color-action);
-  border-color: var(--color-action);
-  border-right: 1px solid var(--color-action) !important; /* Restore border */
-  z-index: 1; /* Bring to front */
+  background-color: var(--color-accent-soft);
+  border-color: var(--color-link);
+  color: var(--color-link);
 }
 
-/* Active State: NO (Red) */
 .btnNoActive {
-  @extend .recommendBtn;
-  background-color: #fef2f2; /* Light Red */
-  color: #dc2626;
-  border-color: #dc2626;
-  z-index: 1;
+  background-color: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .inputTitle {
-  font-weight: 600;
-  margin-bottom: 5px;
+  color: var(--color-text-secondary);
   display: block;
-  font-size: 10px;
-  text-transform: uppercase;
-  color: #536471;
-
-  @media (min-width: 768px) {
-    font-size: 12px;
-  }
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  margin-bottom: 6px;
 }
 
 .inputField {
   margin-top: 18px;
+  position: relative;
   width: 100%;
-
 }
 
 // Same top spacing whether the form is open or closed, so the stars stay put when tapped.
+// One soft tile. Closed it only asks for a rating; choosing a star opens the rest of the form inside it.
 .starReviewForm {
-  padding-top: 8px;
-
-  @media (max-width: 815px) {
-    margin-top: 0;
-  }
+  background-color: var(--color-surface-subtle);
+  border-radius: 18px;
+  margin: 28px 20px 0;
+  max-width: 560px;
+  padding: 20px;
+  width: auto;
 }
 
 .starReviewFormClosed {
-  padding-bottom: 8px;
+  padding-bottom: 12px;
 }
 
 .reviewFormBody {
-  padding-top: 18px;
+  padding-top: 32px;
 }
 
 .ratingRow {
   align-items: center;
-  column-gap: 10px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  min-height: 44px;
-}
-
-.ratingPrompt {
-  flex: 1 1 100px;
-  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
 }
 
 .ratingTitle {
-  color: #0f1419;
-  font-size: 14px;
+  color: var(--color-text);
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 24px;
+}
+
+.ratingSkeleton {
+  align-items: center;
+  display: flex;
+  height: 48px;
 }
 
 .starRatingGroup {
   display: flex;
-  margin-right: -4px;
+  gap: 4px;
 }
 
 .starRatingButton {
-  width: 40px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 8px;
   background-color: transparent;
-  color: #7b8a98;
+  color: var(--color-brand);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -722,8 +701,8 @@
   transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 
   svg {
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
   }
 
   &:disabled {
@@ -744,65 +723,78 @@
 }
 
 .starRatingButtonActive {
-  color: #049AE5;
+  color: var(--color-brand);
 }
 
+// The word for the chosen rating takes the title's place, so nothing below it moves.
 .ratingLabel {
-  color: var(--color-action);
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
+  color: var(--color-link);
+  font-weight: 700;
+}
+
+.ratingFace {
+  display: inline-block;
+  font-size: 16px;
+  // Emoji are taller than letters. This keeps the line, and so the stars below, exactly where they were.
+  line-height: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ratingFace,
+  .starRatingButtonActive svg {
+    animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.5);
+  }
 }
 
 .cancelButton {
   @include button.reset;
-  color: #536471;
+  color: var(--color-text-muted);
   font-weight: 600;
   margin-left: 8px;
   margin-top: 26px;
   padding: 12px;
 }
 
-.selectContainer {
-  position: relative;
-  width: 100%;
-
-  /* Custom Arrow */
-  &::after {
-    content: '▼';
-    font-size: 10px;
-    color: #808080;
-    position: absolute;
-    right: 15px;
-    top: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-}
-
-.nativeSelect {
-  width: 100%;
-  font-family: inherit;
-  padding: 12px 12px;
-  font-size: 16px; /* Prevents iOS Zoom */
-  color: black;
-  border: 1px solid #E5E5E5;
-  background-color: #fff;
-  border-radius: 8px;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-  outline: none;
-
-  &:hover {
-    outline: 2px solid #87CEFA;
-  }
-}
-
-.courseDetails{
+.selectButton {
+  @include button.reset;
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
+  border-radius: 10px;
+  color: var(--color-text);
   display: flex;
-    gap: 10px;
+  font-size: 16px;
+  height: 46px;
+  justify-content: space-between;
+  padding: 0 12px;
+  width: 100%;
+
+  svg {
+    color: var(--color-text-muted);
+  }
+
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    border-radius: 10px;
+    outline: 2px solid var(--color-focus);
+    outline-offset: 0;
+  }
+}
+
+.courseDetails {
+  display: flex;
+  gap: 10px;
+
+  > * {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .comboboxWrapper {
@@ -812,16 +804,16 @@
 
 .comboboxInputError {
   @extend .comboboxInput; /* Inherit standard styles */
-  border-color: #ef4444; /* Red border */
-  background-color: #fef2f2; /* Light red background */
+  border-color: var(--color-danger); /* Red border */
+  background-color: var(--color-danger-soft); /* Light red background */
 
   &:focus {
-    outline-color: #ef4444;
+    outline-color: var(--color-danger);
   }
 }
 
 .errorMessage {
-  color: #ef4444;
+  color: var(--color-danger);
   font-size: 12px;
   margin-top: 4px;
   font-weight: 600;
@@ -834,72 +826,78 @@
 .comboboxInput {
   width: 100%;
   font-family: inherit;
-  padding: 12px 12px;
+  height: 46px;
+  padding: 0 12px;
   font-size: 16px;
-  color: black;
-  border: 1px solid #E5E5E5;
-  border-radius: 8px;
+  color: var(--color-text);
+  border: 1px solid var(--color-border-medium);
+  border-radius: 10px;
   outline: none;
 
+  // The error style above has its own background.
+  &:not(.comboboxInputError) {
+    background-color: var(--color-surface);
+  }
+
+  &::placeholder {
+    color: var(--color-text-faint);
+  }
+
   &:hover {
-    outline: 2px solid #87CEFA;
+    outline: 2px solid var(--color-focus);
   }
 }
 
+// Looks like the lists in dropdown.module.scss.
 .comboboxMenu {
-  position: absolute;
-  top: 100%;
+  background-color: var(--color-surface);
+  border-radius: 14px;
+  box-shadow: var(--shadow-popup);
   left: 0;
-  width: 100%;
-  max-height: 200px;
+  // As wide as the course and grade fields together, so names have room on phones.
+  max-width: calc(200% + 10px);
+  max-height: 260px;
+  min-width: 100%;
   overflow-y: auto;
-  background-color: white;
-  border: 1px solid #E5E5E5;
-  border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  overscroll-behavior: contain;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: max-content;
   z-index: 50;
-  margin-top: 4px;
 }
 
 .comboboxItem {
+  border-radius: 9px;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
-  font-size: 14px;
-  color: black;
-  font-weight: 500;
-  cursor: pointer;
-  border-bottom: 1px solid #f3f4f6;
-  transition: all 0.2s ease;
-
-  &:last-child {
-    border-bottom: none;
-  }
+  padding: 9px 12px;
 
   &:hover {
-    background-color: #F0F9FF;
+    background-color: var(--color-fill);
   }
 }
 
 .comboboxCourseTag {
-  color: #111827;
+  color: var(--color-text);
   font-size: 14px;
   font-weight: 700;
   line-height: 1.25;
 }
 
 .comboboxCourseName {
-  color: #536471;
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
 }
 
 .noResults {
+  color: var(--color-text-muted);
+  font-size: 14px;
   padding: 10px 12px;
-  font-size: 13px;
-  font-style: italic;
 }
 
 /* Wrapper for positioning the tooltip relative to the field */
@@ -922,7 +920,7 @@
   position: absolute;
   top: -28px;
   left: 0;
-  background-color: #ff4d4f;
+  background-color: #d02f2f;
   color: white;
   padding: 4px 10px;
   border-radius: 4px;
@@ -940,7 +938,7 @@
     right: 15px;
     border-width: 4px;
     border-style: solid;
-    border-color: #ff4d4f transparent transparent transparent;
+    border-color: #d02f2f transparent transparent transparent;
   }
 }
 

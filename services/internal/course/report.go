@@ -15,8 +15,8 @@ import (
 
 const maxReportDetails = 500
 
-// Must match the check constraint on course.file_report.
-var fileReportReasons = setOf("harmful", "wrong_course", "exam_leak", "copyright", "personal_info", "other")
+// Each must be allowed by the check constraint on course.file_report.
+var fileReportReasons = setOf("harmful", "wrong_course", "copyright", "personal_info", "other")
 
 func (s *Server) ReportCourseFile() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

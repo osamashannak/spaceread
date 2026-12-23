@@ -5,7 +5,7 @@ import {
     ReviewAPI,
     ReviewFormAPI,
     ReviewPostResult,
-    ReviewReplyAPI
+    ReviewReplyAPI, ProfessorSummaryAPI
 } from "../typed/professor.ts";
 import {ProfessorItem} from "../typed/searchbox.ts";
 import {csrfHeader} from "./csrf.ts";
@@ -482,3 +482,25 @@ export const submitOTP = async (email: string, otp: string) => {
 
     return response.success as boolean;
 }
+
+// Only extras beside a page, so any failure means none.
+const getProfessorSummaries = async (path: string): Promise<ProfessorSummaryAPI[]> => {
+    try {
+        const request = await fetch(HOST + path);
+        const response = request.ok ? await request.json() : null;
+        return Array.isArray(response) ? response : [];
+    } catch {
+        return [];
+    }
+}
+
+// Well-rated professors, those with the most new reviews this week first.
+export const getPopularProfessors = (university: string) =>
+    getProfessorSummaries("/professor/popular?university=" + encodeURIComponent(university));
+
+export const getCourseProfessors = (course: string) =>
+    getProfessorSummaries("/professor/teaching?course=" + encodeURIComponent(course));
+
+// Professors who teach at least one of the same courses.
+export const getAlternativeProfessors = (email: string) =>
+    getProfessorSummaries("/professor/alternatives?email=" + encodeURIComponent(email));

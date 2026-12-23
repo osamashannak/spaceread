@@ -362,9 +362,10 @@ type AdminReviewReplyNoteRequest struct {
 }
 
 type AdminCourseFileVisibilityRequest struct {
-	Visible    *bool   `json:"visible" required:"true"`
-	ReasonCode *string `json:"reason_code"`
-	Note       *string `json:"note"`
+	Visible       *bool   `json:"visible" required:"true"`
+	ReasonCode    *string `json:"reason_code"`
+	Note          *string `json:"note"`
+	IncludeCopies bool    `json:"include_copies"`
 }
 
 type AdminCourseFileReopenRequest struct {
@@ -656,6 +657,43 @@ type AdminCourseFileScan struct {
 	Error          string                       `json:"error,omitempty"`
 	SHA256         *string                      `json:"sha256,omitempty"`
 	DuplicateCount int                          `json:"duplicate_count"`
+	// CopyCount is how many identical uploads in the same course are public or
+	// waiting for review.
+	CopyCount       int `json:"copy_count"`
+	PublicCopyCount int `json:"public_copy_count"`
+	// Preview is missing until the preview job has handled the file.
+	Preview *AdminCourseFilePreview `json:"preview,omitempty"`
+	// Check is missing until the file's pages have been scored. A version of 0
+	// means the last attempt failed.
+	Check *AdminCourseFileCheck `json:"check,omitempty"`
+}
+
+type AdminCourseFileCheck struct {
+	Version      int                      `json:"version"`
+	Pages        int                      `json:"pages"`
+	Warnings     []AdminCourseFileWarning `json:"warnings"`
+	MoreWarnings int                      `json:"more_warnings,omitempty"`
+}
+
+// AdminCourseFileWarning points the reviewer at a page. Nothing is decided automatically.
+type AdminCourseFileWarning struct {
+	Page     int     `json:"page,omitempty"`
+	Category string  `json:"category"`
+	Score    float64 `json:"score"`
+}
+
+type AdminCourseFilePreview struct {
+	Status string `json:"status"`
+	// Converted means a PDF copy is available from the preview endpoint.
+	Converted  bool                           `json:"converted"`
+	Hidden     []AdminCourseFileHiddenContent `json:"hidden"`
+	MoreHidden int                            `json:"more_hidden,omitempty"`
+}
+
+type AdminCourseFileHiddenContent struct {
+	Kind string `json:"kind"`
+	Page int    `json:"page,omitempty"`
+	Text string `json:"text,omitempty"`
 }
 
 type AdminCourseFileScanFinding struct {

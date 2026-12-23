@@ -38,10 +38,10 @@
   font-size: 16px;
   transition: background 0.2s ease-in-out, border 0.2s ease-in-out;
   border: none;
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--color-fill);
 
   &:hover {
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--color-fill);
   }
 
   &:focus {
@@ -49,19 +49,19 @@
   }
 
   &::placeholder {
-    color: rgba(0, 0, 0, 0.5);
+    color: var(--color-text-muted);
   }
 }
 
 .invalid {
-  outline: 2px solid red;
+  outline: 2px solid var(--color-danger);
 
 }
 
 .validation {
   font-size: 12px;
   height: 40px;
-  color: red;
+  color: var(--color-danger);
 }
 
 .formButton {
@@ -86,7 +86,7 @@
 
 .disabledButton {
   @extend .formButton;
-  background-color: rgba(135, 206, 250, 0.5);
+  background-color: var(--color-action-disabled);
   cursor: default;
   pointer-events: none;
 
@@ -101,11 +101,11 @@
   margin-bottom: 1rem;
   // Outlined, so it reads as the second choice next to the filled login button.
   padding: 8px 0;
-  border: 2px solid var(--color-action);
-  background-color: white;
+  border: 2px solid var(--color-link);
+  background-color: var(--color-bg);
   cursor: pointer;
   font-weight: 700;
-  color: var(--color-action);
+  color: var(--color-link);
   font-size: 16px;
   transition: opacity 0.2s ease-in-out;
   border-radius: 20px;
@@ -122,15 +122,15 @@
   -webkit-user-select: none;
   width: 100%;
   text-align: center;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  border-bottom: 1px solid var(--color-border-medium);
   line-height: 0.1em;
   margin: 10px 0 20px;
   letter-spacing: 0.18rem;
   font-weight: 700;
-  color: rgba(18, 18, 18, 0.75);
+  color: var(--color-text-secondary);
 
   span {
-    background: #fff;
+    background: var(--color-bg);
     padding: 0 10px;
   }
 }
@@ -141,7 +141,7 @@
 
 .terms {
   font-size: 0.8rem;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--color-text-muted);
   margin-top: 1rem;
 
   a {

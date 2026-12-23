@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"time"
 
+	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
+	"github.com/osamashannak/uaeu-space/services/internal/filepreview"
 	"github.com/osamashannak/uaeu-space/services/pkg/coursefile"
 	"github.com/osamashannak/uaeu-space/services/pkg/jsonutil"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
@@ -21,18 +23,41 @@ type CourseFileStorage interface {
 	GenerateInlineSASToken(blobName, fileName, contentType string, ipAddress net.IP, expiresOn time.Time) (string, error)
 	GenerateAttachmentSASToken(blobName, fileName string, ipAddress net.IP, expiresOn time.Time) (string, error)
 	FormatSASURL(blobName, queryParams string) string
+	ObjectReader
+}
+
+type ObjectReader interface {
 	OpenObject(ctx context.Context, name string) (io.ReadCloser, error)
 }
 
 // GetCourseFileContent streams a file's bytes for the review screen, which
 // draws PDF pages itself. Browsers can't scroll their own PDF viewer from a page.
 func (s *Server) GetCourseFileContent() http.Handler {
+	return s.sendCourseFile(s.courseFileStorage, func(file *v1.AdminCourseFileSummary) string {
+		return file.BlobName
+	})
+}
+
+// GetCourseFilePreview streams the PDF copy of an Office file. Only this
+// endpoint gives access to it; students always get the original.
+func (s *Server) GetCourseFilePreview() http.Handler {
+	return s.sendCourseFile(s.previewStorage, func(file *v1.AdminCourseFileSummary) string {
+		preview := file.Scan.Preview
+		if preview == nil || !preview.Converted || file.Scan.SHA256 == nil {
+			return ""
+		}
+		return filepreview.BlobName(*file.Scan.SHA256)
+	})
+}
+
+// sendCourseFile streams the blob that blobName picks for the file.
+func (s *Server) sendCourseFile(storage ObjectReader, blobName func(*v1.AdminCourseFileSummary) string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fileID, ok := parsePathID(w, r, "fileID")
 		if !ok {
 			return
 		}
-		if s.courseFileStorage == nil {
+		if storage == nil {
 			writeError(w, http.StatusServiceUnavailable, "file storage is not configured")
 			return
 		}
@@ -43,11 +68,15 @@ func (s *Server) GetCourseFileContent() http.Handler {
 			writeError(w, http.StatusInternalServerError, "failed to get course file")
 			return
 		}
-		if file == nil || file.BlobName == "" {
+		name := ""
+		if file != nil {
+			name = blobName(file)
+		}
+		if name == "" {
 			writeError(w, http.StatusNotFound, "course file not found")
 			return
 		}
-		body, err := s.courseFileStorage.OpenObject(r.Context(), file.BlobName)
+		body, err := storage.OpenObject(r.Context(), name)
 		if err != nil {
 			logger.Errorf("failed to open course file %d: %v", fileID, err)
 			writeError(w, http.StatusBadGateway, "failed to read course file")

@@ -1,11 +1,11 @@
 @use "../../button";
 
 .review {
-  background-color: white;
+  background-color: var(--color-bg);
   font-size: 15px;
   padding: 12px 16px 8px;
   transition: opacity 0.3s ease-out 0s;
-  border-top: solid 1px rgb(239, 243, 244);
+  border-top: solid 1px var(--color-border);
 
 
   @media (max-width: 815px) {
@@ -28,45 +28,15 @@
   }
 }
 
-// Invisible marker after the rendered reviews; reaching it loads the next batch.
-// It keeps the end-of-list spacing the last review would otherwise have.
-.loadMoreReviews {
-  height: 1px;
-  margin-bottom: 40px;
-
-  @media (max-width: 768px) {
-    margin-bottom: 0;
-  }
-}
-
 .noComments {
-  border-top: solid 1px rgb(239, 243, 244);
-  color: rgba(0, 0, 0, 0.5);
+  border-top: solid 1px var(--color-border);
+  color: var(--color-text-muted);
   padding-top: 12px;
 
   span {
     display: block;
     margin: 0 auto;
     width: fit-content;
-  }
-}
-
-.noReviews {
-  border-top: solid 1px rgb(239, 243, 244);
-  padding: 24px 16px;
-
-  h2 {
-    color: #0f1419;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1.3;
-  }
-
-  p {
-    color: #536471;
-    font-size: 14px;
-    line-height: 1.45;
-    margin-top: 4px;
   }
 }
 
@@ -102,14 +72,14 @@
   margin-right: 12px;
 
   .commentCount {
-    padding-left: 12px;
-    padding-right: 12px;
+    line-height: 20px;
+    padding-left: 6px;
   }
 
 
   @media (min-width: 768px) {
     &:hover {
-      color: #049AE5;
+      color: var(--color-brand);
 
       .iconBackground {
         background-color: rgba(4, 154, 229, 0.1);
@@ -176,7 +146,7 @@
 }
 
 .deleteConfirm {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: var(--color-fill);
   position: fixed;
   top: 0;
   left: 0;
@@ -190,8 +160,8 @@
 
 
   .deleteConfirmModal {
-    background-color: white;
-    border: 1px solid rgba(0, 0, 0, 0.2);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
     border-radius: 6px;
     padding: 12px;
     max-width: 80%;
@@ -201,7 +171,7 @@
     z-index: 100;
 
     .title {
-      color: black;
+      color: var(--color-text);
       font-size: 15px;
       font-weight: 600;
       margin-bottom: 1rem;
@@ -236,9 +206,9 @@
       padding: 10px 15px;
       cursor: pointer;
       font-weight: 500;
-      color: black;
+      color: var(--color-text);
 
-      border: 2px solid black;
+      border: 2px solid var(--color-text);
       font-size: 12px;
       border-radius: 20px;
       user-select: none;
@@ -248,60 +218,11 @@
       transition: all 0.2s ease-in-out;
 
       &:hover {
-        background-color: rgba(0, 0, 0, 0.1);
+        background-color: var(--color-fill);
       }
     }
 
   }
-}
-
-.reviewTop {
-  align-items: flex-start;
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  line-height: 20px;
-}
-
-.reviewVerdict {
-  align-items: center;
-  column-gap: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  min-width: 0;
-
-  .reviewStars {
-    align-items: center;
-    display: flex;
-    flex-shrink: 0;
-    height: 20px;
-  }
-}
-
-.reviewMeta {
-  align-items: center;
-  display: flex;
-  flex-shrink: 0;
-  font-size: 13px;
-  gap: 8px;
-}
-
-.newBadge {
-  border: 1px solid rgba(0, 0, 0, 0.2);
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 16px;
-  padding: 0 4px;
-}
-
-.verifiedStudent {
-  align-items: center;
-  color: var(--color-action);
-  display: flex;
-  font-size: 13px;
-  font-weight: 500;
-  gap: 3px;
 }
 
 .reviewInfo {
@@ -330,7 +251,7 @@
   }
 
   .new {
-    border: 1px solid rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--color-border-strong);
     font-size: 10px;
     margin-left: 4px;
     padding-left: 4px;
@@ -340,41 +261,8 @@
   }
 }
 
-.recommendation {
-  font-weight: 400;
-  color: rgba(110, 112, 114, 1);
-  user-select: none;
-  font-size: 14px;
-  -webkit-user-select: none;
-}
-
 .time, .uaeuOrigin {
-  color: #536471;
-}
-
-.courseDetails {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin-top: 8px;
-}
-
-.course {
-  user-select: none;
-    -webkit-user-select: none;
-  background-color: rgba(4, 154, 229, 0.1);
-  border-radius: 4px;
-  color: var(--color-action);
-  font-size: 13px;
-  line-height: 18px;
-  min-width: 0;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  padding: 1px 6px;
-  font-weight: 500;
-  display: flex;
+  color: var(--color-text-muted);
 }
 
 .reviewBody {
@@ -405,7 +293,7 @@
   max-width: 150px;
 
   border-radius: 16px;
-  border: 1px solid #E5E5E5;
+  border: 1px solid var(--color-border-medium);
 
   overflow: hidden;
   z-index: 1;
@@ -456,7 +344,7 @@
   font-size: 12px;
   font-weight: 500;
   margin-top: 8px;
-  color: var(--color-action);
+  color: var(--color-link);
   user-select: none;
   -webkit-user-select: none;
   width: fit-content;
@@ -471,14 +359,14 @@
   display: flex;
   align-items: center;
   font-size: 0.85rem;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--color-text-muted);
   // Leaves room for the 8px round highlight that surrounds each icon.
   padding: 8px 0;
 
 }
 
 .star {
-  color: #049AE5;
+  color: var(--color-brand);
 }
 
 .commentsSection {
@@ -488,7 +376,7 @@
   padding-bottom: 24px;
 
   .line {
-    background-color: rgb(207, 217, 222);
+    background-color: var(--color-border-strong);
     width: 4px;
     margin-left: 16px;
     margin-right: 18px;
@@ -514,7 +402,7 @@
 
     .authorText {
       font-weight: 400;
-      color: rgba(110, 112, 114, 1);
+      color: var(--color-text-muted);
     }
 
     .time {
@@ -532,7 +420,7 @@
   .replyFooter {
     display: flex;
     align-items: center;
-    color: rgba(110, 112, 114, 1);
+    color: var(--color-text-muted);
     justify-content: space-between;
 
     .footerButtons {
@@ -554,7 +442,7 @@
 
     .filledRatingIcon {
       @extend .ratingIcon;
-      color: #049AE5;
+      color: var(--color-brand);
     }
 
     .likeCount {
@@ -583,7 +471,7 @@
 }
 
 .mention {
-  color: var(--color-action);
+  color: var(--color-link);
 }
 
 .viewMoreButton {
@@ -615,7 +503,7 @@
   margin-left: 41px;
   margin-bottom: 12px;
   font-weight: 500;
-  color: rgba(110, 112, 114, 1);
+  color: var(--color-text-muted);
   font-size: 12px;
   user-select: none;
   -webkit-user-select: none;
@@ -638,7 +526,7 @@
   align-items: center;
   cursor: pointer;
   margin-left: 4px;
-  color: rgba(110, 112, 114, 1);
+  color: var(--color-text-muted);
 
   svg {
     margin-right: 4px;
@@ -646,7 +534,7 @@
 }
 
 .adUrl {
-  color: var(--color-action);
+  color: var(--color-link);
 
 }
 
@@ -675,7 +563,7 @@
 
     height: 200px;
     max-width: 600px;
-    background-color: white;
+    background-color: var(--color-surface);
     border-radius: 8px;
 
     .popupText {
@@ -718,7 +606,7 @@
 .pinned {
   margin-bottom: 6px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--color-text-muted);
   font-weight: 500;
   span {
     margin-left: 4px;

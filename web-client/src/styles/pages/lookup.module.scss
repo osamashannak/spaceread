@@ -1,7 +1,7 @@
 // Shared layout for the top-level search pages (professors, courses).
 
 .lookupPage {
-  color: #15202b;
+  color: var(--color-text);
   margin: 0 auto;
   max-width: 600px;
   min-height: 100vh;
@@ -16,10 +16,16 @@
     padding-top: 16px;
     padding-bottom: 320px;
   }
+
+  // The footer below has the room that search results need.
+  &:has(~ footer) {
+    min-height: 0;
+    padding-bottom: 0;
+  }
 }
 
 .lookupIntro {
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 14px;
   font-weight: 500;
   line-height: 1.5;
@@ -27,7 +33,7 @@
 
   @media (max-width: 768px) {
     font-size: 13px;
-    padding: 4px 12px 0;
+    padding: 4px 16px 0;
   }
 }
 
@@ -39,21 +45,21 @@
   padding: 0 16px;
 
   @media (max-width: 768px) {
-    padding: 0 12px;
+    padding: 0 16px;
   }
 }
 
 .lookupStat {
-  background-color: #f7f9f9;
+  background-color: var(--color-surface-subtle);
   border-radius: 9999px;
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 600;
   padding: 5px 10px;
   white-space: nowrap;
 
   strong {
-    color: #15202b;
+    color: var(--color-text);
     font-size: 12px;
     font-weight: 800;
   }
@@ -61,19 +67,19 @@
 
 // One soft card holds the steps of the search, so they read as a single unit.
 .lookupPanel {
-  background-color: rgba(247, 249, 249, 0.9);
+  background-color: var(--color-surface-subtle);
   border-radius: 12px;
   margin: 16px 16px 0;
   padding: 16px;
 
   @media (max-width: 768px) {
-    margin: 14px 12px 0;
+    margin: 14px 16px 0;
     padding: 14px 12px;
   }
 }
 
 .panelLabel {
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 700;
   margin-bottom: 10px;
@@ -90,10 +96,10 @@
 // Stands in for the search bar until a university is chosen, at the same size so nothing moves.
 .searchPlaceholder {
   align-items: center;
-  background-color: #fff;
-  border: 1px solid #e0e8ef;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
   border-radius: 9999px;
-  color: rgb(139, 152, 165);
+  color: var(--color-text-faint);
   display: flex;
   font-size: 15px;
   gap: 10px;

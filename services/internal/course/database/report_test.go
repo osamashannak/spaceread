@@ -58,7 +58,7 @@ func TestFileReports(t *testing.T) {
 	}
 	report := func(session int64) {
 		t.Helper()
-		if err := store.InsertFileReport(ctx, FileReport{FileID: fileID, Reason: "exam_leak", Details: "Final exam", SessionID: session}); err != nil {
+		if err := store.InsertFileReport(ctx, FileReport{FileID: fileID, Reason: "copyright", Details: "Textbook", SessionID: session}); err != nil {
 			t.Fatal(err)
 		}
 	}

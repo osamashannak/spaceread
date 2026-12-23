@@ -1,10 +1,96 @@
 
+// Every colour that changes between light and dark mode. Use these names instead of writing a
+// colour in a page's own styles, or that page will look wrong in one of the two modes.
 :root {
-  // Text links and any button with white text. The brighter brand blue (#049ae5) is too light
-  // for text, so keep it for the logo, stars, icons and progress bars.
+  color-scheme: light;
+
+  // The page itself, then anything raised above it (menus, windows, inputs), then quiet panels.
+  --color-bg: #ffffff;
+  --color-bg-translucent: rgba(255, 255, 255, 0.92);
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f5f7f9;
+  --color-fill: #e9eef2;
+
+  --color-text: #0f1419;
+  --color-text-secondary: #3f4c5a;
+  --color-text-muted: #536471;
+  --color-text-faint: #6b7884;
+
+  --color-border: #eff3f4;
+  --color-border-medium: #dfe5ea;
+  --color-border-strong: #bfccd6;
+  --color-focus: #87c8f5;
+
+  // The logo, stars, icons and progress bars. Too light for text or for buttons with white text.
+  --color-brand: #049ae5;
+  --color-logo-end: #add8ff;
+  // The background of any button with white text. For blue text use --color-link instead.
   --color-action: #0470a8;
   --color-action-hover: #035a87;
+  --color-action-disabled: #87cefa;
+  --color-link: #0470a8;
+  --color-link-hover: #035a87;
+  --color-accent-soft: #eaf6fd;
+  --color-accent-border: #c5e6f9;
 
+  --color-coral: #c04f30;
+  --color-danger: #d02f2f;
+  --color-danger-soft: #fef2f2;
+  --color-success: #15803d;
+  --color-warning: #c2410c;
+  --color-warning-soft: #fff7ed;
+  --color-warning-border: #fed7aa;
+
+  --color-skeleton: #ebebeb;
+  --color-skeleton-shine: #f5f5f5;
+  --shadow-popup: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
+}
+
+// data-theme is set by the small script in index.html and kept up to date by lib/theme.ts.
+// Screens only, so a page printed from dark mode still prints dark text on white paper.
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --color-bg: #1f262e;
+    --color-bg-translucent: rgba(31, 38, 46, 0.92);
+    --color-surface: #2f3944;
+    --color-surface-subtle: #28313a;
+    --color-fill: #394550;
+
+    --color-text: #e9eef2;
+    --color-text-secondary: #cbd5dd;
+    --color-text-muted: #abb8c3;
+    --color-text-faint: #97a5b2;
+
+    --color-border: #36414c;
+    --color-border-medium: #46535f;
+    --color-border-strong: #5f6e7c;
+    --color-focus: #4c97c6;
+
+    --color-brand: #1ea7ee;
+    --color-action-hover: #0a7ab5;
+    --color-action-disabled: #3a6480;
+    --color-link: #74c7f5;
+    --color-link-hover: #a0d8f9;
+    --color-accent-soft: #24404f;
+    --color-accent-border: #33637f;
+
+    --color-coral: #f4a28e;
+    --color-danger: #fb9a9a;
+    --color-danger-soft: #4a2c31;
+    --color-success: #5fe394;
+    --color-warning: #fdc58a;
+    --color-warning-soft: #46341d;
+    --color-warning-border: #83592c;
+
+    --color-skeleton: #323d48;
+    --color-skeleton-shine: #3f4b57;
+    --shadow-popup: 0 0 0 1px #46535f, 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+:root {
   font-family: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
 
   // The mobile shell owns viewport clearance. Pages should only add their own
@@ -28,6 +114,14 @@
   margin: 0;
 }
 
+// Browsers give these their own font otherwise.
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 html {
   -ms-text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
@@ -46,7 +140,8 @@ body {
 
 body {
   margin: 0;
-  background-color: #ffffff;
+  background-color: var(--color-bg);
+  color: var(--color-text);
   min-width: 320px;
 
 }
@@ -61,6 +156,52 @@ main {
   flex-grow: 1;
   flex-shrink: 1;
   padding-top: 3rem;
+}
+
+// The library sets its own colours on each block, so this has to be more specific than a single class.
+:root .react-loading-skeleton {
+  --base-color: var(--color-skeleton);
+  --highlight-color: var(--color-skeleton-shine);
+}
+
+// Moving between pages: a quick cross-fade, while the tapped name glides up to become the heading.
+.gliding-heading {
+  view-transition-name: page-heading;
+  // Hugs the words, so the glide scales text into text rather than into a full-width box.
+  width: fit-content;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+::view-transition-group(page-heading) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+::view-transition-old(page-heading),
+::view-transition-new(page-heading) {
+  height: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+:root[data-swiped-back] {
+  &::view-transition-group(*),
+  &::view-transition-old(*),
+  &::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 button {
@@ -89,6 +230,12 @@ footer {
   flex-grow: 1;
   padding-top: 45px;
   padding-left: 15px;
+  // Stays in view beside long pages. When it's taller than the screen, its end does.
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: min(0px, calc(100vh - var(--footer-height, 0px)));
 }
 
 .grecaptcha-badge {
@@ -98,7 +245,7 @@ footer {
 .text-separator {
   padding-left: 4px;
   padding-right: 4px;
-  color: rgb(139, 152, 165);
+  color: var(--color-text-faint);
   font-weight: 400;
   user-select: none;
   -webkit-user-select: none;
@@ -106,6 +253,17 @@ footer {
 
 @media (max-width: 1300px) {
   footer {
+    margin: 0 auto;
+    max-width: 600px;
+    // Search results open over it, and need this much room.
+    min-height: 420px;
+    padding: 28px 16px;
+    position: static;
+    width: 100%;
+  }
+
+  // While the page above it still loads or has more reviews to show, it would be pushed down.
+  main:has([data-loading]) > footer {
     display: none;
   }
 

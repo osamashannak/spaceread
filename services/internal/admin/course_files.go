@@ -112,6 +112,8 @@ func (s *Server) SetCourseFileVisibility() http.Handler {
 			ActorUserID: s.actorUserID(ctx),
 			ReasonCode:  reasonCode,
 			Note:        cleanOptionalText(request.Note),
+
+			IncludeCopies: request.IncludeCopies,
 		})
 		if err != nil {
 			s.writeCourseFileDecisionError(w, r, err, "failed to update course file visibility")

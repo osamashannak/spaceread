@@ -1,5 +1,5 @@
 .notificationsPage {
-  color: #15202b;
+  color: var(--color-text);
   margin: 0 auto;
   max-width: 600px;
   min-height: 100vh;
@@ -12,7 +12,7 @@
 
 .headerCopy {
   .eyebrow {
-    color: #d45d3d;
+    color: var(--color-coral);
     display: block;
     font-size: 12px;
     font-weight: 800;
@@ -28,7 +28,7 @@
   }
 
   p {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 15px;
     font-weight: 500;
     line-height: 1.45;
@@ -46,7 +46,7 @@
 
 .headerSignal {
   align-items: center;
-  background-color: #f7f9f9;
+  background-color: var(--color-surface-subtle);
   border-radius: 9999px;
   display: inline-flex;
   flex: 0 0 auto;
@@ -60,13 +60,13 @@
   }
 
   span {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 10px;
     font-weight: 600;
   }
 
   svg {
-    color: #049ae5;
+    color: var(--color-brand);
     height: 13px;
     width: 13px;
   }
@@ -75,7 +75,7 @@
 .markAllButton {
   background: none;
   border: 0;
-  color: var(--color-action);
+  color: var(--color-link);
   cursor: pointer;
   font-family: inherit;
   font-size: 11px;
@@ -90,7 +90,7 @@
 
   &:focus-visible {
     border-radius: 4px;
-    outline: 2px solid #add8ff;
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 
@@ -103,7 +103,7 @@
 .actionError {
   background-color: rgba(194, 65, 65, 0.07);
   border-radius: 8px;
-  color: #a33a3a;
+  color: var(--color-danger);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.45;
@@ -130,13 +130,13 @@
   padding: 0 2px 10px;
 
   h2 {
-    color: #15202b;
+    color: var(--color-text);
     font-size: 16px;
     font-weight: 700;
   }
 
   span {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 11px;
     font-weight: 500;
   }
@@ -144,8 +144,8 @@
 
 .notificationList,
 .skeletonList {
-  background-color: rgb(239, 243, 244);
-  border: 1px solid rgb(239, 243, 244);
+  background-color: var(--color-fill);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
@@ -157,13 +157,13 @@
   list-style: none;
 
   > li {
-    background-color: #fff;
+    background-color: var(--color-bg);
   }
 }
 
 .notificationItem {
   align-items: center;
-  color: #15202b;
+  color: var(--color-text);
   display: grid;
   gap: 12px;
   grid-template-columns: 40px minmax(0, 1fr) 16px;
@@ -174,16 +174,16 @@
   transition: background-color 0.2s ease;
 
   &:hover {
-    background-color: rgb(248, 251, 253);
+    background-color: var(--color-surface-subtle);
     text-decoration: none;
 
     .chevron {
-      color: #049ae5;
+      color: var(--color-brand);
     }
   }
 
   &:focus-visible {
-    outline: 2px solid #add8ff;
+    outline: 2px solid var(--color-focus);
     outline-offset: -2px;
   }
 }
@@ -192,7 +192,7 @@
   background-color: rgba(4, 154, 229, 0.055);
 
   &::before {
-    background-color: #049ae5;
+    background-color: var(--color-brand);
     bottom: 0;
     content: "";
     left: 0;
@@ -202,7 +202,7 @@
   }
 
   .notificationGlyph {
-    background-color: #049ae5;
+    background-color: var(--color-brand);
     color: #fff;
   }
 
@@ -216,7 +216,7 @@
   align-self: start;
   background-color: rgba(4, 154, 229, 0.08);
   border-radius: 8px;
-  color: var(--color-action);
+  color: var(--color-link);
   display: flex;
   height: 40px;
   justify-content: center;
@@ -231,12 +231,12 @@
 
 .mentionGlyph {
   background-color: rgba(212, 93, 61, 0.08);
-  color: #b94f33;
+  color: var(--color-coral);
 }
 
 .unreadDot {
-  background-color: #049ae5;
-  border: 2px solid #fff;
+  background-color: var(--color-brand);
+  border: 2px solid var(--color-bg);
   border-radius: 50%;
   height: 9px;
   position: absolute;
@@ -251,7 +251,7 @@
   min-width: 0;
 
   > strong {
-    color: #15202b;
+    color: var(--color-text);
     display: -webkit-box;
     font-size: 15px;
     font-weight: 700;
@@ -263,7 +263,7 @@
 }
 
 .notificationBody {
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
   display: -webkit-box;
   font-size: 13px;
   line-height: 1.45;
@@ -276,7 +276,7 @@
 
 .notificationMeta {
   align-items: center;
-  color: rgb(139, 152, 165);
+  color: var(--color-text-faint);
   display: flex;
   font-size: 10px;
   font-weight: 600;
@@ -290,14 +290,14 @@
 }
 
 .metaDot {
-  background-color: rgb(203, 213, 225);
+  background-color: var(--color-border-strong);
   border-radius: 50%;
   height: 3px;
   width: 3px;
 }
 
 .chevron {
-  color: rgb(165, 177, 185);
+  color: var(--color-text-faint);
   display: flex;
   transition: color 0.2s ease;
 
@@ -309,7 +309,7 @@
 
 .statusPanel {
   align-items: flex-start;
-  background-color: rgba(247, 249, 249, 0.55);
+  background-color: var(--color-surface-subtle);
   border-radius: 10px;
   display: grid;
   gap: 0 13px;
@@ -318,7 +318,7 @@
   padding: 22px;
 
   h2 {
-    color: #15202b;
+    color: var(--color-text);
     font-size: 17px;
     font-weight: 700;
     grid-column: 2;
@@ -326,7 +326,7 @@
   }
 
   p {
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
     font-size: 13px;
     grid-column: 2;
     line-height: 1.5;
@@ -339,7 +339,7 @@
   align-items: center;
   background-color: rgba(4, 154, 229, 0.08);
   border-radius: 8px;
-  color: var(--color-action);
+  color: var(--color-link);
   display: flex;
   grid-row: 1 / span 3;
   height: 44px;
@@ -354,7 +354,7 @@
 
 .errorPanel .statusIllustration {
   background-color: rgba(194, 65, 65, 0.08);
-  color: #b84040;
+  color: var(--color-danger);
 }
 
 .statusAction {
@@ -366,7 +366,7 @@
     align-items: center;
     background: none;
     border: 0;
-    color: var(--color-action);
+    color: var(--color-link);
     cursor: pointer;
     display: inline-flex;
     font-family: inherit;
@@ -389,7 +389,7 @@
 
     &:focus-visible {
       border-radius: 3px;
-      outline: 2px solid #add8ff;
+      outline: 2px solid var(--color-focus);
       outline-offset: 3px;
     }
   }
@@ -399,7 +399,7 @@
 .skeletonIcon,
 .skeletonLines > span {
   animation: skeletonPulse 1.5s ease-in-out infinite;
-  background-color: rgb(235, 241, 244);
+  background-color: var(--color-fill);
 }
 
 .skeletonHeading {
@@ -411,7 +411,7 @@
 
 .skeletonItem {
   align-items: flex-start;
-  background-color: #fff;
+  background-color: var(--color-bg);
   display: grid;
   gap: 12px;
   grid-template-columns: 40px minmax(0, 1fr);

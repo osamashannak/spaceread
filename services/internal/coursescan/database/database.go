@@ -20,8 +20,9 @@ func New(db *database.DB) *ScanDB {
 	return &ScanDB{db: db}
 }
 
-// UnscannedFiles puts reported files first, then other public files, then the
-// review queue, then files that were already rejected. Files that failed before go last.
+// UnscannedFiles puts reported files first, then the review queue, because it
+// can't be reviewed until it is scanned, then public files, then files that were
+// already rejected. Files that failed before go last.
 func (db *ScanDB) UnscannedFiles(ctx context.Context) ([]coursescan.File, error) {
 	return db.listFiles(ctx, `
 		SELECT id, name, blob_name, '', NULL::text
@@ -29,7 +30,7 @@ func (db *ScanDB) UnscannedFiles(ctx context.Context) ([]coursescan.File, error)
 		WHERE scan_status = 'pending' AND vt_analysis_id IS NULL
 		ORDER BY scan_attempts,
 			EXISTS (SELECT 1 FROM course.file_report r WHERE r.file_id = f.id AND r.resolved_at IS NULL) DESC,
-			visible DESC, reviewed, created_at DESC`)
+			reviewed, visible DESC, created_at DESC`)
 }
 
 func (db *ScanDB) AwaitingAnalysis(ctx context.Context) ([]coursescan.File, error) {
@@ -37,7 +38,7 @@ func (db *ScanDB) AwaitingAnalysis(ctx context.Context) ([]coursescan.File, erro
 		SELECT id, name, blob_name, vt_analysis_id, scan_report::text
 		FROM course.file
 		WHERE scan_status = 'pending' AND vt_analysis_id IS NOT NULL
-		ORDER BY visible DESC, reviewed, created_at DESC`)
+		ORDER BY reviewed, visible DESC, created_at DESC`)
 }
 
 func (db *ScanDB) listFiles(ctx context.Context, query string) ([]coursescan.File, error) {
@@ -119,7 +120,8 @@ func (db *ScanDB) SaveAnalysis(ctx context.Context, fileID int64, analysisID str
 }
 
 // SaveResult also takes down a public file that turns out to be malicious and
-// puts it back in the review queue.
+// puts it back in the review queue. A clean copy of a file that is already
+// approved in the same course needs no review.
 func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursescan.Result) error {
 	report, err := json.Marshal(result.Report)
 	if err != nil {
@@ -145,6 +147,26 @@ func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursesca
 				scan_attempts = 0,
 				scanned_at = now()
 			WHERE id = $1`, fileID, result.Status, string(report), stats); err != nil {
+			return err
+		}
+		if result.Status == coursescan.StatusClean {
+			_, err := tx.Exec(ctx, `
+				WITH marked AS (
+					UPDATE course.file f
+					SET reviewed = true, reviewed_at = now()
+					WHERE f.id = $1 AND NOT f.reviewed
+					  AND EXISTS (
+						SELECT 1 FROM course.file copy
+						WHERE copy.sha256 = f.sha256 AND copy.course_tag = f.course_tag AND copy.id <> f.id
+						  AND copy.visible AND copy.reviewed)
+					RETURNING f.id, f.visible
+				)
+				INSERT INTO moderation.action_log (target_type, target_id, action, note, previous_state, next_state)
+				SELECT 'course_file', id::text, 'mark_duplicate',
+					'Marked automatically: an identical file is already approved in this course.',
+					jsonb_build_object('visible', visible, 'reviewed', false),
+					jsonb_build_object('visible', visible, 'reviewed', true)
+				FROM marked`, fileID)
 			return err
 		}
 		if result.Status != coursescan.StatusMalicious {

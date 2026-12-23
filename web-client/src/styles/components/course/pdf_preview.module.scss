@@ -13,10 +13,10 @@
   height: min(900px, calc(100% - 48px));
   max-width: none;
   max-height: none;
-  border: 1px solid rgb(239, 243, 244);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  background: white;
-  color: rgb(15, 23, 42);
+  background: var(--color-surface);
+  color: var(--color-text);
   box-shadow: 0 24px 80px rgb(0 0 0 / 25%);
   overflow: hidden;
 
@@ -46,7 +46,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 12px 12px 20px;
-  border-bottom: 1px solid rgb(239, 243, 244);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .actions {
@@ -71,7 +71,7 @@
   p {
     margin-top: 4px;
     font-size: 12px;
-    color: rgb(83, 100, 113);
+    color: var(--color-text-muted);
   }
 }
 
@@ -83,12 +83,12 @@
   height: 40px;
   border: 0;
   border-radius: 50%;
-  background: rgb(247, 249, 249);
+  background: var(--color-surface-subtle);
   color: inherit;
   cursor: pointer;
 
   &:hover {
-    background: rgb(239, 243, 244);
+    background: var(--color-fill);
   }
 
   svg {
@@ -101,7 +101,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  background: rgb(239, 243, 244);
+  background: var(--color-fill);
 }
 
 .frame {
@@ -131,15 +131,15 @@
 }
 
 .hint {
-  color: rgb(83, 100, 113);
+  color: var(--color-text-muted);
 }
 
 .retry {
-  border: 1px solid rgb(207, 217, 222);
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
-  background: white;
+  background: var(--color-surface);
   padding: 10px 16px;
-  color: #0676ad;
+  color: var(--color-link);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -170,7 +170,7 @@
 }
 
 .dialog :is(button, a):focus-visible {
-  outline: 2px solid #049ae5;
+  outline: 2px solid var(--color-brand);
   outline-offset: 3px;
 }
 

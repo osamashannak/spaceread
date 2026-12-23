@@ -96,7 +96,7 @@ function applyEmojiWrapperStyle(dom: HTMLElement, imageUrl: string, emojiText: s
     dom.style.backgroundPosition = 'center center';
     dom.style.backgroundRepeat = 'no-repeat';
     dom.style.backgroundSize = '1em';
-    dom.style.caretColor = '#111827';
+    dom.style.caretColor = 'var(--color-text)';
     dom.style.color = 'transparent';
     dom.style.removeProperty('-webkit-text-fill-color');
 
@@ -114,7 +114,7 @@ function applyEmojiWrapperStyle(dom: HTMLElement, imageUrl: string, emojiText: s
 }
 
 function applyEmojiTextStyle(dom: HTMLElement): void {
-    dom.style.caretColor = '#111827';
+    dom.style.caretColor = 'var(--color-text)';
     dom.style.color = 'transparent';
     dom.style.setProperty('-webkit-text-fill-color', 'transparent');
 }

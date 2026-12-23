@@ -12,9 +12,9 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/vision"
 	"github.com/osamashannak/uaeu-space/services/pkg/cache"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
-	"github.com/osamashannak/uaeu-space/services/pkg/google/perspective"
 	"github.com/osamashannak/uaeu-space/services/pkg/google/recaptcha"
 	"github.com/osamashannak/uaeu-space/services/pkg/google/translate"
+	"github.com/osamashannak/uaeu-space/services/pkg/openai/moderation"
 	"github.com/osamashannak/uaeu-space/services/pkg/ses"
 	"github.com/osamashannak/uaeu-space/services/pkg/snowflake"
 )
@@ -23,16 +23,21 @@ type recaptchaVerifier interface {
 	Verify(context.Context, string, string, string) (bool, error)
 }
 
+type contentModerator interface {
+	Check(context.Context, moderation.Input) (*moderation.Result, error)
+}
+
 type Server struct {
 	db               *database.ProfessorDB
 	generator        *snowflake.Generator
 	recaptcha        recaptchaVerifier
-	perspective      *perspective.Perspective
+	moderation       contentModerator
 	vision           *vision.AzureVision
 	translate        *translate.Translate
 	cache            *cache.Cache[[]v1.ProfessorInList]
 	similarProfCache *cache.Cache[[]v1.SimilarProfessor]
 	courseCache      *cache.Cache[[]v1.CourseInList]
+	summaryCache     *cache.Cache[[]v1.ProfessorSummary]
 	storage          *blobstorage.BlobStorage
 	gateway          *gateway.Gateway
 	sesClient        *ses.Client
@@ -41,7 +46,7 @@ type Server struct {
 func NewServer(db *database.ProfessorDB,
 	generator *snowflake.Generator,
 	recaptcha *recaptcha.Recaptcha,
-	perspective *perspective.Perspective,
+	moderation *moderation.Client,
 	vision *vision.AzureVision,
 	translate *translate.Translate,
 	storage *blobstorage.BlobStorage,
@@ -51,12 +56,13 @@ func NewServer(db *database.ProfessorDB,
 		db:               db,
 		generator:        generator,
 		recaptcha:        recaptcha,
-		perspective:      perspective,
+		moderation:       moderation,
 		vision:           vision,
 		translate:        translate,
 		cache:            cache.New[[]v1.ProfessorInList](12 * time.Hour),
 		similarProfCache: cache.New[[]v1.SimilarProfessor](7 * 24 * time.Hour),
 		courseCache:      cache.New[[]v1.CourseInList](7 * 24 * time.Hour),
+		summaryCache:     cache.New[[]v1.ProfessorSummary](time.Hour),
 		storage:          storage,
 		gateway:          gateway,
 		sesClient:        sesClient,
@@ -68,6 +74,9 @@ func (s *Server) Routes() http.Handler {
 
 	mux.Handle("GET /professor", s.gateway.OptionalAuthMiddleware(s.Get()))
 	mux.Handle("GET /professor/all", s.GetAll())
+	mux.Handle("GET /professor/popular", s.GetPopularProfessors())
+	mux.Handle("GET /professor/teaching", s.GetCourseProfessors())
+	mux.Handle("GET /professor/alternatives", s.GetAlternativeProfessors())
 	mux.Handle("GET /professor/request", s.gateway.Middleware(s.PrepareProfessorRequest()))
 	mux.Handle("POST /professor/request", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.RequestProfessor())))
 

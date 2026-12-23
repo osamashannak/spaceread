@@ -5,7 +5,6 @@ import ReportModal from "./report_modal.tsx";
 const reasons: Record<string, string> = {
     "Harmful or unsafe file": "harmful",
     "Wrong course": "wrong_course",
-    "Leaked exam or answers": "exam_leak",
     "Copyrighted material": "copyright",
     "Contains personal information": "personal_info",
     "Something else": "other",
