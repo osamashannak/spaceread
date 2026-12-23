@@ -665,6 +665,10 @@ $blue-edge: #034a70;
   > .question {
     margin-top: 0;
   }
+
+  > .question + .note {
+    margin: 4px 0 12px;
+  }
 }
 
 .unavailable {

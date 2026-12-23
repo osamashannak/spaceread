@@ -1,7 +1,7 @@
 import {useMemo} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import CreditsDone from "./credits_done.tsx";
-import {courseLevel} from "../../lib/schedule/needs.ts";
+import {alternativesIn, courseLevel} from "../../lib/schedule/needs.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 
 type PassedStepProps = {
@@ -17,10 +17,13 @@ interface CourseGroup {
     title: string;
     open: boolean;
     courses: string[];
+    /** Nobody takes all of these. */
+    optional?: boolean;
 }
 
 export default function PassedStep({degree, catalog, passed, onChange, onNext, onSkip}: PassedStepProps) {
     const groups = useMemo(() => groupCourses(degree), [degree]);
+    const alternatives = useMemo(() => alternativesIn(degree, catalog), [degree, catalog]);
     const done = new Set(passed);
     const listed = groups.flatMap(({courses}) => courses).filter((tag) => done.has(tag));
 
@@ -38,17 +41,17 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
             <p className={styles.intro}>Tap what you passed or are taking now.</p>
             <CreditsDone done={creditHours} total={degree.credits}/>
 
-            {groups.map(({title, open, courses}) => {
+            {groups.map(({title, open, courses, optional}) => {
                 const count = courses.filter((tag) => done.has(tag)).length;
                 // One course is enough where the degree asks for either.
-                const needed = courses.filter((tag, i) => done.has(tag) || !degree.either?.some((options) =>
+                const needed = courses.filter((tag, i) => done.has(tag) || !alternatives.some((options) =>
                     options.includes(tag) && options.some((other) => done.has(other) || courses.slice(0, i).includes(other))));
                 const all = count === needed.length;
                 return (
                     <details key={title} className={styles.group} open={open}>
-                        <summary>{title}<span className={styles.count} data-active={count > 0}>{count}/{needed.length}</span></summary>
+                        <summary>{title}{(!optional || count > 0) && <span className={styles.count} data-active={count > 0}>{optional ? count : `${count}/${needed.length}`}</span>}</summary>
                         <div className={styles.pills}>
-                            {courses.length > 1 && (
+                            {!optional && courses.length > 1 && (
                                 <button type="button" className={styles.allPill} onClick={() => toggle(all ? courses : needed, !all)}>
                                     {all ? "Clear" : "All of these"}
                                 </button>
@@ -99,9 +102,9 @@ function groupCourses(degree: Degree): CourseGroup[] {
     const requiredOnce = unseen(required);
     const yearOf = (tag: string) => Math.max(1, Math.min(4, courseLevel(tag)));
     const names = ["", "First year", "Second year", "Third year", "Fourth year and up"];
-    const groups = [1, 2, 3, 4].map((level) => ({title: names[level], open: level <= 2, courses: requiredOnce.filter((tag) => yearOf(tag) === level)}));
-    groups.splice(1, 0, {title: "General education", open: false, courses: unseen(general)});
-    groups.push({title: "Electives", open: false, courses: unseen(electives)}, {title: "Concentrations", open: false, courses: unseen(tracks)});
+    const groups: CourseGroup[] = [1, 2, 3, 4].map((level) => ({title: names[level], open: level <= 2, courses: requiredOnce.filter((tag) => yearOf(tag) === level)}));
+    groups.splice(1, 0, {title: "General education", open: false, optional: true, courses: unseen(general)});
+    groups.push({title: "Electives", open: false, optional: true, courses: unseen(electives)}, {title: "Concentrations", open: false, optional: true, courses: unseen(tracks)});
     return groups
         .map((group) => ({...group, courses: group.courses.sort((a, b) => a.localeCompare(b))}))
         .filter(({courses}) => courses.length);

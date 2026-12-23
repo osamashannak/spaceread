@@ -51,6 +51,7 @@ export default function CoursePicker(props: CoursePickerProps) {
     const results = query.trim()
         ? searchPreparedIndex(searchIndex, query, SEARCH_RESULTS).flatMap((item) => courseByTag.get((item as CourseItem).tag) ?? [])
         : [];
+    const neededByTag = useMemo(() => new Map(needs.flatMap(({courses}) => courses).map((course) => [course.tag, course])), [needs]);
     const tracks = needs.filter(({kind}) => kind === "track");
 
     const tile = (course: OfferedCourse) => (
@@ -77,7 +78,7 @@ export default function CoursePicker(props: CoursePickerProps) {
             {query.trim() && (
                 <ul className={styles.tiles} aria-label="Search results">
                     {results.map((course) => {
-                        const described = describeOffered(course, offered, student, passed);
+                        const described = neededByTag.get(course.tag) ?? describeOffered(course, offered, student, passed);
                         return described ? tile(described) : (
                             <li key={course.tag} className={styles.unavailable}>
                                 <strong>{course.title}</strong>
@@ -115,7 +116,7 @@ export default function CoursePicker(props: CoursePickerProps) {
 
 function NeedList({section, term, tile}: {section: NeedSection; term: string; tile: (course: OfferedCourse) => React.ReactNode}) {
     const [expanded, setExpanded] = useState(false);
-    const {kind, title, hoursLeft, all, courses, notOffered} = section;
+    const {kind, title, hoursLeft, all, oneEach, courses, notOffered} = section;
     const hidden = expanded ? 0 : Math.max(0, courses.length - COURSES_SHOWN);
 
     return (
@@ -123,6 +124,7 @@ function NeedList({section, term, tile}: {section: NeedSection; term: string; ti
             <h3 className={styles.question}>
                 {title}<span className={styles.count}>{all ? `${plural(hoursLeft, "credit")} left` : `Pick ${plural(hoursLeft, "credit")}`}</span>
             </h3>
+            {oneEach && <p className={styles.note}>Only one course from each area counts.</p>}
             {kind === "free" && <p className={styles.note}>Any course counts. Find one with the search above.</p>}
             <ul className={styles.tiles}>{courses.slice(0, courses.length - hidden).map(tile)}</ul>
             {hidden > 0 && (
@@ -151,7 +153,7 @@ function CourseTile({course, color, partners, onToggle}: CourseTileProps) {
     const notes = [
         restriction === "year" ? `Usually for ${years}` : restriction === "college" ? "Usually for another college" : null,
         missing.length ? `Needs ${missing.slice(0, 2).map((options) => listNames(options.slice(0, 3), "or")).join(missing.some((options) => options.length > 1) ? ", and " : " and ")} first` : null,
-        either.length ? `Choose ${listNames(["this", ...either], "or")}` : null,
+        !list && either.length && either.length <= 2 ? `Choose ${listNames(["this", ...either], "or")}` : null,
         partners.length ? `Take it with ${listNames(partners)}` : null,
         !open ? "Full" : null,
     ].filter((note) => note !== null);

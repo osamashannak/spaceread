@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
-import { describeOffered, remainingNeeds, suggestionOrder } from '../src/lib/schedule/needs.ts';
+import { alternativesIn, describeOffered, remainingNeeds, suggestionOrder } from '../src/lib/schedule/needs.ts';
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
 
@@ -112,8 +112,8 @@ test('skipping passed courses says nothing about prerequisites', () => {
 
 test('suggestions are ready to take, mixed, and leave out internships', () => {
   const order = suggestionOrder(needs([]), null).map(({ tag }) => tag);
-  assert.deepEqual(order, ['PRVT113', 'PUBL401', 'GEEM110', 'PUBL411', 'GEIT113', 'PHED101', 'PHI101']);
-  assert.deepEqual(suggestionOrder(needs([]), new Set()).map(({ tag }) => tag), ['PRVT113', 'GEEM110', 'GEIT113', 'PHED101', 'PHI101', 'PUBL401', 'PUBL411']);
+  assert.deepEqual(order, ['PRVT113', 'PUBL401', 'GEEM110', 'PUBL411', 'GEIT113', 'PHED101', 'PHI101', 'PUBL402']);
+  assert.deepEqual(suggestionOrder(needs([]), new Set()).map(({ tag }) => tag), ['PRVT113', 'GEEM110', 'GEIT113', 'PHED101', 'PHI101', 'PUBL401', 'PUBL411', 'PUBL402']);
   assert.ok(suggestionOrder(needs(['PRVT113']), new Set(['PRVT113'])).slice(0, 2).some(({ tag }) => tag === 'PRVT214'));
   assert.deepEqual(suggestionOrder([], null), []);
 });
@@ -186,6 +186,36 @@ test('courses that need each other are suggested side by side', () => {
   assert.deepEqual(order(course('LAB101', 1, 'LEC102'), course('LEC102', 3), course('ONE103', 3, 'TWO104'), course('SIX104', 3), course('TWO104', 1, 'ONE103')), ['LEC102', 'LAB101', 'ONE103', 'TWO104', 'SIX104']);
   // Without its partner, a course can't be registered.
   assert.deepEqual(order(course('ONE103', 3, 'TWO104'), course('SIX104', 3)), ['SIX104']);
+});
+
+test('a list that one course completes is a choice between its courses', () => {
+  const groups = [
+    { title: 'General Education', blocks: [block('Identity', 3, 'GEEM110'), block('Sustainability', 3, 'GESU121', 'CIVL290'), block('Languages', 3, 'CHIN101', 'FCH101', 'GER101', 'KOR101')] },
+    { title: 'General Education', hours: 3, blocks: [block('Humanities', 3, 'PHI101', 'HIS105'), block('Health', 3, 'PHED101')] },
+    { title: 'Elective Courses', blocks: [block('', 6, 'LNG401', 'LNG402', 'LNG403')] },
+  ];
+  const list = groups.flatMap(({ blocks }) => blocks.flatMap(({ courses }) => courses));
+  const engineering = { ...degree, groups };
+  const request = {
+    degree: engineering, student: {}, catalog: { degrees: [engineering], courses: Object.fromEntries(list.map((tag) => [tag, [tag, 3]])) },
+    offered: { ...offered, courses: list.map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }] })) },
+  };
+  const sections = (passed, taking) => remainingNeeds({ ...request, passed: new Set(passed), taking });
+  const show = (section) => section.courses.map(({ tag, either }) => [tag, ...either].join(' or '));
+  const [general, choices, electives] = sections([]);
+  assert.deepEqual([general.title, general.hoursLeft, show(general)], ['General education', 6, ['GEEM110', 'GESU121 or CIVL290', 'CIVL290 or GESU121']]);
+  // Three of these hours are for a language, and three for either of the other areas.
+  assert.deepEqual([choices.title, choices.hoursLeft, choices.oneEach], ['General education choices', 6, true]);
+  assert.deepEqual(choices.courses.map(({ tag, list }) => `${tag} ${list}`), ['CHIN101 Languages', 'FCH101 Languages', 'GER101 Languages', 'HIS105 Humanities', 'KOR101 Languages', 'PHED101 Health', 'PHI101 Humanities']);
+  assert.deepEqual([electives.oneEach, show(electives)], [false, ['LNG401', 'LNG402', 'LNG403']]);
+  assert.deepEqual(show(sections(['LNG402']).at(-1)), ['LNG401 or LNG403', 'LNG403 or LNG401']);
+  assert.equal(find(sections(['CIVL290', 'GEEM110']), 'General education'), undefined);
+
+  // Courses picked for this semester complete their list too, without counting as passed.
+  const suggested = (taking) => suggestionOrder(sections(['A300'], taking), new Set(['A300']), taking).map(({ tag }) => tag);
+  assert.ok(suggested([]).indexOf('GESU121') > suggested([]).indexOf('GEEM110'));
+  assert.deepEqual(suggested(['GESU121', 'KOR101', 'PHI101', 'LNG401', 'LNG402']), ['GEEM110']);
+  assert.deepEqual(alternativesIn(engineering, request.catalog).map((options) => options.length), [2, 4, 2]);
 });
 
 test('either of two sciences is enough', () => {

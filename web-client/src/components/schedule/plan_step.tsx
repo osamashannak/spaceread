@@ -127,7 +127,8 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
 
     /** Adds suggested courses that fit, up to the credit hours. Undefined when their times can't be loaded. */
     const addFitting = async (courses: string[], goal: number, skip?: ReadonlySet<string>) => {
-        const candidates = suggestions.filter(({tag}) => !courses.includes(tag) && !skip?.has(tag));
+        const needsLeft = remainingNeeds({degree, catalog, offered, student, passed, taking: courses});
+        const candidates = suggestionOrder(needsLeft, passed, courses).filter(({tag}) => !courses.includes(tag) && !skip?.has(tag));
         let picked = courses;
         // A fuller semester can take more candidates than the API sends at once.
         for (let from = 0, to = 0; from < candidates.length && hoursOf(picked) < goal && picked.length < MAX_COURSES; from = to) {
