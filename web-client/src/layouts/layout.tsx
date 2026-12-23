@@ -2,7 +2,7 @@ import styles from "../styles/layout.module.scss";
 import Header from "../components/header.tsx";
 import Footer from "../components/footer.tsx";
 import {GoogleReCaptchaProvider} from "react-google-recaptcha-v3";
-import {Outlet, ScrollRestoration} from "react-router-dom";
+import {Outlet, ScrollRestoration, useLocation} from "react-router-dom";
 import MobileNavigation from "../components/mobile_navigation.tsx";
 import {useEffect, useState} from "react";
 import {Helmet} from "@dr.pogodin/react-helmet";
@@ -21,7 +21,10 @@ export default function Layout() {
 
     const [width, setWidth] = useState(window.innerWidth);
     const dispatch = useAppDispatch();
+    const {pathname} = useLocation();
     const isWide = width > 1300;
+    // On a phone, the search pages are only for searching.
+    const isPhoneSearch = width <= 768 && /^\/(professor|course)\/?$/.test(pathname);
     useScrollMemory();
 
     useEffect(() => {
@@ -82,7 +85,7 @@ export default function Layout() {
                     )}
                 </ToastProvider>
                 {/* Without room beside the page, it comes at the end of it. */}
-                {!isWide && <Footer/>}
+                {!isWide && !isPhoneSearch && <Footer/>}
             </main>
 
             {isWide && <Footer/>}

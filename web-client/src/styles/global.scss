@@ -283,6 +283,8 @@ footer {
 
   body {
     margin-top: calc(var(--mobile-shell-top-height) + var(--mobile-safe-top));
+    // The bar above is part of the screen, so a short page doesn't scroll.
+    height: calc(100% - var(--mobile-shell-top-height) - var(--mobile-safe-top));
   }
 
   main {
