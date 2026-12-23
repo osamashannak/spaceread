@@ -1,6 +1,7 @@
 import {useMemo} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import CreditsDone from "./credits_done.tsx";
+import Icon from "./icon.tsx";
 import {alternativesIn, courseLevel} from "../../lib/schedule/needs.ts";
 import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
 
@@ -36,38 +37,43 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
 
     return (
         <section className={styles.panel}>
-            <h2 className={styles.heading}>What's done already?</h2>
-            <p className={styles.intro}>Tick what you passed or are taking now. Open a group to pick one by one.</p>
+            <div className={styles.lead}>
+                <h2 className={styles.heading}>What's done already?</h2>
+                <p className={styles.intro}>Tick what you passed or are taking now. Open a group to pick one by one.</p>
+            </div>
             <CreditsDone done={creditHours} total={degree.credits}/>
 
-            {groups.map(({title, courses, optional}) => {
-                const count = courses.filter((tag) => done.has(tag)).length;
-                // One course is enough where the degree asks for either.
-                const needed = courses.filter((tag, i) => done.has(tag) || !alternatives.some((options) =>
-                    options.includes(tag) && options.some((other) => done.has(other) || courses.slice(0, i).includes(other))));
-                const all = count === needed.length;
-                return (
-                    <details key={title} className={styles.group}>
-                        <summary>
-                            {title}
-                            {!optional && (
-                                <button type="button" className={styles.tickAll} role="checkbox" aria-checked={all || (count > 0 && "mixed")}
-                                        aria-label={`All ${title}`} onClick={() => toggle(all ? courses : needed, !all)}>
-                                    {all ? "✓" : count > 0 && "–"}
-                                </button>
-                            )}
-                        </summary>
-                        <div className={styles.pills}>
-                            {courses.map((tag) => (
-                                <button key={tag} type="button" className={styles.donePill} aria-pressed={done.has(tag)}
-                                        onClick={() => toggle([tag], !done.has(tag))}>
-                                    {catalog.courses[tag][0] || tag} <small>{tag}</small>
-                                </button>
-                            ))}
-                        </div>
-                    </details>
-                );
-            })}
+            <div className={`${styles.body} ${styles.card} ${styles.groups}`}>
+                {groups.map(({title, courses, optional}) => {
+                    const count = courses.filter((tag) => done.has(tag)).length;
+                    // One course is enough where the degree asks for either.
+                    const needed = courses.filter((tag, i) => done.has(tag) || !alternatives.some((options) =>
+                        options.includes(tag) && options.some((other) => done.has(other) || courses.slice(0, i).includes(other))));
+                    const all = count === needed.length;
+                    return (
+                        <details key={title} className={styles.group}>
+                            <summary>
+                                <Icon name="chevron"/>{title}
+                                {!optional && (
+                                    <button type="button" className={styles.tickAll} role="checkbox" aria-checked={all || (count > 0 && "mixed")}
+                                            aria-label={`All ${title}`} onClick={() => toggle(all ? courses : needed, !all)}>
+                                        <span className={styles.mark}><Icon name={all || !count ? "check" : "minus"}/></span>
+                                    </button>
+                                )}
+                            </summary>
+                            <div className={styles.options}>
+                                {courses.map((tag) => (
+                                    <button key={tag} type="button" className={styles.option} aria-pressed={done.has(tag)}
+                                            onClick={() => toggle([tag], !done.has(tag))}>
+                                        <span className={styles.mark}><Icon name="check" size={14}/></span>
+                                        <span>{catalog.courses[tag][0] || tag} <small>{tag}</small></span>
+                                    </button>
+                                ))}
+                            </div>
+                        </details>
+                    );
+                })}
+            </div>
 
             <div className={styles.tray}>
                 <button type="button" className={styles.primaryButton} onClick={onNext}>

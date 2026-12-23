@@ -10,7 +10,7 @@ import RegisterSheet from "./register_sheet.tsx";
 import WeekGrid from "./week_grid.tsx";
 import {describeChange} from "../../lib/schedule/changes.ts";
 import type {Choice} from "../../lib/schedule/choices.ts";
-import {creditLoadNote, type Campus, type Student} from "../../lib/schedule/eligibility.ts";
+import type {Student} from "../../lib/schedule/eligibility.ts";
 import {courseColors, listNames, plural} from "../../lib/schedule/format.ts";
 import {needEachOther, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
@@ -225,24 +225,26 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
                     </div>
                 ) : (
                     <>
-                        {plan?.unavailable.map(({course, reason}) => (
-                            <div key={course} className={styles.warningBox}>
-                                <span>
-                                    <strong>{course}</strong> {reason === "other_campus" ? `is only for ${student.campus === "female" ? "male" : "female"} students` : "isn't offered"} in {term}, so we planned without it.
-                                </span>
-                                <button type="button" className={styles.linkButton} onClick={() => toggle(course)}>Remove</button>
-                            </div>
-                        ))}
-                        {plan?.conflict ? (
-                            <ConflictMessage conflict={plan.conflict} onDrop={(courses) => select(selected.filter((tag) => !courses.includes(tag)))}/>
-                        ) : (
-                            <Week schedule={schedule} campus={student.campus} total={plan?.total ?? 0} daysOff={plan?.daysOff ?? []} empty={!selected.length} slow={slow}
-                                  change={change} titles={titles} colorOf={loaded?.colors ?? colorOf} preferences={preferences}
-                                  onAdjust={adjust} onOpen={setOpen} onRegister={() => setRegistering(true)}/>
-                        )}
-                        {plan && (
-                            <WeekTray rough={isRough(preferences) && plan.total > 1} canRegister={Boolean(schedule)}
-                                      onCourses={() => show("courses")} onRegister={() => setRegistering(true)}
+                        <div className={`${styles.card} ${styles.weekCard}`}>
+                            {plan?.unavailable.map(({course, reason}) => (
+                                <div key={course} className={styles.warningBox}>
+                                    <span>
+                                        <strong>{course}</strong> {reason === "other_campus" ? `is only for ${student.campus === "female" ? "male" : "female"} students` : "isn't offered"} in {term}, so we planned without it.
+                                    </span>
+                                    <button type="button" className={styles.linkButton} onClick={() => toggle(course)}>Remove</button>
+                                </div>
+                            ))}
+                            {plan?.conflict ? (
+                                <ConflictMessage conflict={plan.conflict} onDrop={(courses) => select(selected.filter((tag) => !courses.includes(tag)))}/>
+                            ) : (
+                                <Week schedule={schedule} total={plan?.total ?? 0} daysOff={plan?.daysOff ?? []} empty={!selected.length} slow={slow}
+                                      change={change} titles={titles} colorOf={loaded?.colors ?? colorOf} preferences={preferences}
+                                      onAdjust={adjust} onOpen={setOpen}/>
+                            )}
+                        </div>
+                        {plan && schedule && (
+                            <WeekTray rough={isRough(preferences) && plan.total > 1}
+                                      onRegister={() => setRegistering(true)}
                                       onImprove={() => adjust({...preferences, avoidEarly: true, bestProfessors: true, fewerDays: true, shortGaps: true})}/>
                         )}
                     </>
@@ -274,7 +276,6 @@ const isRough = ({avoidEarly, bestProfessors, fewerDays, shortGaps, dayOff}: Pre
 type WeekProps = {
     /** Missing while there are no courses, or while they load. */
     schedule: Schedule | undefined;
-    campus: Campus | undefined;
     total: number;
     daysOff: number[];
     empty: boolean;
@@ -286,13 +287,11 @@ type WeekProps = {
     preferences: Preferences;
     onAdjust: (preferences: Preferences) => void;
     onOpen: (choice: Choice) => void;
-    onRegister: () => void;
 };
 
-function Week({schedule, campus, total, daysOff, empty, slow, change, titles, colorOf, preferences, onAdjust, onOpen, onRegister}: WeekProps) {
-    const {choices = [], creditHours = 0, warnings = [], unmetPreferences = []} = schedule ?? {};
+function Week({schedule, total, daysOff, empty, slow, change, titles, colorOf, preferences, onAdjust, onOpen}: WeekProps) {
+    const {choices = [], warnings = [], unmetPreferences = []} = schedule ?? {};
     const {avoidEarly, bestProfessors, fewerDays, shortGaps} = preferences;
-    const load = schedule && creditLoadNote(creditHours);
     const rough = isRough(preferences);
     // The buttons already show how early the week starts, and why a day can't be free.
     const lost = unmetPreferences.flatMap((unmet) => unmet.type === "professor" ? [`The ${unmet.course} professor you kept doesn't fit.`] : []);
@@ -333,37 +332,25 @@ function Week({schedule, campus, total, daysOff, empty, slow, change, titles, co
                 </ul>
             </Collapse>
 
-            <WeekGrid schedule={schedule} campus={campus} previous={change?.before} searching={slow} titles={titles} colorOf={colorOf} onSelect={onOpen}/>
+            <WeekGrid schedule={schedule} previous={change?.before} searching={slow} titles={titles} colorOf={colorOf} onSelect={onOpen}/>
 
-            {load && (
-                <p className={styles.note}>
-                    {load === "below_normal"
-                        ? `${plural(creditHours, "credit")} usually needs the dean's approval. That's fine if you have it or you're graduating.`
-                        : `${plural(creditHours, "credit")} usually needs approval.`}
-                </p>
-            )}
-            {schedule && rough && total > 1 && <button type="button" className={styles.linkButton} onClick={onRegister}>Happy with this one? Register</button>}
         </>
     );
 }
 
 type WeekTrayProps = {
     rough: boolean;
-    canRegister: boolean;
-    onCourses: () => void;
     onImprove: () => void;
     onRegister: () => void;
 };
 
-function WeekTray({rough, canRegister, onCourses, onImprove, onRegister}: WeekTrayProps) {
+function WeekTray({rough, onImprove, onRegister}: WeekTrayProps) {
     return (
         <div className={`${styles.tray} ${styles.trayButtons}`}>
-            <button type="button" className={`${styles.secondaryButton} ${styles.phoneOnly}`} onClick={onCourses}>Courses</button>
-            {canRegister && (rough ? (
-                <button type="button" className={styles.magicButton} onClick={onImprove}><Emoji code="1fa84" size={24}/>Improve it all</button>
-            ) : (
-                <button type="button" className={styles.primaryButton} onClick={onRegister}>I'm happy, register</button>
-            ))}
+            {rough && <button type="button" className={styles.magicButton} onClick={onImprove}><Emoji code="1fa84" size={24}/>Improve it all</button>}
+            <button type="button" className={rough ? styles.secondaryButton : styles.primaryButton} onClick={onRegister}>
+                {rough ? "Register" : "I'm happy, register"}
+            </button>
         </div>
     );
 }

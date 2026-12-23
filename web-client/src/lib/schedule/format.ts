@@ -1,6 +1,5 @@
 import type {ScheduleSectionAPI} from "../../typed/schedule.ts";
 import type {Choice, Slot} from "./choices.ts";
-import type {Campus} from "./eligibility.ts";
 
 export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -86,13 +85,11 @@ export function roomOf({sections}: Choice, {day, start}: Slot): string {
     return "";
 }
 
-// UAEU's campus map puts these class buildings on one side, and its labs in between for everyone.
-const SIDES: Record<string, Campus | "shared"> = {C: "female", F: "male", H: "male", E: "shared"};
+/** The building of a room such as "C1 0012". Null when it's online or not decided yet. */
+export const buildingOf = (room: string) => /^[A-Z]\d+(?= |$)/.exec(room)?.[0] ?? null;
 
-/** Which side of the campus a room such as "C1 0012" is on. */
-export const sideOf = (room: string) => /^[CEFH]\d /.test(`${room} `) ? SIDES[room[0]] : null;
-
-export const SIDE_NAMES = {female: "Female side", male: "Male side", shared: "Shared"};
+/** Whether both female and male students can be in the class. */
+export const isCoEd = ({campus, main}: Choice) => !campus && main.campus === "Co-Education Classes";
 
 /** What to look for in registration, such as "Section 01 + lab 51". */
 export function describeSections({main, sections}: Choice): string {

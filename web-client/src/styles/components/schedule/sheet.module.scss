@@ -1,14 +1,11 @@
 @use "chunky";
 
-$muted: rgb(83, 100, 113);
-$blue: var(--color-action);
-
 .sheet {
   animation: slide 0.3s chunky.$ease;
   background-color: #fff;
   border: 0;
   border-radius: 24px 24px 0 0;
-  color: #15202b;
+  color: var(--ink);
   margin: auto 0 0;
   max-height: 88vh;
   max-height: 88dvh;
@@ -22,7 +19,7 @@ $blue: var(--color-action);
     background-color: rgba(21, 32, 43, 0.5);
   }
 
-  // As long as CLOSE_TIME in plan_step.tsx.
+  // As long as CLOSE_TIME in plan_step.tsx and choice_row.tsx.
   &[data-closing="true"] {
     animation: slide-away 0.2s ease-in forwards;
 
@@ -80,14 +77,15 @@ $blue: var(--color-action);
 }
 
 .close {
+  align-items: center;
   background-color: rgba(21, 32, 43, 0.08);
   border: 0;
   border-radius: 50%;
   color: inherit;
+  display: flex;
   flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 700;
   height: 40px;
+  justify-content: center;
   width: 40px;
 }
 
@@ -117,7 +115,7 @@ $blue: var(--color-action);
   }
 
   a {
-    color: $blue;
+    color: var(--color-action);
     font-weight: 700;
   }
 
@@ -127,7 +125,7 @@ $blue: var(--color-action);
 }
 
 .muted {
-  color: $muted;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -148,12 +146,18 @@ $blue: var(--color-action);
   margin-top: 20px;
 
   button {
-    @include chunky.tile;
+    @include chunky.plain-button;
     flex: 1;
     font-size: 14px;
-    min-height: 48px;
     padding: 0 12px;
     white-space: nowrap;
+
+    &[aria-pressed="true"] {
+      background-color: var(--picked-tint);
+      border-color: var(--picked);
+      box-shadow: 0 3px 0 var(--picked);
+      color: var(--picked-text);
+    }
   }
 
   .swap {
@@ -250,7 +254,7 @@ $blue: var(--color-action);
   }
 
   span {
-    color: $muted;
+    color: var(--muted);
     display: block;
     font-size: 13px;
     line-height: 1.35;
@@ -258,7 +262,7 @@ $blue: var(--color-action);
 }
 
 .section {
-  color: $muted;
+  color: var(--muted);
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 600;
@@ -297,7 +301,7 @@ $blue: var(--color-action);
 .cantGetIn {
   background: none;
   border: 0;
-  color: $blue;
+  color: var(--color-action);
   display: block;
   font-size: 14px;
   font-weight: 700;

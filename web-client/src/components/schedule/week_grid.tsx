@@ -4,8 +4,7 @@ import colors from "../../styles/components/schedule/colors.module.scss";
 import Emoji from "./emoji.tsx";
 import {timesOf} from "../../lib/schedule/changes.ts";
 import type {Choice, Slot} from "../../lib/schedule/choices.ts";
-import type {Campus} from "../../lib/schedule/eligibility.ts";
-import {DAY_NAMES, formatTime, roomOf, shortDay, SIDE_NAMES, sideOf} from "../../lib/schedule/format.ts";
+import {buildingOf, DAY_NAMES, formatTime, isCoEd, roomOf, shortDay} from "../../lib/schedule/format.ts";
 import type {Schedule} from "../../lib/schedule/planner.ts";
 
 const WEEKDAYS = [1, 2, 3, 4, 5];
@@ -26,8 +25,6 @@ interface Block {
 type WeekGridProps = {
     /** Missing while there is nothing to show yet. */
     schedule: Schedule | undefined;
-    /** Where the student normally has classes. */
-    campus: Campus | undefined;
     /** The schedule this one replaces, to keep the classes that move on top. */
     previous: Schedule | undefined;
     /** Shows classes looking for their place while the real ones load. */
@@ -38,7 +35,7 @@ type WeekGridProps = {
 };
 
 /** A week at a glance. */
-export default function WeekGrid({schedule, campus, previous, searching, titles, colorOf, onSelect}: WeekGridProps) {
+export default function WeekGrid({schedule, previous, searching, titles, colorOf, onSelect}: WeekGridProps) {
     const blocks = useMemo<Block[]>(() => (schedule?.choices ?? []).flatMap((choice) => [...choice.classes]
         .sort((a, b) => a.day - b.day || a.start - b.start)
         .map((slot, i) => ({key: `${choice.course} ${i}`, choice, slot, color: colorOf[choice.course]}))), [schedule, colorOf]);
@@ -87,7 +84,7 @@ export default function WeekGrid({schedule, campus, previous, searching, titles,
                 })}
                 {/* Always in the same order, since moving an element in the page cuts its animation short. */}
                 {[...blocks, ...leaving].sort((a, b) => a.key.localeCompare(b.key)).map((block, i) => (
-                    <ClassBlock key={block.key} block={block} campus={campus} title={titles.get(block.choice.course) ?? block.choice.course}
+                    <ClassBlock key={block.key} block={block} title={titles.get(block.choice.course) ?? block.choice.course}
                                 column={days.indexOf(block.slot.day)} firstHour={firstHour} leaving={leaving.includes(block)}
                                 moving={before.has(block.choice.course) && before.get(block.choice.course) !== timesOf(block.choice)}
                                 delay={before.size ? 120 : i * 35} onSelect={() => onSelect(block.choice)}/>
@@ -104,7 +101,6 @@ export default function WeekGrid({schedule, campus, previous, searching, titles,
 
 type ClassBlockProps = {
     block: Block;
-    campus: Campus | undefined;
     title: string;
     column: number;
     firstHour: number;
@@ -115,12 +111,11 @@ type ClassBlockProps = {
     onSelect: () => void;
 };
 
-function ClassBlock({block: {choice, slot, color}, campus, title, column, firstHour, leaving, moving, delay, onSelect}: ClassBlockProps) {
+function ClassBlock({block: {choice, slot, color}, title, column, firstHour, leaving, moving, delay, onSelect}: ClassBlockProps) {
     // Only matters when the class shows up. Changing it later would play that again.
     const [appearAfter] = useState(delay);
     const {day, start, end} = slot;
-    const side = sideOf(roomOf(choice, slot));
-    const place = side ? SIDE_NAMES[side] : slot.onCampus ? null : "Online";
+    const place = [slot.onCampus ? buildingOf(roomOf(choice, slot)) : "Online", isCoEd(choice) && "Co-ed"].filter(Boolean).join(" · ");
     return (
         <div className={styles.block} data-leaving={leaving || undefined} data-moving={moving || undefined} style={{
             "--column": column,
@@ -135,7 +130,7 @@ function ClassBlock({block: {choice, slot, color}, campus, title, column, firstH
                 <strong className={styles.title}>{title}</strong>
                 <span>{clock(start)} <span className={styles.end}>to {clock(end)}</span></span>
                 {choice.score !== null && <span className={styles.score}>★ {choice.score.toFixed(1)}</span>}
-                {place && <span className={styles.place} data-usual={side === campus}>{place.split(" ")[0]}<span>{place.replace(/^\w+/, "")}</span></span>}
+                {place && <span className={styles.place}>{place}</span>}
             </button>
         </div>
     );

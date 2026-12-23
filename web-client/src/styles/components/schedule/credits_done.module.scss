@@ -1,49 +1,45 @@
 @use "chunky";
 
-// Hides the courses that scroll behind it.
+// Stays in sight on phones, below the site's bar.
 .sticky {
-  background-color: #fff;
-  box-shadow: 0 10px 10px #fff;
-  margin: 8px -6px 0;
-  padding: 6px;
+  margin-top: 16px;
   position: sticky;
-  top: calc(var(--mobile-shell-top-height) + var(--mobile-safe-top));
+  top: calc(var(--mobile-shell-top-height) + var(--mobile-safe-top) + 8px);
   z-index: 5;
 
   @media (min-width: 769px) {
     // Below the page title.
-    top: 56px;
+    top: 72px;
   }
 }
 
 .bar {
-  align-items: center;
-  background-color: var(--color-action);
+  @include chunky.card;
   border-radius: 20px;
-  color: #fff;
-  display: flex;
-  font-size: 15px;
-  font-weight: 700;
-  gap: 16px;
-  padding: 10px 20px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 18px 16px;
 
   strong {
-    font-size: 32px;
+    color: var(--ink);
+    font-size: 28px;
     font-weight: 800;
     letter-spacing: -0.03em;
-    line-height: 1.1;
+    line-height: 1.2;
+    margin-right: 2px;
   }
 }
 
 .meter {
-  background-color: rgba(0, 0, 0, 0.22);
+  background-color: var(--soft);
   border-radius: 9999px;
-  flex: 1;
-  height: 14px;
+  height: 8px;
+  margin-top: 6px;
   overflow: hidden;
 
   span {
-    background-color: #ffcb2e;
+    background-color: #049ae5;
     border-radius: inherit;
     display: block;
     height: 100%;

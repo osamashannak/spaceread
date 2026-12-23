@@ -2,6 +2,7 @@ import styles from "../../styles/components/schedule/credit_goal.module.scss";
 import colors from "../../styles/components/schedule/colors.module.scss";
 import AnimatedNumber from "./animated_number.tsx";
 import Emoji from "./emoji.tsx";
+import Icon from "./icon.tsx";
 import {creditLoadNote} from "../../lib/schedule/eligibility.ts";
 import {plural} from "../../lib/schedule/format.ts";
 
@@ -33,9 +34,9 @@ export default function CreditGoal({goal, picked, selected, colorOf, canFill, bu
     return (
         <section className={styles.card} aria-label="Credits">
             <div className={styles.picker}>
-                <button type="button" aria-label="Fewer credits" disabled={goal <= LOWEST} onClick={() => onGoal(goal - 1)}>−</button>
+                <button type="button" aria-label="Fewer credits" disabled={goal <= LOWEST} onClick={() => onGoal(goal - 1)}><Icon name="minus" size={22}/></button>
                 <p aria-live="polite"><strong key={goal}>{goal}</strong> credits</p>
-                <button type="button" aria-label="More credits" disabled={goal >= HIGHEST} onClick={() => onGoal(goal + 1)}>+</button>
+                <button type="button" aria-label="More credits" disabled={goal >= HIGHEST} onClick={() => onGoal(goal + 1)}><Icon name="plus" size={22}/></button>
             </div>
             <p className={styles.load}>{load && `${load === "below_normal" ? "Under 12" : "Over 19"} usually needs approval`}</p>
 
@@ -43,7 +44,7 @@ export default function CreditGoal({goal, picked, selected, colorOf, canFill, bu
                 {selected.map((tag) => (
                     <li key={tag}>
                         <button type="button" className={colors.course} data-color={colorOf[tag]} aria-label={`Remove ${tag}`} onClick={() => onRemove(tag)}>
-                            {tag} <span aria-hidden="true">✕</span>
+                            {tag}<Icon name="close" size={12}/>
                         </button>
                     </li>
                 ))}

@@ -4,19 +4,22 @@
   display: grid;
   gap: 6px;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-top: 12px;
+  margin-top: 2px;
+
+  @media (min-width: 769px) {
+    margin-top: 12px;
+  }
 
   button {
-    @include chunky.tile;
+    @include chunky.option;
     align-items: center;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 8px 1px 7px;
+    padding: 10px 1px 9px;
 
     &:disabled {
-      box-shadow: none;
-      color: rgb(83, 100, 113);
+      color: var(--muted);
     }
 
     &:is([aria-pressed="true"], [data-active="true"]) img {
@@ -61,7 +64,7 @@
   }
 
   @media (min-width: 769px) {
-    gap: 10px;
+    gap: 8px;
 
     strong {
       font-size: 13px;
@@ -82,15 +85,13 @@
   padding: 10px 0 5px;
 
   button {
-    @include chunky.tile;
+    @include chunky.option;
     font-size: 13px;
     min-height: 44px;
 
     // Still says why when tapped.
     &[data-possible="false"]:not([aria-pressed="true"]) {
-      background-color: #f1f5f8;
-      box-shadow: none;
-      color: rgb(83, 100, 113);
+      color: var(--muted);
       text-decoration: line-through;
     }
   }

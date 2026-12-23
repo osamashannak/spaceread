@@ -2,11 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planSchedule } from '../src/lib/schedule/planner.ts';
 import { creditLoadNote, describeYears, estimateYear, likelyRestriction } from '../src/lib/schedule/eligibility.ts';
-import { sideOf } from '../src/lib/schedule/format.ts';
 import { pickFittingCourses } from '../src/lib/schedule/suggest.ts';
 import { fairScore } from '../src/lib/schedule/choices.ts';
 import { describeChange } from '../src/lib/schedule/changes.ts';
-import { courseColors, describeMeetings, inWeekOrder } from '../src/lib/schedule/format.ts';
+import { buildingOf, courseColors, describeMeetings, inWeekOrder, isCoEd } from '../src/lib/schedule/format.ts';
 import { fullTitle } from '../src/lib/schedule/titles.ts';
 
 const DAYS = { Su: 0, Mo: 1, Tu: 2, We: 3, Th: 4, Fr: 5 };
@@ -404,7 +403,15 @@ test('suggestions aim for the credits a student wants', () => {
   assert.deepEqual(pick(3, ['C100', 'C101']), ['C100', 'C101']);
 });
 
-test('rooms are on one side of the campus or shared', () => {
-  assert.deepEqual(['C1 0012', 'H4 1003', 'F3 021', 'E1 2007', 'C6'].map(sideOf), ['female', 'male', 'male', 'shared', 'female']);
-  assert.deepEqual(['', 'Online', 'OFC', 'NRR', 'CX 12', 'E10 1'].map(sideOf), [null, null, null, null, null, null]);
+test('classes show their building once it is known', () => {
+  assert.deepEqual(['C1 0012', 'H4 1003', 'F3', 'E1 2007'].map(buildingOf), ['C1', 'H4', 'F3', 'E1']);
+  assert.deepEqual(['', 'Online', 'OFC', 'NRR 12'].map(buildingOf), [null, null, null, null]);
+});
+
+test('only classes that both female and male students can join are co-ed', () => {
+  const choice = (campus, reserved) => ({ campus: reserved, main: { campus } });
+  assert.equal(isCoEd(choice('Co-Education Classes', null)), true);
+  assert.equal(isCoEd(choice('Co-Education Classes', 'female')), false);
+  assert.equal(isCoEd(choice('Online', null)), false);
+  assert.equal(isCoEd(choice('Male_Campus', 'male')), false);
 });

@@ -1,12 +1,22 @@
 @use "../components/schedule/chunky";
 
-$text: #15202b;
-$muted: rgb(83, 100, 113);
-$blue: var(--color-action);
-$blue-edge: #034a70;
+$canvas: #eff4f8;
+$bar: 72px;
+// What stays free below the cards on wide screens.
+$end: 20px;
 
 .planner {
-  color: $text;
+  --ink: #15202b;
+  --muted: rgb(83, 100, 113);
+  --canvas: #{$canvas};
+  --surface: #fff;
+  --soft: #f1f5f9;
+  --hover: #e6edf3;
+  --line: #dbe4eb;
+  --picked: #0a74bd;
+  --picked-tint: #e3f3fd;
+  --picked-text: #075a94;
+  color: var(--ink);
   margin: 0 auto;
   max-width: 600px;
   scroll-margin-top: 80px;
@@ -22,17 +32,14 @@ $blue-edge: #034a70;
   }
 
   @media (min-width: 769px) {
-    // Nothing below the buttons, or they would move up at the end of the page.
-    padding-top: 16px;
+    max-width: 620px;
+    padding: 0 10px;
   }
 
-  // Room for two columns, which every step keeps so nothing shifts between them. Same width as WIDE_SCREEN.
+  // The student's answers on the left and a card on the right, in every step. Same width as WIDE_SCREEN.
   @media (min-width: 1200px) {
-    max-width: 920px;
-
-    .pageTitle > * {
-      width: 920px;
-    }
+    max-width: 960px;
+    padding: 0 20px;
   }
 
   strong {
@@ -48,14 +55,24 @@ $blue-edge: #034a70;
   }
 }
 
-// Otherwise the top bar's height is added to a full screen.
+// The cards need something to lie on, next to the site's white menu.
 :global(body):has(.planner) {
+  background-color: $canvas;
+  // Otherwise the top bar's height is added to a full screen.
   height: auto;
+
+  :global(header) > div > div {
+    background-color: #fff;
+  }
 }
 
-@media (min-width: 1200px) {
-  :global(main):has(.planner) {
-    flex: 0 1 920px;
+:global(main):has(.planner) {
+  @media (min-width: 769px) {
+    padding-top: 0;
+  }
+
+  @media (min-width: 1200px) {
+    flex: 0 1 960px;
   }
 }
 
@@ -76,62 +93,49 @@ $blue-edge: #034a70;
 
   &:focus-visible {
     outline: 3px solid #049ae5;
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 }
 
-// The big headings say where you are, so phones can skip the title.
-.pageTitle {
-  @media (max-width: 768px) {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    width: 1px;
-  }
-}
+.topBar {
+  padding: 0 14px;
 
-.progress {
-  align-items: center;
-  display: flex;
-  gap: 10px;
-  // Keeps the bar in place when the back button shows up.
-  min-height: 40px;
-  padding: 0 16px;
+  h1 {
+    font-size: 18px;
+    font-weight: 700;
+
+    // The steps and headings say where you are, so phones can skip the title.
+    @media (max-width: 768px) {
+      clip-path: inset(50%);
+      height: 1px;
+      overflow: hidden;
+      position: absolute;
+      width: 1px;
+    }
+  }
 
   @media (min-width: 769px) {
-    margin-top: 12px;
+    align-items: center;
+    backdrop-filter: blur(10px);
+    background-color: rgba($canvas, 0.88);
+    display: flex;
+    height: $bar;
+    justify-content: space-between;
+    // Wide enough to cover the shadows of the cards.
+    margin: 0 -10px;
+    padding: 0 10px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
   }
 }
 
-.back {
-  background: none;
-  border: 0;
-  border-radius: 50%;
-  font-size: 24px;
-  height: 40px;
-  line-height: 1;
-  margin-left: -8px;
-  width: 40px;
-
-}
-
-.track {
-  background-color: #e4ebf0;
-  border-radius: 9999px;
+.stepContent {
+  // Each step glides in as the last one leaves.
+  animation: rise 0.35s chunky.$ease;
+  display: flex;
   flex: 1;
-  height: 14px;
-  overflow: hidden;
-
-  span {
-    background-color: #049ae5;
-    border-radius: inherit;
-    // A shine along the top.
-    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.12);
-    display: block;
-    height: 100%;
-    transition: width 0.5s chunky.$ease;
-  }
+  flex-direction: column;
 }
 
 .panel,
@@ -141,62 +145,34 @@ $blue-edge: #034a70;
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  padding: 10px 16px 0;
+  padding: 18px 14px 0;
+
+  @media (min-width: 1200px) {
+    padding: 0;
+  }
 }
 
-@media (min-width: 1200px) {
-  // Questions stay in a comfortable column in the middle, below a bar that never changes.
-  .panel {
-    align-self: center;
-    max-width: 672px;
-    // Tall enough that the button stays put while a major is being picked.
-    min-height: 528px;
-    width: 100%;
+.panel {
+  @media (min-width: 1200px) {
+    align-items: start;
+    column-gap: 20px;
+    display: grid;
+    flex: none;
+    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) 1fr;
 
-    > .heading,
-    > .intro {
-      text-align: center;
+    > * {
+      grid-column: 1;
     }
 
-    > .reveal > .question {
-      justify-content: center;
+    > .body {
+      grid-column: 2;
+      grid-row: 1 / -1;
+      margin: 0;
+      max-height: calc(100vh - #{$bar + $end});
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
-  }
-
-  .pickerPane {
-    flex: 0 0 360px;
-  }
-
-  .planner .phoneOnly {
-    display: none;
-  }
-}
-
-// Keeps the last line clear of the fade above the buttons.
-.panel,
-.pickerPane,
-.weekPane {
-  > :has(+ .tray) {
-    margin-bottom: 18px;
-  }
-}
-
-.stepContent {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-// Each step glides in as the last one leaves.
-.stepContent,
-.reveal {
-  animation: rise 0.35s chunky.$ease;
-}
-
-// Phones ask one thing at a time.
-.reveal[data-next="true"] {
-  @media (max-width: 1199px) {
-    display: none;
   }
 }
 
@@ -217,21 +193,40 @@ $blue-edge: #034a70;
   }
 
   @media (min-width: 1200px) {
+    gap: 20px;
+
+    .pickerPane {
+      flex: 0 0 340px;
+      padding-bottom: $end;
+    }
+
+    // Always fits the window, next to a much longer list of courses.
     .weekPane {
       align-self: flex-start;
-      // Always fits the window, next to a much longer list of courses.
-      max-height: calc(100vh - 113px);
-      overflow-y: auto;
-      overscroll-behavior: contain;
+      max-height: calc(100vh - #{$bar + $end});
       position: sticky;
-      // Where it starts, so it doesn't move at all while the courses scroll.
-      top: 113px;
+      top: $bar;
     }
   }
 }
 
+.card {
+  @include chunky.card;
+  padding: 18px;
+}
+
+.lead {
+  @media (min-width: 1200px) {
+    padding-top: 10px;
+  }
+}
+
+.body {
+  margin-top: 18px;
+}
+
 .heading {
-  font-size: 28px;
+  font-size: 27px;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -241,24 +236,24 @@ $blue-edge: #034a70;
 .question {
   align-items: center;
   display: flex;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   gap: 10px;
   justify-content: space-between;
   letter-spacing: -0.01em;
-  margin: 26px 0 12px;
+  margin-bottom: 12px;
 }
 
 .intro {
-  color: $muted;
+  color: var(--muted);
   font-size: 15px;
   font-weight: 500;
   line-height: 1.5;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .note {
-  color: $muted;
+  color: var(--muted);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.5;
@@ -266,30 +261,25 @@ $blue-edge: #034a70;
 }
 
 .count {
-  background-color: #edf3f7;
+  background-color: var(--hover);
   border-radius: 9999px;
-  color: $muted;
+  color: var(--muted);
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
   padding: 4px 10px;
-
-  &[data-active="true"] {
-    background-color: #16803c;
-    color: #fff;
-  }
 }
 
 // Buttons
 
 .primaryButton {
-  @include chunky.button($blue, $blue-edge);
+  @include chunky.button(var(--color-action), #034a70);
   width: 100%;
 }
 
 .magicButton {
-  @include chunky.button(#ffcb2e, #cf9500, $text);
+  @include chunky.button(#ffcb2e, #cf9500, #15202b);
   align-items: center;
   display: flex;
   gap: 10px;
@@ -298,11 +288,9 @@ $blue-edge: #034a70;
 }
 
 .secondaryButton {
-  @include chunky.tile;
-  font-size: 15px;
+  @include chunky.plain-button;
+  flex-shrink: 0;
   margin-top: 14px;
-  min-height: 48px;
-  padding: 0 20px;
   width: 100%;
 }
 
@@ -310,7 +298,7 @@ $blue-edge: #034a70;
   background: none;
   border: 0;
   border-radius: 8px;
-  color: $blue;
+  color: var(--color-action);
   font-size: 14px;
   font-weight: 700;
   min-height: 40px;
@@ -322,7 +310,7 @@ $blue-edge: #034a70;
 }
 
 .fixButton {
-  @include chunky.button(#ffcb2e, #cf9500, $text);
+  @include chunky.button(#ffcb2e, #cf9500, #15202b);
   display: block;
   margin-top: 14px;
   padding: 10px 18px;
@@ -335,35 +323,116 @@ $blue-edge: #034a70;
   }
 }
 
+.tray {
+  align-items: center;
+  background-color: var(--canvas);
+  bottom: calc(var(--mobile-shell-bottom-height) + var(--mobile-safe-bottom));
+  // Fades the page out behind it instead of cutting it off.
+  box-shadow: 0 -14px 14px var(--canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  // A little wider than the cards that scroll behind it, and at the bottom of short pages.
+  margin: auto -14px 0;
+  padding: 14px 14px 16px;
+  position: sticky;
+  z-index: 10;
+
+  // Keeps the last card clear of the fade above the buttons.
+  :has(+ &) {
+    margin-bottom: 18px;
+  }
+
+  // The last thing in it is a link, which has its own space.
+  @media (max-width: 1199px) {
+    &:has(> .linkButton:last-child) {
+      padding-bottom: 4px;
+    }
+  }
+
+  // Nothing scrolls behind it here.
+  @media (min-width: 1200px) {
+    background: none;
+    box-shadow: none;
+    margin: 18px 0 0;
+    padding: 0 0 4px;
+    position: static;
+
+    :has(+ &) {
+      margin-bottom: 0;
+    }
+  }
+}
+
+.trayButtons {
+  flex-direction: row;
+  gap: 10px;
+
+  .magicButton {
+    flex: 1;
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+
+  .secondaryButton {
+    flex: 0 0 auto;
+    margin: 0;
+    min-height: 53px;
+    width: auto;
+  }
+
+  @media (min-width: 1200px) {
+    margin-top: 14px;
+  }
+}
+
+.phoneOnly {
+  @media (min-width: 1200px) {
+    display: none;
+  }
+}
+
 // Welcome
 
 .welcome {
   h2 {
-    font-size: 34px;
+    font-size: 36px;
     font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 1.1;
-    text-align: center;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
     text-wrap: balance;
 
-    @media (min-width: 769px) {
-      font-size: 44px;
-      margin-top: 14px;
+    @media (min-width: 1200px) {
+      font-size: 46px;
     }
   }
 
   .intro {
-    font-size: 16px;
-    margin-top: 10px;
-    text-align: center;
-    text-wrap: balance;
-  }
-}
+    margin-top: 12px;
 
-.welcome > .tray {
-  @media (max-width: 768px) {
-    margin-top: 0;
-    order: 2;
+    @media (min-width: 1200px) {
+      font-size: 16px;
+      margin-top: 16px;
+    }
+  }
+
+  > .tray {
+    @media (max-width: 1199px) {
+      margin-top: 0;
+      order: 2;
+    }
+
+    @media (min-width: 1200px) {
+      margin-top: 28px;
+    }
+  }
+
+  > .body {
+    @media (min-width: 1200px) {
+      // Shows the shadow of its card.
+      max-height: none;
+      overflow: visible;
+    }
   }
 }
 
@@ -372,7 +441,7 @@ $blue-edge: #034a70;
   gap: 8px;
   grid-template-columns: repeat(3, 1fr);
   list-style: none;
-  margin: 22px 0;
+  margin-top: 20px;
 
   li {
     align-items: center;
@@ -388,17 +457,14 @@ $blue-edge: #034a70;
 }
 
 .about {
-  color: $muted;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
-  margin-top: 14px;
-  text-align: center;
 
   p + p {
     display: flex;
     font-weight: 600;
     gap: 18px;
-    justify-content: center;
     margin-top: 6px;
   }
 
@@ -408,9 +474,14 @@ $blue-edge: #034a70;
   }
 
   // Above the button on phones, which stays at the bottom of the screen.
-  @media (max-width: 768px) {
-    margin: auto 0 16px;
+  @media (max-width: 1199px) {
+    margin: auto 0 0;
     order: 1;
+    padding: 20px 0 16px;
+  }
+
+  @media (min-width: 1200px) {
+    margin-top: 28px;
   }
 }
 
@@ -419,112 +490,173 @@ $blue-edge: #034a70;
 .pair,
 .colleges {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   grid-template-columns: 1fr 1fr;
+}
+
+.pair {
   margin-top: 18px;
 }
 
-.colleges {
-  grid-template-columns: repeat(3, 1fr);
-  margin-top: 0;
-}
-
-.bigTile {
-  @include chunky.tile;
+.studentTile {
+  @include chunky.option(var(--surface));
+  @include chunky.card;
   align-items: center;
+  border-radius: 20px;
   display: flex;
   flex-direction: column;
-  font-size: 13px;
-  gap: 8px;
-  padding: 16px 4px 12px;
-
-  .pair & {
-    font-size: 15px;
-  }
-
-  // Wide and short, so everything fits without scrolling.
-  @media (min-width: 1200px) {
-    flex-direction: row;
-    font-size: 15px;
-    gap: 14px;
-    justify-content: center;
-    min-height: 64px;
-    padding: 10px 16px;
-
-    .pair & {
-      font-size: 17px;
-      min-height: 84px;
-    }
-  }
+  font-size: 15px;
+  gap: 10px;
+  padding: 18px 6px 16px;
 
   &[aria-pressed="true"] img {
     animation: cheer 0.3s ease;
   }
 }
 
+// Phones ask one thing at a time.
+.body[data-next] {
+  animation: rise 0.35s chunky.$ease;
+
+  &[data-next="true"] {
+    @media (max-width: 1199px) {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    // As tall as the colleges, so the card keeps its size.
+    min-height: 463px;
+  }
+}
+
+.colleges {
+  grid-template-columns: repeat(3, 1fr);
+
+  button {
+    @include chunky.option;
+    align-items: center;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    gap: 8px;
+    padding: 16px 2px 14px;
+
+    @media (min-width: 769px) {
+      font-size: 15px;
+      gap: 12px;
+      padding: 32px 4px 28px;
+    }
+  }
+}
+
 .chosen {
-  @include chunky.tile;
+  @include chunky.option;
   align-items: center;
   animation: pop 0.25s chunky.$ease;
   display: flex;
   font-size: 16px;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 12px;
+  margin-bottom: 14px;
+  min-height: 56px;
+  padding: 0 16px;
   width: 100%;
 
   span {
-    font-size: 13px;
+    color: var(--color-action);
+    font-size: 14px;
     margin-left: auto;
-    text-decoration: underline;
   }
 }
 
-.pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 11px 8px;
-  padding: 14px 0 6px;
+// Lists to pick from: majors and passed courses.
+
+.options {
+  display: grid;
+  gap: 6px;
+
+  @media (min-width: 769px) {
+    gap: 8px;
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
-.pill {
-  @include chunky.tile;
+.option {
+  @include chunky.option;
+  align-items: center;
+  display: flex;
   font-size: 14px;
+  gap: 12px;
   line-height: 1.3;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 14px;
   text-align: left;
-}
-
-.donePill {
-  @extend .pill;
-  @include chunky.tile(#16803c, #0f5f2c, #fff);
 
   small {
+    color: var(--muted);
+    display: block;
     font-size: 11px;
     font-weight: 600;
-    opacity: 0.8;
   }
+
+  &[aria-pressed="true"] small {
+    color: inherit;
+  }
+
+  // The tint and the mark already stand out in a long list.
+  .group &[aria-pressed="true"] {
+    box-shadow: none;
+  }
+}
+
+.mark {
+  align-items: center;
+  background-color: var(--surface);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #bccad5;
+  color: transparent;
+  display: flex;
+  flex-shrink: 0;
+  height: 22px;
+  justify-content: center;
+  transition: background-color 0.2s, box-shadow 0.2s;
+  width: 22px;
+
+  [aria-pressed="true"] > &,
+  [aria-checked="true"] > &,
+  [aria-checked="mixed"] > & {
+    background-color: var(--picked);
+    box-shadow: inset 0 0 0 2px var(--picked);
+    color: #fff;
+  }
+}
+
+.groups {
+  padding: 6px 18px;
 }
 
 .group {
-  margin-top: 22px;
+  & + & {
+    border-top: 1px solid var(--soft);
+  }
 
   summary {
     align-items: center;
     cursor: pointer;
     display: flex;
-    font-size: 18px;
-    font-weight: 800;
+    font-size: 16px;
+    font-weight: 700;
+    gap: 10px;
     list-style: none;
-    min-height: 40px;
+    min-height: 58px;
 
     &::-webkit-details-marker {
       display: none;
     }
 
-    &::before {
-      content: "▸";
-      margin-right: 10px;
+    > svg {
+      color: var(--muted);
+      flex-shrink: 0;
       transition: transform 0.2s;
     }
   }
@@ -534,55 +666,73 @@ $blue-edge: #034a70;
     margin-left: auto;
   }
 
-  &[open] > summary::before {
+  &[open] > summary > svg {
     transform: rotate(90deg);
+  }
+
+  > .options {
+    padding: 2px 0 18px;
   }
 }
 
+.tracks {
+  margin-top: 20px;
+}
+
+// Easy to hit, with the mark in the middle.
 .tickAll {
-  @include chunky.press(2px);
-  background-color: #fff;
-  border: 2px solid #c3d1db;
+  background: none;
+  border: 0;
   border-radius: 50%;
-  box-shadow: 0 2px 0 #c3d1db;
-  color: #fff;
-  flex-shrink: 0;
-  font-size: 18px;
-  font-weight: 800;
-  height: 34px;
-  line-height: 1;
-  position: relative;
-  width: 34px;
+  margin-right: -8px;
+  padding: 8px;
 
-  // Easier to hit.
-  &::after {
-    content: "";
-    inset: -8px;
-    position: absolute;
-  }
-
-  &[aria-checked="true"],
-  &[aria-checked="mixed"] {
-    background-color: #16803c;
-    border-color: #0f5f2c;
-    box-shadow: 0 2px 0 #0f5f2c;
+  .mark {
+    height: 28px;
+    width: 28px;
   }
 }
 
 // Courses
 
-.heading + .search {
-  margin-top: 16px;
+.titleRow {
+  align-items: flex-end;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+
+  @media (min-width: 1200px) {
+    padding-top: 10px;
+  }
+}
+
+.clearButton {
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-action);
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 -4px -5px 0;
+  min-height: 36px;
+  padding: 0 4px;
+
+  // Keeps its place, so nothing moves when the first course is picked.
+  &:disabled {
+    visibility: hidden;
+  }
 }
 
 .search {
+  @include chunky.card;
   align-items: center;
-  flex-shrink: 0;
-  background-color: #edf3f7;
   border-radius: 16px;
+  color: var(--muted);
   display: flex;
+  flex-shrink: 0;
   gap: 10px;
-  padding: 0 14px;
+  padding: 0 16px;
 
   &:focus-within {
     outline: 3px solid #049ae5;
@@ -592,6 +742,7 @@ $blue-edge: #034a70;
     appearance: none;
     background: none;
     border: 0;
+    color: var(--ink);
     cursor: text;
     flex: 1;
     // Anything smaller makes iPhones zoom in.
@@ -600,181 +751,148 @@ $blue-edge: #034a70;
     height: 50px;
     min-width: 0;
     outline: none;
+
+    &::placeholder {
+      color: var(--muted);
+      opacity: 1;
+    }
   }
 }
 
-.tiles {
-  display: grid;
-  gap: 13px 10px;
-  grid-template-columns: 1fr 1fr;
+.courses {
+  @include chunky.card;
+  border-radius: 20px;
   list-style: none;
+  overflow: hidden;
 
   .search + & {
-    margin-top: 16px;
+    margin-top: 14px;
   }
 
-  @media (min-width: 769px) and (max-width: 1199px) {
-    grid-template-columns: repeat(3, 1fr);
+  li + li {
+    border-top: 1px solid var(--soft);
+  }
+
+  // Already on a card.
+  :global(dialog) & {
+    border: 1px solid var(--line);
+    box-shadow: none;
   }
 }
 
-.courseTile {
-  @include chunky.tile(var(--solid), var(--edge), #fff);
+.courseRow {
+  align-items: center;
+  background: none;
+  border: 0;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  height: 100%;
-  min-height: 124px;
-  padding: 12px 12px 48px;
-  position: relative;
+  gap: 12px;
+  min-height: 62px;
+  padding: 10px 12px 10px 16px;
   text-align: left;
+  transition: background-color 0.2s, color 0.2s;
   width: 100%;
 
+  // Rows touch each other, so the outline goes inside.
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+
+  > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
   strong {
+    display: block;
     font-size: 14px;
-    font-weight: 800;
-    line-height: 1.25;
+    font-weight: 700;
+    line-height: 1.3;
     overflow-wrap: anywhere;
   }
 
   small {
-    color: $muted;
-    font-size: 11px;
+    color: var(--muted);
+    display: block;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.35;
-  }
-
-  &[aria-pressed="true"] small {
-    color: #fff;
+    margin-top: 2px;
   }
 
   .tag {
-    align-self: flex-start;
     background-color: #ffe9b0;
     border-radius: 7px;
-    color: #6b3a00 !important;
+    color: #6b3a00;
+    display: inline-block;
+    font-size: 11px;
     font-weight: 700;
+    margin: 5px 5px 0 0;
     padding: 2px 7px;
   }
-}
 
-// As tall before choosing as after, so nothing around it moves.
-.choiceTile {
-  min-height: 134px;
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--soft);
+    }
+  }
 
-  strong {
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    display: -webkit-box;
-    overflow: hidden;
+  &:active {
+    background-color: var(--hover);
+  }
+
+  // In the color of its classes in the week.
+  &[aria-pressed="true"] {
+    background-color: var(--tint);
+    color: var(--edge);
+
+    small:not(.tag) {
+      color: inherit;
+    }
   }
 }
 
 .toggleIcon {
   align-items: center;
-  background-color: #edf3f7;
+  background-color: var(--soft);
   border-radius: 50%;
-  bottom: 10px;
-  color: $blue;
+  color: var(--color-action);
   display: flex;
-  font-size: 20px;
-  font-weight: 800;
-  height: 32px;
+  flex-shrink: 0;
+  height: 34px;
   justify-content: center;
-  position: absolute;
-  right: 10px;
   transition: background-color 0.2s, color 0.2s;
-  width: 32px;
+  width: 34px;
 
   [aria-pressed="true"] > & {
-    background-color: #fff;
-    color: var(--edge);
+    background-color: var(--solid);
+    color: #fff;
   }
 }
 
 .need {
-  margin-top: 28px;
+  margin-top: 26px;
+
+  .group & {
+    margin-top: 12px;
+  }
 
   & ~ .secondaryButton {
-    margin-top: 28px;
+    margin-top: 26px;
   }
 
   > .question {
-    margin-top: 0;
+    padding: 0 2px;
   }
-
 }
 
 .unavailable {
-  color: $muted;
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 14px;
   line-height: 1.4;
-  padding: 8px 2px;
+  padding: 14px 16px;
 
   small {
     display: block;
-  }
-}
-
-.tray {
-  align-items: center;
-  background-color: #fff;
-  bottom: calc(var(--mobile-shell-bottom-height) + var(--mobile-safe-bottom));
-  // Fades the page out behind it instead of cutting it off.
-  box-shadow: 0 -14px 14px #fff;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  // A little wider than the tiles that scroll behind it, and at the bottom of short pages.
-  margin: auto -6px 0;
-  padding: 14px 6px;
-  position: sticky;
-  z-index: 10;
-
-  // The last thing in it is a link, which has its own space.
-  @media (max-width: 1199px) {
-    &:has(> .linkButton:last-child) {
-      padding-bottom: 2px;
-    }
-  }
-}
-
-// As wide as everything above it, with the way forward on the right.
-.panel > .tray {
-  @media (min-width: 1200px) {
-    flex-direction: row-reverse;
-    gap: 16px;
-
-    .primaryButton {
-      flex: 1;
-    }
-  }
-}
-
-.trayButtons {
-  flex-direction: row;
-  gap: 10px;
-
-  button {
-    padding: 0 8px;
-    white-space: nowrap;
-  }
-
-  .secondaryButton {
-    flex: 0 0 104px;
-    margin: 0;
-    min-height: 52px;
-    padding: 0;
-  }
-
-  @media (max-width: 360px) {
-    button {
-      font-size: 15px;
-    }
-
-    .secondaryButton {
-      flex-basis: 84px;
-    }
   }
 }
 
@@ -783,54 +901,23 @@ $blue-edge: #034a70;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
-  margin: -4px 0 16px;
+  margin: 0 0 14px;
   text-align: center;
-}
-
-.titleRow {
-  align-items: flex-end;
-  display: flex;
-  justify-content: space-between;
-
-  // The heading fits on one line here, and the taller button shouldn't push it down.
-  @media (min-width: 769px) and (max-width: 1199px) {
-    max-height: 32px;
-    overflow: visible;
-
-    .clearButton {
-      margin-bottom: -3px;
-    }
-  }
-}
-
-.clearButton {
-  @include chunky.tile;
-  color: #b3261e;
-  flex-shrink: 0;
-  font-size: 13px;
-  margin-bottom: 4px;
-  min-height: 38px;
-  padding: 0 14px;
-
-  // Keeps its place, so nothing moves when the first course is picked.
-  &:disabled {
-    visibility: hidden;
-  }
 }
 
 // Opens the week, with a thumbnail that fills up along the way.
 .weekButton {
-  @include chunky.button($blue, $blue-edge);
+  @include chunky.button(var(--color-action), #034a70);
   align-items: center;
   border-radius: 20px;
   display: flex;
-  font-size: 18px;
+  font-size: 17px;
   gap: 14px;
-  padding: 8px 18px 8px 8px;
+  padding: 8px 14px 8px 8px;
   text-align: left;
   width: 100%;
 
-  > span:last-child {
+  > span:nth-child(2) {
     flex: 1;
   }
 
@@ -840,34 +927,47 @@ $blue-edge: #034a70;
     font-weight: 600;
   }
 
-  &::after {
-    content: "›";
-    font-size: 30px;
-    line-height: 1;
-  }
-
   &[data-conflict="true"] {
     background-color: #ffcb2e;
     box-shadow: 0 4px 0 #cf9500;
-    color: $text;
+    color: #15202b;
   }
 }
 
 // Schedule
 
+.weekCard {
+  // Phones need all the width for the days.
+  @media (max-width: 768px) {
+    margin: 0 -8px;
+    padding: 16px 10px 14px;
+  }
+
+  @media (min-width: 1200px) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px 16px 14px;
+  }
+}
+
 .result {
-  color: $muted;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
   margin-top: 4px;
-  // Two lines, so the week stays put when the text changes.
+  // Two lines, so the week stays put when the text changes. Larger screens only need one.
   min-height: 40px;
+
+  @media (min-width: 769px) {
+    min-height: 20px;
+  }
 
   // Replaces the count after an adjustment, to say what it did.
   span {
     animation: fade 0.3s ease;
-    color: $blue;
+    color: var(--color-action);
     display: inline-block;
   }
 }
@@ -879,7 +979,7 @@ $blue-edge: #034a70;
   button,
   p {
     align-items: center;
-    background-color: #ffe9b0;
+    background-color: #fff1cc;
     border: 0;
     border-radius: 14px;
     color: #6b3a00;
@@ -901,7 +1001,7 @@ $blue-edge: #034a70;
 
 .warningBox {
   align-items: center;
-  background-color: #ffe9b0;
+  background-color: #fff1cc;
   border-radius: 16px;
   display: flex;
   font-size: 14px;
@@ -909,12 +1009,12 @@ $blue-edge: #034a70;
   gap: 10px;
   justify-content: space-between;
   line-height: 1.45;
-  margin: 14px 0;
+  margin-bottom: 14px;
   padding: 12px 14px;
 }
 
 .message {
-  color: $muted;
+  color: var(--muted);
   font-size: 15px;
   font-weight: 500;
   padding: 60px 24px;
@@ -931,7 +1031,7 @@ $blue-edge: #034a70;
 @keyframes pop {
   from {
     opacity: 0;
-    transform: scale(0.9);
+    transform: scale(0.96);
   }
 }
 

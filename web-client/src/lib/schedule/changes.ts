@@ -19,14 +19,14 @@ export function describeChange(before: Schedule, after: Schedule): string {
     compare(Math.round(before.waiting) - Math.round(after.waiting), after.waiting ? "less waiting" : "no long waits", "more waiting");
     compare(quality(after) - quality(before), "better professors", "lower-rated professors");
 
-    // Three things at most, so it fits in two lines. The buttons show the rest.
+    // Two things at most, so it's quick to read. The buttons show the rest.
     if (better.length) {
-        worse.length = Math.min(worse.length, 2);
-        better.length = Math.min(better.length, 3 - worse.length);
+        worse.length = Math.min(worse.length, 1);
+        better.length = Math.min(better.length, 2 - worse.length);
         return `Now with ${listNames(better)}${worse.length ? `, but ${listNames(worse)}` : ""}`;
     }
     if (worse.length) {
-        worse.length = Math.min(worse.length, 3);
+        worse.length = Math.min(worse.length, 2);
         return `That means ${listNames(worse)}`;
     }
     const previous = new Map(before.choices.map((choice) => [choice.course, choice]));

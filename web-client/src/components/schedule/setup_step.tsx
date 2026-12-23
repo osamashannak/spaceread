@@ -1,6 +1,7 @@
 import {useState} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import Emoji from "./emoji.tsx";
+import Icon from "./icon.tsx";
 import type {PlannerState} from "../../lib/schedule/storage.ts";
 import type {Degree} from "../../typed/degree.ts";
 
@@ -43,36 +44,40 @@ export default function SetupStep({term, degrees, state, onChange, onNext}: Setu
 
     return (
         <section className={styles.panel}>
-            <h2 className={styles.heading}>Let's build your {term}</h2>
-            <div className={styles.pair} role="group" aria-label="I'm a">
-                {STUDENTS.map(({campus, label, emoji}) => (
-                    <button key={campus} type="button" className={styles.bigTile} aria-pressed={state.campus === campus}
-                            onClick={() => onChange({campus})}>
-                        <Emoji code={emoji} size={48}/>{label}
-                    </button>
-                ))}
+            <div className={styles.lead}>
+                <h2 className={styles.heading}>Let's build your {term}</h2>
+                <div className={styles.pair} role="group" aria-label="I'm a">
+                    {STUDENTS.map(({campus, label, emoji}) => (
+                        <button key={campus} type="button" className={styles.studentTile} aria-pressed={state.campus === campus}
+                                onClick={() => state.campus !== campus && onChange({campus})}>
+                            <Emoji code={emoji} size={52}/>{label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
-            <div className={styles.reveal} data-next={!state.campus}>
+            <div className={`${styles.body} ${styles.card}`} data-next={!state.campus}>
                 <h3 className={styles.question}>What do you study?</h3>
                 {chosen ? (
-                    <button type="button" className={styles.chosen} data-active="true" onClick={() => pickCollege(undefined)}>
-                        <Emoji code={chosen.emoji} size={28}/>{chosen.name}<span>Change</span>
-                    </button>
+                    <>
+                        <button type="button" className={styles.chosen} onClick={() => pickCollege(undefined)}>
+                            <Emoji code={chosen.emoji} size={28}/>{chosen.name}<span>Change</span>
+                        </button>
+                        <div className={styles.options} role="group" aria-label="Major">
+                            {majors.map(({id, name}) => (
+                                <button key={id} type="button" className={styles.option} aria-pressed={state.degree === id}
+                                        onClick={() => state.degree !== id && onChange({degree: id})}>
+                                    <span className={styles.mark}><Icon name="check" size={14}/></span>{shortDegreeName(name)}
+                                </button>
+                            ))}
+                        </div>
+                    </>
                 ) : (
                     <div className={styles.colleges}>
                         {COLLEGES.map(({college: value, name, emoji}) => (
-                            <button key={value} type="button" className={styles.bigTile} onClick={() => pickCollege(value)}>
-                                <Emoji code={emoji} size={32}/>{name}
+                            <button key={value} type="button" onClick={() => pickCollege(value)}>
+                                <Emoji code={emoji} size={34}/>{name}
                             </button>
-                        ))}
-                    </div>
-                )}
-                {chosen && (
-                    <div className={styles.pills} role="group" aria-label="Major">
-                        {majors.map(({id, name}) => (
-                            <button key={id} type="button" className={styles.pill} aria-pressed={state.degree === id}
-                                    onClick={() => onChange({degree: id})}>{shortDegreeName(name)}</button>
                         ))}
                     </div>
                 )}

@@ -15,7 +15,7 @@ $edge: 4px;
 
   @media (min-width: 769px) {
     --hour: clamp(52px, calc((100vh - var(--around)) / 9), 66px);
-    --around: 470px;
+    --around: 392px;
   }
 }
 
@@ -255,26 +255,19 @@ button.online::after {
   }
 }
 
-// Phones only have room to say it when it's not where the student usually goes.
 @media (max-width: 768px) {
   .place {
     font-size: 9px;
     letter-spacing: -0.04em;
 
-    &[data-usual="true"] {
-      display: none;
-    }
-
-    // Just "Male" on the smallest screens.
-    @container (max-width: 54px) {
-      span {
-        display: none;
-      }
+    @media (max-width: 360px) {
+      font-size: 7.5px;
+      letter-spacing: -0.05em;
     }
   }
 
   @container (max-height: 69px) {
-    .card:has(.score):has(.place:not([data-usual="true"])) .end {
+    .card:has(.score):has(.place) .end {
       display: none;
     }
   }

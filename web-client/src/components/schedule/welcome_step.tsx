@@ -13,14 +13,18 @@ const STEPS = [
 export default function WelcomeStep({onNext}: {onNext: () => void}) {
     return (
         <section className={`${styles.panel} ${styles.welcome}`}>
-            <h2>Your next semester, sorted</h2>
-            <p className={styles.intro}>
-                Pick your courses and we'll find class times that fit together. Start early, so your advisor has time to update your plan.
-            </p>
-            <DemoWeek/>
-            <ol className={styles.steps}>
-                {STEPS.map(({text, emoji}) => <li key={text}><Emoji code={emoji} size={30}/>{text}</li>)}
-            </ol>
+            <div className={styles.lead}>
+                <h2>Your next semester, sorted</h2>
+                <p className={styles.intro}>
+                    Pick your courses and we'll find class times that fit together. Start early, so your advisor has time to update your plan.
+                </p>
+            </div>
+            <div className={styles.body}>
+                <DemoWeek/>
+                <ol className={styles.steps}>
+                    {STEPS.map(({text, emoji}) => <li key={text}><Emoji code={emoji} size={28}/>{text}</li>)}
+                </ol>
+            </div>
 
             <div className={styles.tray}>
                 <button type="button" className={styles.primaryButton} onClick={onNext}>Build my schedule</button>

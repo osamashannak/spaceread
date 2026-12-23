@@ -1,11 +1,8 @@
 @use "chunky";
 
 .demo {
-  border: 2px solid #dde7ee;
-  border-radius: 24px;
-  box-shadow: 0 4px 0 #dde7ee;
-  margin-top: 22px;
-  padding: 14px;
+  @include chunky.card;
+  padding: 16px;
 }
 
 .improvements {
@@ -21,9 +18,9 @@
 
   span {
     align-items: center;
-    background-color: #edf3f7;
+    background-color: var(--soft);
     border-radius: 12px;
-    color: rgb(83, 100, 113);
+    color: var(--muted);
     display: flex;
     font-size: 13px;
     font-weight: 700;
@@ -60,7 +57,7 @@
   position: relative;
 
   @media (min-width: 1200px) {
-    --hour: 24px;
+    --hour: 44px;
   }
 
   // Leaves room for the steps below it on short phones.
@@ -82,7 +79,7 @@
 
   > span {
     align-items: center;
-    background-color: #f3f7fa;
+    background-color: var(--soft);
     border-radius: 12px;
     display: flex;
     height: calc(var(--hour) * 8);

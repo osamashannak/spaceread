@@ -1,80 +1,94 @@
 @use "chunky";
 
 .card {
-  background-color: var(--color-action);
-  border-radius: 24px;
-  color: #fff;
-  margin: 14px 0 18px;
-  padding: 18px 16px 22px;
+  @include chunky.card;
+  margin: 16px 0 14px;
+  padding: 16px;
   text-align: center;
 }
 
 .picker {
   align-items: center;
   display: flex;
-  justify-content: center;
-  gap: 18px;
+  justify-content: space-between;
 
   p {
+    align-items: baseline;
+    color: var(--muted);
+    display: flex;
     font-size: 15px;
     font-weight: 700;
-    width: 104px;
+    gap: 6px;
   }
 
   strong {
     animation: bump 0.25s chunky.$ease;
-    display: block;
-    font-size: 60px;
+    color: var(--ink);
+    font-size: 44px;
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1;
   }
 
   button {
-    @include chunky.button(#fff, #a9d3ec, var(--color-action));
+    @include chunky.option;
+    align-items: center;
     border-radius: 50%;
-    font-size: 30px;
-    height: 56px;
-    line-height: 1;
-    padding: 0;
-    width: 56px;
+    color: var(--color-action);
+    display: flex;
+    height: 48px;
+    justify-content: center;
+    width: 48px;
+
+    &:disabled {
+      opacity: 0.4;
+    }
   }
 }
 
 // Always takes up its line, so the buttons stay put while the number changes.
 .load {
-  font-size: 13px;
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 600;
-  line-height: 18px;
-  margin: 2px 0 9px;
-  min-height: 18px;
+  line-height: 16px;
+  margin: 2px 0 8px;
+  min-height: 16px;
 }
 
 // One for each course. They're already there while empty, so nothing moves when one is picked.
 .slots {
   display: grid;
-  gap: 11px 8px;
+  gap: 10px 8px;
   grid-template-columns: repeat(3, 1fr);
   list-style: none;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 
   li {
-    background-color: rgba(0, 0, 0, 0.2);
-    border-radius: 11px;
+    border-radius: 10px;
     height: 36px;
     min-width: 0;
   }
 
+  li:empty {
+    background-color: var(--soft);
+  }
+
+  // The same as its classes in the week.
   button {
-    animation: pop 0.25s chunky.$ease;
+    align-items: center;
+    animation: bump 0.25s chunky.$ease;
     background-color: var(--solid);
-    border: 2px solid #fff;
+    border: 0;
     border-radius: inherit;
     box-shadow: 0 3px 0 var(--edge);
     color: #fff;
+    display: flex;
     font-size: 13px;
     font-weight: 800;
-    height: 100%;
+    gap: 5px;
+    height: calc(100% - 3px);
+    justify-content: center;
     padding: 0;
     white-space: nowrap;
     width: 100%;
@@ -82,11 +96,13 @@
 
     @media (max-width: 360px) {
       font-size: 11px;
+      gap: 3px;
     }
   }
 
-  span {
-    font-size: 11px;
+  svg {
+    flex-shrink: 0;
+    opacity: 0.8;
   }
 }
 
@@ -94,10 +110,9 @@
   @include chunky.button(#ffcb2e, #cf9500, #15202b);
   align-items: center;
   display: flex;
-  font-size: 18px;
   gap: 10px;
   justify-content: center;
-  min-height: 58px;
+  margin-bottom: 4px;
   width: 100%;
 
   img {
@@ -124,21 +139,15 @@
   align-items: center;
   animation: bump 0.3s chunky.$ease;
   display: flex;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
   gap: 10px;
   justify-content: center;
-  min-height: 58px;
+  margin-bottom: 4px;
+  min-height: 52px;
 }
 
 @keyframes bump {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-
-@keyframes pop {
   from {
     opacity: 0;
     transform: scale(0.9);

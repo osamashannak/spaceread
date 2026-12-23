@@ -1,9 +1,10 @@
 import styles from "../../styles/pages/schedule_maker.module.scss";
 import colors from "../../styles/components/schedule/colors.module.scss";
+import Icon from "./icon.tsx";
 import {listNames, plural} from "../../lib/schedule/format.ts";
 import type {OfferedCourse} from "../../lib/schedule/needs.ts";
 
-type CourseTileProps = {
+type CourseRowProps = {
     course: OfferedCourse;
     color: number | undefined;
     /** What still has to be picked to go with it. */
@@ -13,7 +14,7 @@ type CourseTileProps = {
     onToggle: () => void;
 };
 
-export default function CourseTile({course, color, partners, showEither, onToggle}: CourseTileProps) {
+export default function CourseRow({course, color, partners, showEither, onToggle}: CourseRowProps) {
     const {tag, title, creditHours, list, open, restriction, years, missing, either} = course;
     const selected = color !== undefined;
     const notes = [
@@ -26,12 +27,14 @@ export default function CourseTile({course, color, partners, showEither, onToggl
 
     return (
         <li>
-            <button type="button" className={`${styles.courseTile} ${colors.course}`} data-color={color} aria-pressed={selected} onClick={onToggle}>
-                <strong>{title}</strong>
-                {/* Nearly every course is 3 credits, so only the others say it. */}
-                <small>{[tag, creditHours !== 3 && plural(creditHours, "credit"), list].filter(Boolean).join(" · ")}</small>
-                {notes.map((note) => <small key={note} className={styles.tag}>{note}</small>)}
-                <span className={styles.toggleIcon} aria-hidden="true">{selected ? "✓" : "+"}</span>
+            <button type="button" className={`${styles.courseRow} ${colors.course}`} data-color={color} aria-pressed={selected} onClick={onToggle}>
+                <span>
+                    <strong>{title}</strong>
+                    {/* Nearly every course is 3 credits, so only the others say it. */}
+                    <small>{[tag, creditHours !== 3 && plural(creditHours, "credit"), list].filter(Boolean).join(" · ")}</small>
+                    {notes.map((note) => <small key={note} className={styles.tag}>{note}</small>)}
+                </span>
+                <span className={styles.toggleIcon}><Icon name={selected ? "check" : "plus"}/></span>
             </button>
         </li>
     );
