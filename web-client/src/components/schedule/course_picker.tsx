@@ -3,19 +3,16 @@ import styles from "../../styles/pages/schedule_maker.module.scss";
 import ChoiceRow from "./choice_row.tsx";
 import Collapse from "./collapse.tsx";
 import CourseRow from "./course_row.tsx";
-import Emoji from "./emoji.tsx";
 import Folder from "./folder.tsx";
 import Icon from "./icon.tsx";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
 import {listNames, plural} from "../../lib/schedule/format.ts";
-import {canTakeNow, describeOffered, groupChoices, wholeArea, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
+import {describeOffered, groupChoices, isReadyFor, wholeArea, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
 import type {ScheduleCatalogAPI} from "../../typed/schedule.ts";
 import type {CourseItem} from "../../typed/searchbox.ts";
 
 const SEARCH_RESULTS = 6;
-// About a semester, so it's quick to go through.
-const PICKS = 5;
 
 const FOLDERS: {title: string; kinds: NeedSection["kind"][]}[] = [
     {title: "For your major", kinds: ["required", "choice"]},
@@ -32,23 +29,16 @@ type CoursePickerProps = {
     needs: NeedSection[];
     selected: string[];
     colorOf: Record<string, number>;
-    /** How many credit hours are still missing. */
-    left: number;
-    /** What to take next, best first. Only asked once, so rows don't move while the student picks. */
-    suggest: () => OfferedCourse[];
-    filling: boolean;
     notice: string | null;
     /** Adds a course instead of the others, or removes it. */
     onToggle: (course: string, others?: string[]) => void;
-    onFill: () => void;
     onClose: () => void;
 };
 
-/** Every course that can be added to the week, starting with a few good ones. */
+/** Every course that can be added to the week, starting with their major. */
 export default function CoursePicker(props: CoursePickerProps) {
-    const {term, offered, student, passed, needs, selected, colorOf, left} = props;
+    const {term, offered, student, passed, needs, selected, colorOf} = props;
     const [query, setQuery] = useState("");
-    const [suggested] = useState(props.suggest);
 
     const searchIndex = useMemo(
         () => createSearchIndex(offered.courses.map(({tag, title}) => ({tag, name: title})), "course"),
@@ -60,9 +50,9 @@ export default function CoursePicker(props: CoursePickerProps) {
         : [];
     const neededByTag = useMemo(() => new Map(needs.flatMap(({courses}) => courses).map((course) => [course.tag, course])), [needs]);
 
-    // Courses that have to wait are only in the way, so they get their own place.
+    // Courses that have to wait are only in the way, so they get their own place. Full ones can still get a seat.
     const sections = needs.map((section) => {
-        const rows = groupChoices(section.courses.filter(canTakeNow)).map((group) => wholeArea(group, needs, selected));
+        const rows = groupChoices(section.courses.filter(isReadyFor)).map((group) => wholeArea(group, needs, selected));
         return {...section, rows, useful: section.kind === "free" || rows.length > 0 || (section.all && section.notOffered.length > 0)};
     });
     const shown = new Set(sections.flatMap(({rows}) => rows.flat()).map(({tag}) => tag));
@@ -71,9 +61,9 @@ export default function CoursePicker(props: CoursePickerProps) {
         const notOffered = section.useful ? [] : section.notOffered;
         return courses.length || notOffered.length ? [{...section, notOffered, rows: groupChoices(courses)}] : [];
     });
-    const picks = suggested.flatMap(({tag}) => sections.flatMap(({rows}) => rows.filter((courses) => courses.some((course) => course.tag === tag))))
-        .filter((courses, i, all) => all.findIndex(([first]) => first.tag === courses[0].tag) === i)
-        .slice(0, PICKS);
+    const folders = FOLDERS
+        .map(({title, kinds}) => ({title, inside: sections.filter(({kind, useful}) => useful && kinds.includes(kind))}))
+        .filter(({inside}) => inside.length);
 
     const row = (course: OfferedCourse, options: {found?: boolean; onDone?: () => void} = {}) => (
         <CourseRow key={course.tag} course={course} color={colorOf[course.tag]} found={options.found}
@@ -125,26 +115,14 @@ export default function CoursePicker(props: CoursePickerProps) {
             )}
 
             {!query.trim() && (
-                <>
-                    {picks.length > 0 && <h3 className={styles.question}>Good picks for you</h3>}
-                    {list(picks)}
-                    <Collapse open={left > 0 && suggested.length > 0 && selected.length > 0}>
-                        <button type="button" className={styles.magicButton} disabled={props.filling} onClick={props.onFill}>
-                            <Emoji code="1fa84" size={22}/>{props.filling ? "Finding courses…" : `Fill the other ${left} for me`}
-                        </button>
-                    </Collapse>
-                    <div className={styles.folders}>
-                        {FOLDERS.map(({title, kinds}, i) => {
-                            const inside = sections.filter(({kind, useful}) => useful && kinds.includes(kind));
-                            return inside.length > 0 && (
-                                <Folder key={title} title={title} startOpen={!picks.length && !i}>
-                                    {inside.map((section) => need(section, section.title === title ? undefined : section.title))}
-                                </Folder>
-                            );
-                        })}
-                        {waiting.length > 0 && <Folder title="Can't take right now">{waiting.map((section) => need(section, section.title))}</Folder>}
-                    </div>
-                </>
+                <div className={styles.folders}>
+                    {folders.map(({title, inside}, i) => (
+                        <Folder key={title} title={title} startOpen={!i}>
+                            {inside.map((section) => need(section, section.title === title ? undefined : section.title))}
+                        </Folder>
+                    ))}
+                    {waiting.length > 0 && <Folder title="Can't take right now">{waiting.map((section) => need(section, section.title))}</Folder>}
+                </div>
             )}
             {!needs.length && <p className={styles.intro}>You've finished everything in your degree. Congratulations!</p>}
         </div>

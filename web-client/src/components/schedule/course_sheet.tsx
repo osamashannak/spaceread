@@ -49,9 +49,10 @@ export default function CourseSheet({choice, title, color, notes, kept, onKeep, 
                     {teacher ? (
                         <>
                             {teacher.professor_email
-                                ? <Link to={`/professor/${teacher.professor_email}`}>{formatProfessor(teacher.name)}</Link>
+                                ? <Link to={`/professor/${teacher.professor_email}`} target="_blank" rel="noreferrer">{formatProfessor(teacher.name)}</Link>
                                 : <strong>{formatProfessor(teacher.name)}</strong>}
-                            <span className={styles.muted}>{score !== null ? `★ ${score.toFixed(1)} from ${plural(teacher.review_count, "review")}` : "No reviews yet"}</span>
+                            {/* A rating can be missing because it's hidden, so this doesn't say why. */}
+                            {score !== null && <span className={styles.muted}>★ {score.toFixed(1)} from {plural(teacher.review_count, "review")}</span>}
                         </>
                     ) : "Not announced yet"}
                 </dd>

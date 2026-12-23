@@ -8,10 +8,6 @@
   @media (min-width: 1200px) {
     flex-shrink: 0;
     grid-template-columns: repeat(5, 78px);
-
-    @container week (max-width: 780px) {
-      grid-template-columns: repeat(5, 64px);
-    }
   }
 
   button {
@@ -47,13 +43,6 @@
 
     @media (min-width: 769px) {
       font-size: 12px;
-    }
-
-    @media (min-width: 1200px) {
-      @container week (max-width: 780px) {
-        font-size: 10.5px;
-        letter-spacing: -0.045em;
-      }
     }
   }
 

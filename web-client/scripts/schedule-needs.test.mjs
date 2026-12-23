@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
-import { alternativesIn, canTakeNow, describeOffered, groupChoices, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
+import { alternativesIn, canTakeNow, describeOffered, groupChoices, isReadyFor, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
 
@@ -318,6 +318,9 @@ test('an area shows its other courses too, even when only one has seats', () => 
   });
   const rows = (...selected) => needs.flatMap(({ courses }) => groupChoices(courses.filter(canTakeNow))).map((group) => wholeArea(group, needs, selected).map(({ tag }) => tag).join(' '));
   assert.deepEqual(rows(), ['PSYC100 CURR103 GEO200 PHI226', 'PHED201']);
+  // A full course is still the student's to take, unlike one that needs another first.
+  const ready = needs.flatMap(({ courses }) => courses).filter(isReadyFor).map(({ tag }) => tag);
+  assert.deepEqual(ready, ['PSYC100', 'PHED201', 'CURR103', 'GEO200']);
   // The next one of two is no choice, unless the student picked it anyway.
   assert.deepEqual(rows('GEO201'), ['PSYC100 CURR103 GEO200 GEO201 PHI226', 'PHED201']);
 });

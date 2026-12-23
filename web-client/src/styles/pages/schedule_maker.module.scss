@@ -1,8 +1,6 @@
 @use "../components/schedule/chunky";
 
 $blue: #0470a8;
-// How long the week takes to make room for the list of courses.
-$make-room: 0.26s;
 
 .planner {
   --ink: #15202b;
@@ -70,12 +68,6 @@ $make-room: 0.26s;
 
   @media (min-width: 1200px) {
     flex: 0 1 960px;
-    transition: flex-basis $make-room chunky.$ease;
-
-    // Makes room for the courses, so the week hardly gets narrower.
-    &:has([data-adding="true"]) {
-      flex-basis: 1180px;
-    }
   }
 }
 
@@ -423,7 +415,6 @@ $make-room: 0.26s;
 
 .weekMain {
   display: flex;
-  container: week / inline-size;
   flex: 1;
   flex-direction: column;
   min-width: 0;
@@ -546,17 +537,8 @@ $make-room: 0.26s;
 
   @media (min-width: 1200px) {
     font-size: 32px;
-    // Stays on one line of the same height while it makes room for the courses.
     line-height: 36px;
     white-space: nowrap;
-
-    @container week (max-width: 780px) {
-      font-size: 26px;
-    }
-
-    @container week (max-width: 640px) {
-      font-size: 24px;
-    }
   }
 }
 
@@ -616,54 +598,64 @@ $make-room: 0.26s;
   }
 }
 
-// Courses to add. The week makes room first, and then they fade in.
+// Courses to add. They take the place of the site's menu, so the week never has to move.
 .panel {
-  --list: 292px;
+  --list: 268px;
   align-self: flex-start;
-  display: flex;
   flex: none;
   height: 100vh;
-  overflow: hidden;
   position: sticky;
   top: 0;
-  transition: width $make-room chunky.$ease;
   width: 0;
+  z-index: 3;
+
+  @media (min-width: 1360px) {
+    --list: 292px;
+  }
 
   @media (min-width: 1440px) {
     --list: 322px;
   }
 
-  [data-adding="true"] > & {
-    width: calc(var(--list) + 48px);
-
-    > div {
-      opacity: 1;
-      // By then the week is out of the way.
-      transition: opacity 0.18s ease 0.15s;
-      visibility: visible;
-    }
-  }
-
-  // Keeps its size while the panel opens around it.
   > div {
     @include chunky.quiet-scrollbar;
     background-color: var(--soft);
     border-radius: 28px;
-    flex: none;
-    height: calc(100vh - 32px);
-    margin: 16px 20px 16px 0;
-    // Gone at once when it closes, so it's never seen cut off.
+    bottom: 16px;
     opacity: 0;
     overflow: hidden auto;
     overscroll-behavior: contain;
     padding: 0 0 18px 14px;
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    transition: opacity 0.18s ease, visibility 0.18s;
     visibility: hidden;
     width: calc(var(--list) + 28px);
+  }
+
+  [data-adding="true"] > & > div {
+    opacity: 1;
+    visibility: visible;
   }
 
   // The space next to it is for the scroll bar, so nothing moves when that appears.
   .picker {
     width: var(--list);
+  }
+}
+
+:global(#root):has(.planner) :global(header) {
+  @media (min-width: 1280px) {
+    transition: opacity 0.18s ease, visibility 0.18s;
+  }
+}
+
+// Wider screens have space for both.
+:global(#root):has([data-adding="true"]) :global(header) {
+  @media (min-width: 1280px) and (max-width: 1889px) {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 
@@ -683,16 +675,6 @@ $make-room: 0.26s;
   }
 }
 
-.picker {
-  .question {
-    margin: 4px 2px 10px;
-  }
-
-  // Leaves room for its edge, which would be cut off otherwise.
-  .magicButton {
-    margin: 14px 0 6px;
-  }
-}
 
 // Stays in reach while the courses scroll.
 .pickerTop {
@@ -720,17 +702,6 @@ $make-room: 0.26s;
   }
 }
 
-.question {
-  align-items: center;
-  display: flex;
-  font-size: 16px;
-  font-weight: 800;
-  gap: 10px;
-  justify-content: space-between;
-  letter-spacing: -0.01em;
-  margin-bottom: 10px;
-}
-
 .intro {
   color: var(--muted);
   font-size: 15px;
@@ -745,17 +716,6 @@ $make-room: 0.26s;
   font-weight: 500;
   line-height: 1.5;
   margin-top: 10px;
-}
-
-.count {
-  background-color: var(--hover);
-  border-radius: 9999px;
-  color: var(--muted);
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0;
-  padding: 4px 10px;
 }
 
 // Stays at the bottom of a sheet while its content scrolls.
@@ -773,15 +733,6 @@ $make-room: 0.26s;
 
 .primaryButton {
   @include chunky.button(var(--color-action), #034a70);
-  width: 100%;
-}
-
-.magicButton {
-  @include chunky.button(#ffcb2e, #cf9500, #15202b);
-  align-items: center;
-  display: flex;
-  gap: 10px;
-  justify-content: center;
   width: 100%;
 }
 
@@ -909,7 +860,6 @@ $make-room: 0.26s;
     }
   }
 
-  .count,
   .tickAll {
     margin-left: auto;
   }
@@ -1114,7 +1064,6 @@ $make-room: 0.26s;
 .folders {
   display: grid;
   gap: 8px;
-  margin-top: 14px;
 }
 
 // One button until it's opened, then a card with everything inside.

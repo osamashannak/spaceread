@@ -207,8 +207,11 @@ function describeRequirements(
     return {missing: missing.filter((options, i) => missing.findIndex((other) => other.join() === options.join()) === i), together};
 }
 
+/** Whether it's meant for this student now, even when every seat is taken. */
+export const isReadyFor = ({restriction, missing}: OfferedCourse) => !restriction && !missing.length;
+
 /** Whether a student can register for it today, as far as we know. */
-export const canTakeNow = ({open, restriction, missing}: OfferedCourse) => open && !restriction && !missing.length;
+export const canTakeNow = (course: OfferedCourse) => course.open && isReadyFor(course);
 
 /** Puts courses together when only one of them is needed. The others stay on their own. */
 export function groupChoices(courses: OfferedCourse[]): OfferedCourse[][] {

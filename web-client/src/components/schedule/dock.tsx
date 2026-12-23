@@ -9,6 +9,8 @@ type DockProps = {
     /** Whether courses are being added right now. */
     adding: boolean;
     filling: boolean;
+    /** How many credit hours are still missing. */
+    left: number;
     /** What the big button does: nothing while there is no week to work with. */
     action: "fill" | "improve" | "register" | null;
     onAdd: () => void;
@@ -19,7 +21,7 @@ type DockProps = {
 };
 
 /** The courses in the week, always at hand, with the next thing to do. */
-export default function Dock({selected, colorOf, adding, filling, action, onAdd, onRemove, onFill, onImprove, onRegister}: DockProps) {
+export default function Dock({selected, colorOf, adding, filling, left, action, onAdd, onRemove, onFill, onImprove, onRegister}: DockProps) {
     return (
         <div className={styles.dock}>
             <div className={styles.courses}>
@@ -40,10 +42,10 @@ export default function Dock({selected, colorOf, adding, filling, action, onAdd,
                         <button type="button" className={styles.main} data-done="true" onClick={onRegister}>I'm happy, register</button>
                     ) : (
                         <button type="button" className={styles.main} data-busy={filling} disabled={filling} onClick={action === "improve" ? onImprove : onFill}>
-                            <Emoji code="1fa84" size={24}/>{filling ? "Finding courses…" : action === "improve" ? "Improve it all" : "Fill it for me"}
+                            <Emoji code="1fa84" size={24}/>{filling ? "Finding courses…" : action === "improve" ? "Improve it all" : selected.length ? `Fill the other ${left}` : "Fill it for me"}
                         </button>
                     )}
-                    {action === "improve" && !filling && <button type="button" className={styles.second} onClick={onRegister}>Register</button>}
+                    {action !== "register" && selected.length > 0 && !filling && <button type="button" className={styles.second} onClick={onRegister}>Register</button>}
                 </div>
             )}
         </div>
