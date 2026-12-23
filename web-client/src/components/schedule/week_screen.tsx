@@ -222,7 +222,10 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         // The first week is where undo ends.
         const off = hoursOf(picked) - credits;
         const short = off < 0;
-        const note = !off ? null : Math.abs(off) <= CLOSE ? `That's the closest to ${credits} credits with open seats.` : "That's all that fits with open seats.";
+        const labs = offered.courses.filter(({tag, credit_hours}) => credit_hours === 1 && picked.includes(tag) && !selected.includes(tag));
+        const note = !off ? null
+            : off > 0 && labs.length ? `That's ${hoursOf(picked)} credits, so the lab comes with its class.`
+            : Math.abs(off) <= CLOSE ? `That's the closest to ${credits} credits with open seats.` : "That's all that fits with open seats.";
         select(picked, note, first ? onChange : onWeek);
         setFullest(short ? picked : undefined);
         if (!picked.length) {

@@ -452,6 +452,9 @@ test('sixteen credits are five courses and a lab', () => {
   assert.deepEqual(pick(16), ['C100', 'C101', 'C102', 'C103', 'C105', 'LAB105']);
   // Whole courses are enough here, so nothing goes over.
   assert.deepEqual(pick(15), ['C100', 'C101', 'C102', 'C103', 'C104']);
+  // An early class stays, with its lab, when that only takes a credit more.
+  const labFirst = [candidates[4], { ...candidates[6], together: ['C104'] }, ...candidates.slice(0, 4), candidates[5]];
+  assert.deepEqual(pickFittingCourses(labFirst, [...courses, section('LAB105', 'Fr 14:00-15:50', { credit_hours: 1 })], {}, [], 12), ['C104', 'LAB105', 'C100', 'C101', 'C102']);
   // Without the lab, 15 is closer to 16 than 18 is, and 18 is closer to 17.
   assert.equal(pick(16, courses).length, 5);
   assert.equal(pick(17, courses).length, 6);

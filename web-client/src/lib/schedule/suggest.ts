@@ -26,7 +26,8 @@ interface Group {
 
 /**
  * Adds the earliest courses that together come closest to the credit hours the
- * student wants, and that fit in open sections. A lab goes with its lecture.
+ * student wants, and that fit in open sections. A lab goes with its lecture,
+ * even when that's a credit more.
  */
 export function pickFittingCourses(
     candidates: Candidate[],
@@ -76,8 +77,13 @@ export function pickFittingCourses(
                 return false;
             }
             const {courses, labs, needs, either, hours: own, labHours} = groups[i];
+            if (either.some((other) => picked.includes(other)) || !needs.every((other) => picked.includes(other))) {
+                continue;
+            }
+            // A class isn't left out only because its lab makes it harder to reach the exact number.
+            const keep = labs.length > 0 && hours + own <= target;
             const rest = (size: number) => reachable[i + 1].has(goal - hours - size);
-            if (either.some((other) => picked.includes(other)) || !needs.every((other) => picked.includes(other)) || !(rest(own) || rest(own + labHours))) {
+            if (!keep && !rest(own) && !rest(own + labHours)) {
                 continue;
             }
             const withLabs = labs.length ? [...picked, ...courses, ...labs] : null;
@@ -87,6 +93,9 @@ export function pickFittingCourses(
             const total = labsFit ?? fit(next);
             if (total !== null && total <= goal && search(i + 1, next, total, goal)) {
                 return true;
+            }
+            if (total !== null && keep) {
+                return false;
             }
         }
         return false;
