@@ -2,6 +2,7 @@ package course
 
 import (
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -22,6 +23,10 @@ const (
 	scheduleCatalogTTL = 5 * time.Minute
 	// More courses than anyone can register for in a semester.
 	maxScheduleCourses = 12
+	// How old the copy can get before a visit to the planner starts a new one.
+	refreshWhileMoving = time.Hour
+	refreshWhileCalm   = 3 * time.Hour
+	startSyncTimeout   = 5 * time.Second
 )
 
 var courseTagPattern = regexp.MustCompile(`^[A-Z]{2,5}[0-9]{3,4}[A-Z]?$`)
@@ -58,6 +63,9 @@ func (s *Server) GetScheduleCatalog() http.Handler {
 			return
 		}
 
+		// Seats are copied for every upcoming term at once, so the first one is enough to go by.
+		defer s.refreshSchedule(ctx, terms[0].Code)()
+
 		code := terms[index].Code
 		sections, err := s.db.GetScheduleCatalog(ctx, code)
 		if err != nil {
@@ -80,6 +88,37 @@ func (s *Server) GetScheduleCatalog() http.Handler {
 		s.catalogs.Set(requested, response)
 		writeCompressedJSON(w, r, response)
 	})
+}
+
+// refreshSchedule starts a new copy of the schedule when it's time for one, while
+// the current copy is being read. The returned function waits until it's started,
+// since the service only runs while it answers a request.
+func (s *Server) refreshSchedule(ctx context.Context, term string) func() {
+	if s.startSync == nil {
+		return func() {}
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		// A student who leaves early shouldn't stop it.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), startSyncTimeout)
+		defer cancel()
+		logger := logging.FromContext(ctx)
+		due, err := s.db.ClaimScheduleRefresh(ctx, term, refreshWhileMoving, refreshWhileCalm)
+		if err != nil {
+			logger.Errorf("failed to check the age of the schedule: %v", err)
+			return
+		}
+		if !due {
+			return
+		}
+		if err := s.startSync(ctx); err != nil {
+			logger.Errorf("failed to start the schedule sync: %v", err)
+			return
+		}
+		logger.Infow("schedule sync started", "term", term)
+	}()
+	return func() { <-done }
 }
 
 // GetScheduleSections returns the sections of up to maxScheduleCourses courses.

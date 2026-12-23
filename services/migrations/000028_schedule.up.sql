@@ -5,7 +5,11 @@ CREATE SCHEMA IF NOT EXISTS schedule;
 CREATE TABLE IF NOT EXISTS schedule.term (
     code text PRIMARY KEY,
     name text NOT NULL,
-    synced_at timestamp with time zone NOT NULL
+    synced_at timestamp with time zone NOT NULL,
+    -- Whether many seats changed between the last two copies, as they do during registration.
+    seats_moving boolean NOT NULL DEFAULT false,
+    -- When a visit to the planner last asked for a new copy.
+    refresh_started_at timestamp with time zone
 );
 
 CREATE TABLE IF NOT EXISTS schedule.section (

@@ -1,6 +1,7 @@
 package course
 
 import (
+	"context"
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
 	"github.com/osamashannak/uaeu-space/services/internal/course/database"
 	"github.com/osamashannak/uaeu-space/services/internal/middleware"
@@ -20,9 +21,11 @@ type Server struct {
 	fileCache *cache.Cache[[]v1.CourseFileCount]
 	storage   *blobstorage.BlobStorage
 	gateway   *gateway.Gateway
+	// startSync starts the job that copies the class schedule. It's nil without one.
+	startSync func(context.Context) error
 }
 
-func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *blobstorage.BlobStorage, gateway *gateway.Gateway) (*Server, error) {
+func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *blobstorage.BlobStorage, gateway *gateway.Gateway, startSync func(context.Context) error) (*Server, error) {
 	return &Server{
 		db:        db,
 		generator: generator,
@@ -31,6 +34,7 @@ func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *b
 		fileCache: cache.New[[]v1.CourseFileCount](time.Hour),
 		storage:   storage,
 		gateway:   gateway,
+		startSync: startSync,
 	}, nil
 }
 

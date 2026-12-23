@@ -15,6 +15,7 @@ on:
       - 'services/pkg/authsession/**'
       - 'services/pkg/azure/blobstorage/**'
       - 'services/pkg/cache/**'
+      - 'services/pkg/cloudrun/**'
       - 'services/pkg/database/**'
       - 'services/pkg/gateway/**'
       - 'services/pkg/jsonutil/**'
@@ -72,6 +73,9 @@ jobs:
           region: '${{ env.REGION }}'
           project_id: '${{ env.PROJECT_ID }}'
           image: '${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE }}/course:${{ github.sha }}'
+          # Visits to the schedule planner start this job when its copy gets old.
+          env_vars: |-
+            SCHEDULE_SYNC_JOB=projects/${{ env.PROJECT_ID }}/locations/${{ env.REGION }}/jobs/spaceread-schedulesync
 
       - name: 'Show output'
         run: |2-

@@ -76,6 +76,10 @@ type instructorRow struct {
 	ProfessorEmail string `json:"professor_email"`
 }
 
+// Seats are moving once one section in this many has changed since the last copy.
+// Outside of registration, about one in 85 changes in a day and a half.
+const movingShare = 50
+
 // SaveSections replaces a term's sections in one transaction, so readers never
 // see half a schedule. Registration rules already saved are kept.
 func (s *ScheduleDB) SaveSections(ctx context.Context, term models.Term, sections []models.Section) error {
@@ -127,11 +131,24 @@ func (s *ScheduleDB) SaveSections(ctx context.Context, term models.Term, section
 	}
 	defer tx.Rollback(ctx)
 
+	// This has to come before the saved seats are replaced.
+	var changed int
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*)
+		FROM schedule.section s
+		JOIN jsonb_to_recordset($2::jsonb) AS n(crn text, seats_available integer) ON n.crn = s.crn
+		WHERE s.term = $1 AND n.seats_available <> s.seats_available`,
+		term.Code, string(sectionJSON)).Scan(&changed); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO schedule.term (code, name, synced_at)
-		VALUES ($1, $2, now())
-		ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, synced_at = EXCLUDED.synced_at`,
-		term.Code, term.Name); err != nil {
+		INSERT INTO schedule.term (code, name, synced_at, seats_moving)
+		VALUES ($1, $2, now(), $3)
+		ON CONFLICT (code) DO UPDATE SET
+			name = EXCLUDED.name,
+			synced_at = EXCLUDED.synced_at,
+			seats_moving = EXCLUDED.seats_moving`,
+		term.Code, term.Name, changed*movingShare >= len(sections)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `

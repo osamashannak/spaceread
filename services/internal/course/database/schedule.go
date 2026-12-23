@@ -33,6 +33,24 @@ func (db *CourseDB) GetScheduleTerms(ctx context.Context) ([]ScheduleTerm, error
 	return terms, rows.Err()
 }
 
+// ClaimScheduleRefresh reports whether a term's copy is old enough for a new one.
+// The next copy comes sooner while seats are moving. Only one caller gets to
+// start it, and a copy that failed isn't tried again within the shorter time.
+func (db *CourseDB) ClaimScheduleRefresh(ctx context.Context, term string, moving, calm time.Duration) (bool, error) {
+	now := time.Now()
+	result, err := db.Db.Pool.Exec(ctx, `
+		UPDATE schedule.term
+		SET refresh_started_at = $2::timestamptz
+		WHERE code = $1
+			AND synced_at < CASE WHEN seats_moving THEN $3::timestamptz ELSE $4::timestamptz END
+			AND (refresh_started_at IS NULL OR refresh_started_at < $3::timestamptz)`,
+		term, now, now.Add(-moving), now.Add(-calm))
+	if err != nil {
+		return false, err
+	}
+	return result.RowsAffected() == 1, nil
+}
+
 // ScheduleCatalogRow is a section with only what is needed to list its course.
 type ScheduleCatalogRow struct {
 	CourseTag      string

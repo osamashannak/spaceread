@@ -148,7 +148,12 @@ Tests that run the real programs are skipped unless `TEST_PREVIEW_PROGRAMS=1` is
 
 ## Class Schedule Sync
 
-`services/cmd/schedulesync` copies UAEU's undergraduate class schedule from the university's public class search into the `schedule` tables. It runs once and exits, so it is meant to run on a schedule. Cloud Run bills at least a minute for each run, so every three hours during the day keeps it cheap. Try it locally with:
+`services/cmd/schedulesync` copies UAEU's undergraduate class schedule from the university's public class search into the `schedule` tables. It runs once and exits, and Cloud Run bills at least a minute for each run, so it only runs when it's useful:
+
+- Once a day on a timer, which also finds new terms.
+- When someone opens the schedule planner and the copy is more than three hours old, or one hour while many seats are changing. The course service starts the job named in `SCHEDULE_SYNC_JOB`, and at most one copy an hour.
+
+Try it locally with:
 
 ```powershell
 docker compose --profile schedule run --rm --build schedulesync
@@ -176,7 +181,7 @@ To launch the planner:
 
 1. Apply the `000028_schedule` migration.
 2. Merge to `main`, which deploys the course service and creates the `spaceread-schedulesync` job. The planner stays hidden.
-3. Give the job its `DB_*` variables, run it once, and schedule it with `0 8-23/3 * * *` in the `Asia/Dubai` time zone.
+3. Give the job its `DB_*` variables, let the course service's account run it, run it once, and schedule it with `0 7 * * *` in the `Asia/Dubai` time zone.
 4. Set `VITE_SCHEDULE_PLANNER=true` in `web-client/.env.production` and merge that. It opens `/schedule`, its links, and its entry in the sitemap.
 
 ## Database Migrations

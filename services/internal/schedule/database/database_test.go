@@ -119,9 +119,21 @@ func TestSavingSections(t *testing.T) {
 		t.Fatalf("old details should be refreshed, got %+v", refs)
 	}
 
+	moving := func() int {
+		t.Helper()
+		return count(`SELECT count(*) FROM schedule.term WHERE code = 'TEST10' AND seats_moving`)
+	}
+	must(store.SaveSections(ctx, term, []models.Section{lecture, lab}))
+	if moving() != 0 {
+		t.Fatal("no seats changed")
+	}
+
 	// The lab is cancelled, and the lecture changes and is no longer linked.
 	lecture.SeatsAvailable, lecture.Linked = 4, false
 	must(store.SaveSections(ctx, term, []models.Section{lecture}))
+	if moving() != 1 {
+		t.Fatal("seats changed")
+	}
 	if n, err := store.SectionCount(ctx, "TEST10"); err != nil || n != 1 {
 		t.Fatalf("got %d sections, error %v", n, err)
 	}

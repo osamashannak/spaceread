@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -115,5 +116,28 @@ func TestScheduleQueries(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("term is missing: %+v", terms)
+	}
+
+	refreshes := func(age, sinceStarted string, moving bool) bool {
+		t.Helper()
+		exec(`UPDATE schedule.term SET synced_at = now() - $2::interval, refresh_started_at = now() - $3::interval, seats_moving = $4 WHERE code = $1`,
+			term, age, sinceStarted, moving)
+		due, err := store.ClaimScheduleRefresh(ctx, term, time.Hour, 3*time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return due
+	}
+	if refreshes("2 hours", "5 hours", false) || !refreshes("4 hours", "5 hours", false) {
+		t.Error("a calm schedule should be copied after three hours")
+	}
+	if refreshes("50 minutes", "5 hours", true) || !refreshes("2 hours", "5 hours", true) {
+		t.Error("a moving schedule should be copied after an hour")
+	}
+	if again, err := store.ClaimScheduleRefresh(ctx, term, time.Hour, 3*time.Hour); err != nil || again {
+		t.Errorf("a copy that just started shouldn't start again, error %v", err)
+	}
+	if refreshes("2 days", "10 minutes", false) {
+		t.Error("a copy that failed should wait before the next try")
 	}
 }
