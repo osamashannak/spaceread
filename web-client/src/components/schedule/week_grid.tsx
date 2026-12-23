@@ -11,6 +11,7 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 // Every week covers at least these hours, so classes that stay don't shift when another one moves.
 const FIRST_HOUR = 8;
 const LAST_HOUR = 17;
+const NOON = 12;
 // As long as the fade in week_grid.module.scss.
 const FADE_OUT = 200;
 
@@ -55,12 +56,11 @@ export default function WeekGrid({schedule, previous, titles, colorOf, dayPicker
         }
     }, [leaving]);
 
-    if (schedule && !blocks.length && !leaving.length) {
-        return null;
-    }
     const days = Array.from(new Set([...WEEKDAYS, ...blocks.map(({slot}) => slot.day)])).sort();
-    const firstHour = Math.min(FIRST_HOUR, ...blocks.map(({slot}) => Math.floor(slot.start / 60)));
+    const earliest = Math.min(...blocks.map(({slot}) => Math.floor(slot.start / 60)));
     const lastHour = Math.max(LAST_HOUR, ...blocks.map(({slot}) => Math.ceil(slot.end / 60)));
+    // With evening classes and free mornings, the week starts later instead of getting taller.
+    const firstHour = Math.min(earliest, earliest < NOON ? FIRST_HOUR : FIRST_HOUR + lastHour - LAST_HOUR);
     const before = new Map(previous?.choices.map((choice) => [choice.course, timesOf(choice)]));
 
     return (

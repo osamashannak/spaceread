@@ -160,7 +160,9 @@ A term keeps its last good copy when the class search is down or returns an inco
 
 ### Schedule planner
 
-The planner at `/schedule` builds schedules in the browser, from the course service's `/schedule/courses` and `/schedule/sections` endpoints. Degree requirements come from `web-client/src/generated/degrees.json`. When UAEU publishes a new catalog, update them and review the difference:
+The planner at `/schedule` builds schedules in the browser, from the course service's `/schedule/courses` and `/schedule/sections` endpoints. `VITE_SCHEDULE_PLANNER` in the web client's `.env` files turns on the page and its menu links. It's off in production until launch.
+
+Students follow the catalog of the year they started, so each year has its own file in `web-client/src/generated`. `degrees.json` is the current one. When UAEU publishes a new catalog, copy it to `degrees-<year>.json` and add that year in `web-client/src/lib/schedule/catalogs.ts`. Then update the current one and review the difference:
 
 ```powershell
 cd web-client
@@ -168,7 +170,15 @@ npm run sync-degrees
 npm run test:planner
 ```
 
-The import lists any degree whose courses don't add up to its published credit hours.
+Catalogs from before 2026 are only published as PDF files. `scripts/sync-old-degrees.mjs` explains how to read one again, including its minors. Both imports list any degree whose courses don't add up to its published credit hours.
+
+To launch the planner:
+
+1. Apply the `000028_schedule` migration.
+2. Run the "Build and Deploy Schedule Sync Job to Cloud Run" workflow, then give the job its `DB_*` variables.
+3. Run the job once, and schedule it every 30 minutes.
+4. Deploy the course service.
+5. Set `VITE_SCHEDULE_PLANNER=true` in `web-client/.env.production`, and deploy the web client.
 
 ## Database Migrations
 

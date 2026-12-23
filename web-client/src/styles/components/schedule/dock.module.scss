@@ -141,6 +141,14 @@
   display: flex;
   flex-shrink: 0;
   gap: 10px;
+
+  @media (max-width: 340px) {
+    gap: 8px;
+
+    .main, .second {
+      padding: 0 14px;
+    }
+  }
 }
 
 .main {
