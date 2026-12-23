@@ -33,6 +33,17 @@ type ProfessorResponse struct {
 	CourseOptions     []CourseInList     `json:"course_options"`
 }
 
+// ProfessorSummary is one line in the lists beside a page.
+type ProfessorSummary struct {
+	Email        string  `json:"email"`
+	Name         string  `json:"name"`
+	College      string  `json:"college"`
+	Score        float64 `json:"score"`
+	ReviewsCount int     `json:"reviews_count"`
+	// The course they share with the professor they are listed for.
+	CourseName string `json:"course_name,omitempty"`
+}
+
 type SimilarProfessor struct {
 	ProfessorEmail   string  `json:"professor_email"`
 	ProfessorName    string  `json:"professor_name"`

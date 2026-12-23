@@ -16,6 +16,7 @@ type Server struct {
 	db        *database.CourseDB
 	generator *snowflake.Generator
 	cache     *cache.Cache[[]v1.CourseInList]
+	fileCache *cache.Cache[[]v1.CourseFileCount]
 	storage   *blobstorage.BlobStorage
 	gateway   *gateway.Gateway
 }
@@ -25,6 +26,7 @@ func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *b
 		db:        db,
 		generator: generator,
 		cache:     cache.New[[]v1.CourseInList](24 * time.Hour),
+		fileCache: cache.New[[]v1.CourseFileCount](time.Hour),
 		storage:   storage,
 		gateway:   gateway,
 	}, nil
@@ -36,6 +38,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /robots.txt", s.RobotsTxt())
 	mux.Handle("GET /course", s.Get())
 	mux.Handle("GET /course/list", s.GetCourseList())
+	mux.Handle("GET /course/files", s.GetCoursesWithFiles())
+	mux.Handle("GET /course/files/popular", s.GetPopularCourseFiles())
 	mux.Handle("POST /course/upload", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.UploadCourseFile())))
 	mux.Handle("POST /course/report", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.ReportCourseFile())))
 	mux.Handle("GET /course/download", s.DownloadCourseFile())

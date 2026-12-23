@@ -37,6 +37,7 @@ type Server struct {
 	cache            *cache.Cache[[]v1.ProfessorInList]
 	similarProfCache *cache.Cache[[]v1.SimilarProfessor]
 	courseCache      *cache.Cache[[]v1.CourseInList]
+	summaryCache     *cache.Cache[[]v1.ProfessorSummary]
 	storage          *blobstorage.BlobStorage
 	gateway          *gateway.Gateway
 	sesClient        *ses.Client
@@ -61,6 +62,7 @@ func NewServer(db *database.ProfessorDB,
 		cache:            cache.New[[]v1.ProfessorInList](12 * time.Hour),
 		similarProfCache: cache.New[[]v1.SimilarProfessor](7 * 24 * time.Hour),
 		courseCache:      cache.New[[]v1.CourseInList](7 * 24 * time.Hour),
+		summaryCache:     cache.New[[]v1.ProfessorSummary](time.Hour),
 		storage:          storage,
 		gateway:          gateway,
 		sesClient:        sesClient,
@@ -72,6 +74,9 @@ func (s *Server) Routes() http.Handler {
 
 	mux.Handle("GET /professor", s.gateway.OptionalAuthMiddleware(s.Get()))
 	mux.Handle("GET /professor/all", s.GetAll())
+	mux.Handle("GET /professor/popular", s.GetPopularProfessors())
+	mux.Handle("GET /professor/teaching", s.GetCourseProfessors())
+	mux.Handle("GET /professor/alternatives", s.GetAlternativeProfessors())
 	mux.Handle("GET /professor/request", s.gateway.Middleware(s.PrepareProfessorRequest()))
 	mux.Handle("POST /professor/request", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.RequestProfessor())))
 
