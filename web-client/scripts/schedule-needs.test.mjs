@@ -425,6 +425,7 @@ test('older plans ask for the English and Emirates courses that are taught now',
   const taught = { 'English Communication': ['GEAE101', 'GEAE102'], 'Emirates Society': ['GEEM110'] };
   for (const [year, plans] of catalogs) {
     const { degrees: updated } = updateCodes(plans, readCatalog(CURRENT_CATALOG), { ...offered, courses: [] });
+    assert.ok(!/Introduction/.test(updated.courses.GEAE101[0]), `${year} ${updated.courses.GEAE101[0]}`);
     for (const one of updated.degrees) {
       for (const { title, courses } of one.groups.flatMap(({ blocks }) => blocks)) {
         const [, expected] = Object.entries(taught).find(([area]) => title.endsWith(area)) ?? [];

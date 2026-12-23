@@ -71,10 +71,17 @@ export function updateCodes(earlier: DegreeCatalog, current: DegreeCatalog, offe
         }
     }
 
+    // Students know a course by its old name, unless several became the same one.
+    const courses: DegreeCatalog["courses"] = {};
+    for (const [tag, course] of Object.entries(earlier.courses)) {
+        const code = codes.get(tag) ?? tag;
+        courses[code] = courses[code] && courses[code][0] !== course[0] ? current.courses[code] ?? course : course;
+    }
+
     const update = (tags: string[]) => Array.from(new Set(tags.map((tag) => codes.get(tag) ?? tag)));
     return {
         degrees: {
-            courses: Object.fromEntries(Object.entries(earlier.courses).map(([tag, course]) => [codes.get(tag) ?? tag, course])),
+            courses,
             degrees: earlier.degrees.map((degree) => ({
                 ...degree,
                 groups: degree.groups.map((group) => ({...group, blocks: group.blocks.map((block) => ({...block, courses: update(block.courses)}))})),
