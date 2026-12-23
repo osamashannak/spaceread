@@ -20,7 +20,7 @@ import (
 type config struct {
 	Database      database.Config
 	Terms         []string      `env:"SCHEDULE_TERMS"`
-	DetailsMaxAge time.Duration `env:"SCHEDULE_DETAILS_MAX_AGE, default=24h"`
+	DetailsMaxAge time.Duration `env:"SCHEDULE_DETAILS_MAX_AGE, default=168h"`
 	MaxDuration   time.Duration `env:"SCHEDULE_MAX_DURATION, default=20m"`
 }
 

@@ -148,13 +148,13 @@ Tests that run the real programs are skipped unless `TEST_PREVIEW_PROGRAMS=1` is
 
 ## Class Schedule Sync
 
-`services/cmd/schedulesync` copies UAEU's undergraduate class schedule from the university's public class search into the `schedule` tables. It runs once and exits, so it is meant to run on a schedule, such as every 30 minutes. Try it locally with:
+`services/cmd/schedulesync` copies UAEU's undergraduate class schedule from the university's public class search into the `schedule` tables. It runs once and exits, so it is meant to run on a schedule. Cloud Run bills at least a minute for each run, so every three hours during the day keeps it cheap. Try it locally with:
 
 ```powershell
 docker compose --profile schedule run --rm --build schedulesync
 ```
 
-Each run replaces the sections and seat counts of every upcoming term. Registration rules (restrictions, prerequisites, corequisites and linked sections) need separate requests, so they are only fetched for new sections and once they are older than `SCHEDULE_DETAILS_MAX_AGE` (default `24h`). The first run therefore takes several minutes and later ones are much shorter. `SCHEDULE_TERMS` limits the sync to certain term codes, like `202720` for Spring 2027, and `SCHEDULE_MAX_DURATION` (default `20m`) limits each run.
+Each run replaces the sections and seat counts of every upcoming term. Registration rules (restrictions, prerequisites, corequisites and linked sections) need separate requests, so they are only fetched for new sections and once they are older than `SCHEDULE_DETAILS_MAX_AGE` (default `168h`, a week). The first run therefore takes several minutes and later ones are much shorter. `SCHEDULE_TERMS` limits the sync to certain term codes, like `202720` for Spring 2027, and `SCHEDULE_MAX_DURATION` (default `20m`) limits each run.
 
 A term keeps its last good copy when the class search is down or returns an incomplete list. Set `TEST_DATABASE_URL` (a migrated, disposable database) to run the database test, or `BANNER_LIVE_TEST=1` to test against the real class search.
 
@@ -176,7 +176,7 @@ To launch the planner:
 
 1. Apply the `000028_schedule` migration.
 2. Merge to `main`, which deploys the course service and creates the `spaceread-schedulesync` job. The planner stays hidden.
-3. Give the job its `DB_*` variables, run it once, and schedule it every 30 minutes.
+3. Give the job its `DB_*` variables, run it once, and schedule it with `0 8-23/3 * * *` in the `Asia/Dubai` time zone.
 4. Set `VITE_SCHEDULE_PLANNER=true` in `web-client/.env.production` and merge that. It opens `/schedule`, its links, and its entry in the sitemap.
 
 ## Database Migrations
