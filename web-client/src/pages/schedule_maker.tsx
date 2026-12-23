@@ -10,17 +10,31 @@ import {estimateYear, type College, type Student} from "../lib/schedule/eligibil
 import {NO_HISTORY, redo, remember, undo, type Week} from "../lib/schedule/history.ts";
 import {loadPlanner, savePlanner, type Answers, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
 import {withFullTitles} from "../lib/schedule/titles.ts";
+import {CURRENT_CATALOG, findDegree, updateCodes} from "../lib/schedule/catalogs.ts";
 import type {DegreeCatalog} from "../typed/degree.ts";
 import type {ScheduleCatalogAPI} from "../typed/schedule.ts";
 
 // Room for the courses next to the week.
 const WIDE_SCREEN = "(min-width: 1280px)";
 
-const sameAnswers = (built: Answers | null, {campus, degree, passed, credits}: PlannerState) =>
-    JSON.stringify([built?.campus, built?.degree, built?.passed, built?.credits]) === JSON.stringify([campus, degree, passed, credits]);
+const sameAnswers = (built: Answers | null, {campus, degree, since, passed, credits}: PlannerState) =>
+    JSON.stringify([built?.campus, built?.degree, built?.since, built?.passed, built?.credits]) === JSON.stringify([campus, degree, since, passed, credits]);
+
+/** Loads the classes, and the requirements for students who started in a year. */
+async function loadCatalogs(since: number | null) {
+    const [current, earlier, classes] = await Promise.all([
+        getDegreeCatalog(), since && since !== CURRENT_CATALOG ? getDegreeCatalog(since) : null, getScheduleCatalog(),
+    ]);
+    if (!current || earlier === undefined || !classes) {
+        return undefined;
+    }
+    const degrees = earlier ? updateCodes(earlier, current, classes) : current;
+    return {degrees, offered: withFullTitles(classes, {...current, courses: {...degrees.courses, ...current.courses}})};
+}
 
 export default function ScheduleMaker() {
     const [state, setState] = useState(loadPlanner);
+    /** The requirements for the year the student started. */
     const [degrees, setDegrees] = useState<DegreeCatalog>();
     const [offered, setOffered] = useState<ScheduleCatalogAPI>();
     const [failed, setFailed] = useState(false);
@@ -73,12 +87,13 @@ export default function ScheduleMaker() {
     useEffect(() => {
         let cancelled = false;
         setFailed(false);
-        Promise.all([getDegreeCatalog(), getScheduleCatalog()]).then(([degreeCatalog, catalog]) => {
+        loadCatalogs(latest.current.since).then((loaded) => {
             if (cancelled) return;
-            setDegrees(degreeCatalog);
-            setOffered(catalog && degreeCatalog && withFullTitles(catalog, degreeCatalog));
-            setFailed(!degreeCatalog || !catalog);
-            if (catalog) {
+            setDegrees(loaded?.degrees);
+            setOffered(loaded?.offered);
+            setFailed(!loaded);
+            if (loaded) {
+                const catalog = loaded.offered;
                 // Courses picked for an earlier semester don't carry over.
                 setState((current) => current.term === catalog.term ? current : {
                     ...current,
@@ -91,6 +106,20 @@ export default function ScheduleMaker() {
             cancelled = true;
         };
     }, [attempt]);
+
+    /** Changes the year, and keeps the major when that year has it too. */
+    const changeSince = async (since: number) => {
+        const loaded = await loadCatalogs(since);
+        if (!loaded) {
+            setFailed(true);
+            return true;
+        }
+        const same = findDegree(latest.current.degree, loaded.degrees);
+        setDegrees(loaded.degrees);
+        setOffered(loaded.offered);
+        update({since, degree: same?.id ?? null, ...(!same && {passed: null})});
+        return Boolean(same);
+    };
 
     const degree = degrees?.degrees.find(({id}) => id === state.degree);
     const student = useMemo<Student>(() => ({
@@ -113,16 +142,16 @@ export default function ScheduleMaker() {
 
     /** Opens the week. What was picked before stays, as long as it still fits the answers. */
     const build = (next: "fill" | "pick") => {
-        const {campus, degree, passed, credits, built} = state;
+        const {campus, degree, since, passed, credits, built} = state;
         // Other answers need other courses. Only more credits can go on top of what's there.
-        const starts = built?.campus !== campus || built?.degree !== degree
+        const starts = built?.campus !== campus || built?.degree !== degree || built?.since !== since
             || (next === "fill" && (credits < built.credits || JSON.stringify(passed) !== JSON.stringify(built.passed)));
         const selected = starts ? [] : state.selected.filter((tag) => !passed?.includes(tag));
         setOpening(ready ? null : next);
         if (!ready) {
             setHistory(NO_HISTORY);
         }
-        goTo("week", {selected, built: {campus, degree, passed, credits}, ...(!selected.length && {preferences: {}, registered: []})});
+        goTo("week", {selected, built: {campus, degree, since, passed, credits}, ...(!selected.length && {preferences: {}, registered: []})});
     };
 
     return (
@@ -139,7 +168,7 @@ export default function ScheduleMaker() {
                         <button type="button" className={styles.secondaryButton} onClick={() => setAttempt(attempt + 1)}>Try again</button>
                     </div>
                 ) : step === "start" ? (
-                    <StartScreen term={term} catalog={degrees} state={state} ready={ready} onChange={update}
+                    <StartScreen term={term} catalog={degrees} state={state} ready={ready} onChange={update} onSince={changeSince}
                                  onBuild={() => build("fill")} onPick={() => build("pick")}/>
                 ) : degree && degrees && offered ? (
                     <WeekScreen wide={wide} opening={opening} onOpened={clearOpening} term={term} degree={degree} catalog={degrees} offered={offered}

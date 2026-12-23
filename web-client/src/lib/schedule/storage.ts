@@ -4,12 +4,14 @@ import type {Preferences} from "./search.ts";
 export type PlannerStep = "start" | "week";
 
 /** What a week was built from. */
-export type Answers = Pick<PlannerState, "campus" | "degree" | "passed" | "credits">;
+export type Answers = Pick<PlannerState, "campus" | "degree" | "since" | "passed" | "credits">;
 
 /** What a student told the planner. It only ever stays on their device. */
 export interface PlannerState {
     step: PlannerStep;
     degree: string | null;
+    /** The first year of the catalog that the student follows. */
+    since: number | null;
     campus: Campus | null;
     /** Null when the student hasn't said. */
     passed: string[] | null;
@@ -32,6 +34,7 @@ const STORAGE_KEY = "schedulePlanner";
 export const EMPTY_PLANNER: PlannerState = {
     step: "start",
     degree: null,
+    since: null,
     campus: null,
     passed: null,
     term: null,

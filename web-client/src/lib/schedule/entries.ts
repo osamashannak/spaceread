@@ -21,6 +21,8 @@ export interface CourseList {
     /** How many of the choices are needed, when it's not all of them. */
     pick: string | null;
     notOffered: string[];
+    /** Courses of an earlier catalog that aren't taught anymore. */
+    retired: string[];
 }
 
 const LISTS: {title: string; kinds: NeedSection["kind"][]}[] = [
@@ -63,8 +65,9 @@ export function courseLists(needs: NeedSection[], selected: string[]): CourseLis
             title, now, later,
             pick: areas && needed !== String(now.filter(({courses}) => courses[0].listHours).length) ? needed! : null,
             notOffered: sections.flatMap(({notOffered}) => notOffered),
+            retired: sections.flatMap(({retired}) => retired),
         };
-    }).filter(({now, later, notOffered}) => now.length + later.length + notOffered.length);
+    }).filter(({now, later, notOffered, retired}) => now.length + later.length + notOffered.length + retired.length);
 }
 
 /** A line for each course, and one for each area that several courses count for. */

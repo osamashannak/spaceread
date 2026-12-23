@@ -47,7 +47,9 @@ export default function CoursePicker(props: CoursePickerProps) {
 
     const lists = useMemo(() => courseLists(needs, selected), [needs, selected]);
     const current = lists.find(({title}) => title === tab) ?? lists.find(({now}) => now.length) ?? lists[0];
-    const electives = needs.find(({kind}) => kind === "free");
+    // Nothing to choose from, so these are only mentioned.
+    const open = needs.filter(({kind}) => kind === "free").map(({title, hoursLeft}) =>
+        `${plural(hoursLeft, "credit")} ${title === "Minor" ? "for a minor" : "of free electives"}`);
 
     const row = (course: OfferedCourse, options: {found?: boolean; onDone?: () => void} = {}) => (
         <CourseRow key={course.tag} course={course} color={colorOf[course.tag]} found={options.found}
@@ -111,6 +113,7 @@ export default function CoursePicker(props: CoursePickerProps) {
                         {list(current.now)}
                         {current.pick && <p className={styles.note}>You only need {current.pick} of the choices.</p>}
                         {current.notOffered.length > 0 && <p className={styles.note}>Not in {term} for you: {listNames(shorten(current.notOffered))}</p>}
+                        {current.retired.length > 0 && <p className={styles.note}>Ask your advisor what to take instead of {listNames(shorten(current.retired))}.</p>}
                         {current.later.length > 0 && (
                             <>
                                 <button type="button" className={`${styles.linkButton} ${styles.waiting}`} aria-expanded={waiting} onClick={() => setWaiting(!waiting)}>
@@ -122,8 +125,8 @@ export default function CoursePicker(props: CoursePickerProps) {
                     </Fragment>
                 </>
             )}
-            {!query.trim() && electives && (
-                <p className={styles.note}>{lists.length ? "Plus" : "You still need"} {plural(electives.hoursLeft, "credit")} of free electives.</p>
+            {!query.trim() && open.length > 0 && (
+                <p className={styles.note}>{lists.length ? "Plus" : "You still need"} {listNames(open)}.</p>
             )}
             {!needs.length && <p className={styles.intro}>You've finished everything in your degree. Congratulations!</p>}
         </div>

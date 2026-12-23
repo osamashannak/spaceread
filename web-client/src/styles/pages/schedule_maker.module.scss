@@ -127,6 +127,11 @@ $blue: #0470a8;
     padding: 40px 0;
   }
 
+  // Laptops, where everything still fits without scrolling.
+  @media (min-width: 1200px) and (max-height: 840px) {
+    padding: 10px 0;
+  }
+
   h1 {
     color: #ffcb2e;
     font-size: 15px;
@@ -161,6 +166,11 @@ $blue: #0470a8;
     font-size: 24px;
     gap: 14px;
     margin-top: 36px;
+  }
+
+  @media (min-width: 1200px) and (max-height: 840px) {
+    gap: 8px;
+    margin-top: 22px;
   }
 
   p {

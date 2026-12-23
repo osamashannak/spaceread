@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
 import { courseLists } from '../src/lib/schedule/entries.ts';
+import { CATALOG_YEARS, CURRENT_CATALOG, findDegree, updateCodes } from '../src/lib/schedule/catalogs.ts';
+import { listedHours } from './sync-degrees.mjs';
 import { alternativesIn, canTakeNow, describeOffered, groupChoices, isReadyFor, isTooEarly, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
+
+const readCatalog = (year) => JSON.parse(readFileSync(new URL(`../src/generated/degrees${year === CURRENT_CATALOG ? '' : `-${year}`}.json`, import.meta.url), 'utf8'));
+const catalogs = CATALOG_YEARS.map((year) => [year, readCatalog(year)]);
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
 
@@ -264,14 +269,13 @@ test('required lists with a few alternatives still count as required', () => {
   assert.deepEqual(list(['PRVT113', 'PRVT214', 'PUBL401']), []);
 });
 
-test('every real degree produces a usable list', () => {
-  const real = JSON.parse(readFileSync(new URL('../src/generated/degrees.json', import.meta.url), 'utf8'));
+for (const [year, real] of catalogs) test(`every real degree produces a usable list (${year})`, () => {
   const everything = {
     ...offered, rules: [[]],
     courses: Object.entries(real.courses).map(([tag, [title, credit_hours]]) => ({ tag, title, credit_hours, options: [{ campus: 'Online', open: true, rules: 0 }] })),
   };
   const colleges = new Set(['agriculture', 'business', 'computing', 'education', 'engineering', 'humanities', 'law', 'medicine', 'science']);
-  assert.ok(real.degrees.length >= 50);
+  assert.ok(real.degrees.length >= 45);
   for (const entry of real.degrees) {
     assert.ok(colleges.has(entry.college), entry.name);
     const request = { degree: entry, catalog: real, offered: everything, student: { college: entry.college } };
@@ -284,8 +288,7 @@ test('every real degree produces a usable list', () => {
   }
 });
 
-test('an area of general education never gets two courses when one is enough', () => {
-  const real = JSON.parse(readFileSync(new URL('../src/generated/degrees.json', import.meta.url), 'utf8'));
+for (const [year, real] of catalogs) test(`an area of general education never gets two courses when one is enough (${year})`, () => {
   const hoursOf = (tag) => real.courses[tag]?.[1] ?? 0;
   const everything = {
     ...offered, rules: [[]],
@@ -315,7 +318,7 @@ test('an area of general education never gets two courses when one is enough', (
       assert.deepEqual(left.filter(({ list, tag }) => list === title && courses.includes(tag)), [], name);
     }
   }
-  assert.ok(areas > 250, `${areas}`);
+  assert.ok(areas > 2 * real.degrees.length, `${areas}`);
 });
 
 test('an area shows its other courses too, even when only one has seats', () => {
@@ -349,8 +352,7 @@ test('the course list has one line for each choice, in two lists', () => {
   assert.equal(courseLists(remainingNeeds({ degree, catalog, offered: withSciences, student, passed: new Set() }), [])[1].pick, '2');
 });
 
-test('nothing gets lost in the course list, and only what has to wait is at the end', () => {
-  const real = JSON.parse(readFileSync(new URL('../src/generated/degrees.json', import.meta.url), 'utf8'));
+for (const [year, real] of catalogs) test(`nothing gets lost in the course list, and only what has to wait is at the end (${year})`, () => {
   // Full courses too, and languages that build on each other.
   const everything = {
     ...offered,
@@ -372,4 +374,54 @@ test('nothing gets lost in the course list, and only what has to wait is at the 
       assert.equal(new Set(names).size, names.length, one.name);
     }
   }
+});
+
+test('the lists of every plan add up to its credit hours', () => {
+  // UAEU's own pages are off by a few hours for these.
+  const known = ['Political Science', 'Veterinary Medicine', 'Communication Engineering', 'Electrical Engineering', 'Speech Language Pathology'];
+  for (const [year, { degrees }] of catalogs) {
+    for (const one of degrees) {
+      const listed = listedHours(one);
+      const tracks = one.groups.some(({ track }) => track);
+      assert.ok(known.some((name) => one.name.endsWith(name)) || (tracks ? listed < one.credits : listed === one.credits), `${year} ${one.name}: ${listed} of ${one.credits}`);
+    }
+  }
+});
+
+test('courses of an earlier year get their current code, or are left for the advisor', () => {
+  const group = (title, hours, courses, more) => ({ title, blocks: [{ title, hours, courses, ...more }] });
+  const current = { degrees: [], courses: { PSYC100: ['Introduction to Psychology', 3], ART200: ['Seminar', 3], HIS200: ['Seminar', 3], MATH105: ['Calculus I', 3] } };
+  const earlier = {
+    courses: { PSY100: ['Introduction to  Psychology', 3], LIT200: ['Seminar', 3], GEIT112: ['Fourth Industrial Revolution', 3], MATH105: ['Calculus I', 3], OLD101: ['Calculus I', 4], BIO1: ['Biology', 3] },
+    degrees: [{
+      id: 'a', name: 'A', college: 'science', credits: 27, either: [['PSY100', 'BIO1']],
+      groups: [
+        group('Major', 12, ['PSY100', 'LIT200', 'MATH105', 'BIO1']),
+        group('General Education', 3, ['GEIT112']),
+        group('Electives', 3, ['OLD101', 'BIO1', 'PSY100', 'MATH105']),
+        { title: 'Minor', blocks: [{ title: 'Minor', hours: 18, courses: [] }] },
+      ],
+    }],
+  };
+  const classes = { terms: [], term: '', updated_at: '', rules: [[]], courses: ['PSYC100', 'MATH105', 'BIO1'].map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }] })) };
+  const updated = updateCodes(earlier, current, classes);
+  assert.deepEqual(updated.degrees[0].groups[0].blocks[0].courses, ['PSYC100', 'LIT200', 'MATH105', 'BIO1']);
+  assert.deepEqual(updated.degrees[0].either, [['PSYC100', 'BIO1']]);
+  // Two current courses are called Seminar, and Calculus has other hours.
+  assert.deepEqual(updated.retired, ['LIT200', 'GEIT112', 'OLD101']);
+  assert.equal(earlier.degrees[0].groups[0].blocks[0].courses[0], 'PSY100');
+
+  const sections = remainingNeeds({ degree: updated.degrees[0], catalog: updated, offered: classes, student: {}, passed: new Set() });
+  assert.deepEqual(sections.flatMap(({ retired }) => retired), ['LIT200', 'GEIT112']);
+  assert.deepEqual(sections.flatMap(({ notOffered }) => notOffered), []);
+  assert.deepEqual(sections.filter(({ kind }) => kind === 'free').map(({ title, hoursLeft }) => [title, hoursLeft]), [['Minor', 18]]);
+});
+
+test('a major is found again in another year, also when it was renamed', () => {
+  const [recent, old] = [readCatalog(CURRENT_CATALOG), readCatalog(2023)];
+  assert.equal(findDegree('bachelor-of-science-in-cybersecurity', old).id, 'bachelor-of-science-in-information-security');
+  assert.equal(findDegree('bachelor-of-science-in-information-security', recent).id, 'bachelor-of-science-in-cybersecurity');
+  assert.equal(findDegree('bachelor-of-law', old).id, 'bachelor-of-law');
+  assert.equal(findDegree('bachelor-of-science-in-speech-language-pathology', recent), undefined);
+  assert.equal(findDegree(null, old), undefined);
 });

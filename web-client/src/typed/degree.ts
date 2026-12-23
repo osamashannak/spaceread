@@ -1,8 +1,10 @@
-/** Course requirements copied from UAEU's catalog by scripts/sync-degrees.mjs. */
+/** Course requirements copied from UAEU's catalogs by scripts/sync-degrees.mjs and sync-old-degrees.mjs. */
 export interface DegreeCatalog {
     /** Title and credit hours of every course a degree mentions. */
     courses: Record<string, [title: string, creditHours: number]>;
     degrees: Degree[];
+    /** Courses of an earlier catalog that nothing current has replaced, as far as we know. */
+    retired?: string[];
 }
 
 export interface Degree {
@@ -27,7 +29,7 @@ export interface DegreeGroup {
 export interface DegreeBlock {
     title: string;
     hours: number;
-    /** Empty when any course counts. */
+    /** Empty for free electives and minors, which aren't listed. */
     courses: string[];
     /** Set when the courses have to be in the same subject, such as one language. */
     oneSubject?: boolean;

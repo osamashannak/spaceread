@@ -1,4 +1,5 @@
 import type {DegreeCatalog} from "../typed/degree.ts";
+import {CURRENT_CATALOG} from "../lib/schedule/catalogs.ts";
 import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../typed/schedule.ts";
 import {RESTRICTED_PROFESSOR_EMAILS} from "../lib/restricted_professors.ts";
 
@@ -53,15 +54,18 @@ export const getScheduleSections = async (term: string, courses: string[]): Prom
     return Array.from(new Map(sections.map((section) => [section.crn, section])).values());
 }
 
-let degreeCatalog: Promise<DegreeCatalog> | undefined;
+const degreeCatalogs = new Map<number, Promise<DegreeCatalog>>();
 
-/** Loads the degree requirements, which are too large for the main bundle. */
-export const getDegreeCatalog = async (): Promise<DegreeCatalog | undefined> => {
-    degreeCatalog ??= import("../generated/degrees.json").then((module) => module.default as unknown as DegreeCatalog);
+/** Loads the degree requirements of a year, which are too large for the main bundle. */
+export const getDegreeCatalog = async (year = CURRENT_CATALOG): Promise<DegreeCatalog | undefined> => {
+    const loading = degreeCatalogs.get(year)
+        ?? (year === CURRENT_CATALOG ? import("../generated/degrees.json") : import(`../generated/degrees-${year}.json`))
+            .then((module) => module.default as unknown as DegreeCatalog);
+    degreeCatalogs.set(year, loading);
     try {
-        return await degreeCatalog;
+        return await loading;
     } catch {
-        degreeCatalog = undefined;
+        degreeCatalogs.delete(year);
         return undefined;
     }
 }

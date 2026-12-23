@@ -36,6 +36,8 @@ export interface NeedSection {
     courses: OfferedCourse[];
     /** Courses that still count but aren't offered this term on the student's campus. */
     notOffered: string[];
+    /** What nothing current replaces, when nothing else counts either. */
+    retired: string[];
 }
 
 export interface NeedsRequest {
@@ -74,6 +76,7 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
     const listed = new Set<string>();
     const sections = new Map<string, NeedSection>();
     const hoursOf = (tag: string) => catalog.courses[tag]?.[1] ?? 0;
+    const retired = new Set(catalog.retired);
 
     const subjectOf = (tag: string) => tag.replace(/\d.*/, "");
     const eitherIn = ({courses, oneSubject}: DegreeBlock) => (tag: string) => [
@@ -112,13 +115,13 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
             const free = block.courses.length === 0;
             const all = block.all && !group.shared;
             const kind = free ? "free" : group.track ? "track" : general ? "general" : all ? "required" : "choice";
-            const title = free ? "Free electives"
+            const title = free ? block.title
                 : kind === "required" ? "For your major"
                     : kind === "general" ? (all ? "General education" : "General education choices")
                         : [group.title, group.shared ? "" : block.title].filter(Boolean).join(": ");
             let section = sections.get(title);
             if (!section) {
-                section = {kind, title, hoursLeft: 0, all, courses: [], notOffered: []};
+                section = {kind, title, hoursLeft: 0, all, courses: [], notOffered: [], retired: []};
                 sections.set(title, section);
             }
             if (!group.shared || !counted.has(section)) {
@@ -126,6 +129,8 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
                 counted.add(section);
             }
             const list = group.shared || (general && (block.one || !all)) ? block.title : "";
+            // Only worth asking about when nothing else counts.
+            const stuck = all || block.options.every((tag) => retired.has(tag));
             for (const tag of block.options) {
                 // The first list that needs a course is the one to show it in.
                 if (listed.has(tag)) {
@@ -137,6 +142,8 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
                 if (available) {
                     const others = block.one ? block.options.filter((other) => other !== tag) : [];
                     section.courses.push({...available, either: Array.from(new Set([...block.either(tag), ...others])), ...(list && {list, listHours: block.left})});
+                } else if (retired.has(tag)) {
+                    section.retired.push(...(stuck ? [tag] : []));
                 } else {
                     section.notOffered.push(tag);
                 }

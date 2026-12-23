@@ -1,0 +1,65 @@
+import type {ScheduleCatalogAPI} from "../../typed/schedule.ts";
+import type {Degree, DegreeCatalog} from "../../typed/degree.ts";
+
+/** The catalog on UAEU's website. Earlier ones come from scripts/sync-old-degrees.mjs. */
+export const CURRENT_CATALOG = 2026;
+export const CATALOG_YEARS = [CURRENT_CATALOG, 2025, 2024, 2023, 2022, 2021];
+
+/** Such as "2024–25", which is for students who started in fall 2024 or spring 2025. */
+export const describeCatalog = (year: number) => `${year}–${(year + 1) % 100}`;
+
+// Majors that got another name.
+const RENAMED = [
+    ["bachelor-of-science-in-information-security", "bachelor-of-science-in-cybersecurity"],
+    ["bachelor-of-science-in-computer-engineering", "bachelor-of-science-in-computer-and-artificial-intelligence-engineering"],
+    ["bachelor-of-education-in-early-childhood-education", "bachelor-of-education-in-early-childhood"],
+    ["bachelor-of-business-administration-in-human-resources", "bachelor-of-business-administration-in-human-resources-management-and-development"],
+    ["bachelor-of-business-administration-in-supply-chain-management", "bachelor-of-business-administration-in-supply-chain-management-and-logistics"],
+];
+
+/** The same major in another catalog, when it has it. */
+export function findDegree(id: string | null, {degrees}: DegreeCatalog): Degree | undefined {
+    const names = RENAMED.find((options) => options.includes(id ?? "")) ?? [id];
+    return degrees.find((degree) => degree.id === id) ?? degrees.find((degree) => names.includes(degree.id));
+}
+
+const nameOf = ([title, creditHours]: [string, number]) =>
+    `${title.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "")} ${creditHours}`;
+
+/**
+ * Some courses of an earlier catalog are now taught under another code, so this
+ * replaces it when exactly one current course has the same name. What's left
+ * has no known replacement.
+ */
+export function updateCodes(earlier: DegreeCatalog, current: DegreeCatalog, offered: ScheduleCatalogAPI): DegreeCatalog {
+    const taught = new Set(offered.courses.map(({tag}) => tag));
+    const byName = new Map<string, string[]>();
+    for (const [tag, course] of Object.entries(current.courses)) {
+        byName.set(nameOf(course), [...byName.get(nameOf(course)) ?? [], tag]);
+    }
+
+    const codes = new Map<string, string>();
+    const retired: string[] = [];
+    for (const [tag, course] of Object.entries(earlier.courses)) {
+        if (current.courses[tag] || taught.has(tag)) {
+            continue;
+        }
+        const matches = byName.get(nameOf(course)) ?? [];
+        if (matches.length === 1) {
+            codes.set(tag, matches[0]);
+        } else {
+            retired.push(tag);
+        }
+    }
+
+    const update = (tags: string[]) => Array.from(new Set(tags.map((tag) => codes.get(tag) ?? tag)));
+    return {
+        courses: Object.fromEntries(Object.entries(earlier.courses).map(([tag, course]) => [codes.get(tag) ?? tag, course])),
+        degrees: earlier.degrees.map((degree) => ({
+            ...degree,
+            groups: degree.groups.map((group) => ({...group, blocks: group.blocks.map((block) => ({...block, courses: update(block.courses)}))})),
+            ...(degree.either && {either: degree.either.map(update)}),
+        })),
+        retired,
+    };
+}

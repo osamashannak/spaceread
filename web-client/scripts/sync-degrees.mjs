@@ -20,6 +20,8 @@ const COLLEGES = [
     [/science/i, 'science'],
 ];
 
+export const collegeOf = (name) => COLLEGES.find(([pattern]) => pattern.test(name))?.[1];
+
 const ENTITIES = { amp: '&', nbsp: ' ', quot: '"', apos: "'", lt: '<', gt: '>', rsquo: '’', lsquo: '‘', ndash: '–', mdash: '—', ldquo: '“', rdquo: '”' };
 
 function text(html) {
@@ -38,7 +40,7 @@ export function parseIndex(html) {
     let college;
     for (const [, heading, slug, name] of html.matchAll(/<h2[^>]*>(.*?)<\/h2>|<a href="[^"]*\/undergraduate\/programs\/([\w-]+)\.shtml"[^>]*>(.*?)<\/a>/gs)) {
         if (heading !== undefined) {
-            college = COLLEGES.find(([pattern]) => pattern.test(text(heading)))?.[1];
+            college = collegeOf(text(heading));
         } else if (college && /^(bachelor|doctor)-/.test(slug)) {
             degrees.set(slug, { id: slug, name: text(name), college });
         }
@@ -140,6 +142,8 @@ export function parseDegree(html) {
             inTracks = true;
         } else if (/^free elective|any \d+ courses/i.test(full) || /^free elective/i.test(group.title)) {
             group.blocks.push({ title: 'Free electives', hours: hours ?? 0, courses: [] });
+        } else if (/\bminor\b/i.test(full) && hours) {
+            group.blocks.push({ title: 'Minor', hours, courses: [] });
         } else if (hours) {
             // The hours are shared by the lists that follow.
             group = { title: group.title, hours, shared: true, track: group.track, blocks: [] };
@@ -154,6 +158,17 @@ export function parseDegree(html) {
     });
     const either = [...text(page).matchAll(EITHER)].map(([, options]) => options.split(/\s*(?:,|\bor\b)\s*/i).map((tag) => tag.replace(' ', '').toUpperCase()));
     return { credits, groups: result, either, courses };
+}
+
+/** The credit hours of everything a degree lists, without its tracks. */
+export const listedHours = ({ groups }) => groups.filter(({ track }) => !track)
+    .reduce((sum, group) => sum + (group.hours ?? group.blocks.reduce((total, block) => total + block.hours, 0)), 0);
+
+/** Says when the lists of a degree don't add up to its credit hours. */
+export function unevenHours(degree) {
+    const listed = listedHours(degree);
+    return listed > degree.credits || (listed < degree.credits && !degree.groups.some(({ track }) => track))
+        ? `Check ${degree.name}: the lists add up to ${listed} credit hours instead of ${degree.credits}` : null;
 }
 
 async function fetchPage(url) {
@@ -186,12 +201,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         throw new Error(`only found ${result.degrees.length} degrees`);
     }
     await writeFile(OUTPUT, JSON.stringify(result) + '\n');
-    for (const { name, credits, groups } of result.degrees) {
-        const hours = (list) => list.reduce((sum, group) => sum + (group.hours ?? group.blocks.reduce((total, block) => total + block.hours, 0)), 0);
-        const listed = hours(groups.filter(({ track }) => !track));
-        if (listed > credits || (listed < credits && !groups.some(({ track }) => track))) {
-            console.warn(`Check ${name}: the lists add up to ${listed} credit hours instead of ${credits}`);
-        }
-    }
+    result.degrees.forEach((degree) => unevenHours(degree) && console.warn(unevenHours(degree)));
     console.log(`Saved ${result.degrees.length} degrees and ${Object.keys(result.courses).length} courses`);
 }
