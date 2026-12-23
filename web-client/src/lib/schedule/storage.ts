@@ -10,7 +10,7 @@ export type Answers = Pick<PlannerState, "campus" | "degree" | "since" | "passed
 export interface PlannerState {
     step: PlannerStep;
     degree: string | null;
-    /** The first year of the catalog that the student follows. */
+    /** The academic year the student was admitted in, which decides their requirements. */
     since: number | null;
     campus: Campus | null;
     /** Null when the student hasn't said. */

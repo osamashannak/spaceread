@@ -10,10 +10,10 @@ type SinceSheetProps = {
     onClose: () => void;
 };
 
-/** Asks for the year a student started, since each one has its own requirements. */
+/** Asks for the year a student was admitted. They keep the requirements of that year until they graduate. */
 export default function SinceSheet({since, onPick, closing, onClose}: SinceSheetProps) {
     return (
-        <Sheet title="When did you start?" subtitle="Degree Works calls it your catalog year" closing={closing} onClose={onClose}>
+        <Sheet title="When did you join UAEU?" closing={closing} onClose={onClose}>
             <div className={styles.options} role="group" aria-label="Year">
                 {CATALOG_YEARS.map((year, i) => (
                     <button key={year} type="button" className={styles.option} aria-pressed={year === since} onClick={() => onPick(year)}>
