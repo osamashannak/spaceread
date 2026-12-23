@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
-import { alternativesIn, describeOffered, remainingNeeds, suggestionOrder } from '../src/lib/schedule/needs.ts';
+import { alternativesIn, canTakeNow, describeOffered, groupChoices, remainingNeeds, suggestionOrder } from '../src/lib/schedule/needs.ts';
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
 
@@ -205,17 +205,33 @@ test('a list that one course completes is a choice between its courses', () => {
   const [general, choices, electives] = sections([]);
   assert.deepEqual([general.title, general.hoursLeft, show(general)], ['General education', 6, ['GEEM110', 'GESU121 or CIVL290', 'CIVL290 or GESU121']]);
   // Three of these hours are for a language, and three for either of the other areas.
-  assert.deepEqual([choices.title, choices.hoursLeft, choices.oneEach], ['General education choices', 6, true]);
+  assert.deepEqual([choices.title, choices.hoursLeft], ['General education choices', 6]);
   assert.deepEqual(choices.courses.map(({ tag, list }) => `${tag} ${list}`), ['CHIN101 Languages', 'FCH101 Languages', 'GER101 Languages', 'HIS105 Humanities', 'KOR101 Languages', 'PHED101 Health', 'PHI101 Humanities']);
-  assert.deepEqual([electives.oneEach, show(electives)], [false, ['LNG401', 'LNG402', 'LNG403']]);
+  assert.deepEqual(show(electives), ['LNG401', 'LNG402', 'LNG403']);
   assert.deepEqual(show(sections(['LNG402']).at(-1)), ['LNG401 or LNG403', 'LNG403 or LNG401']);
   assert.equal(find(sections(['CIVL290', 'GEEM110']), 'General education'), undefined);
+  const together = (section) => groupChoices(section.courses).map((group) => [group[0].list, ...group.map(({ tag }) => tag)].filter(Boolean).join(' '));
+  assert.deepEqual(together(general), ['GEEM110', 'Sustainability GESU121 CIVL290']);
+  assert.deepEqual(together(choices), ['Languages CHIN101 FCH101 GER101 KOR101', 'Humanities HIS105 PHI101', 'Health PHED101']);
+  assert.deepEqual(together(electives), ['LNG401', 'LNG402', 'LNG403']);
 
   // Courses picked for this semester complete their list too, without counting as passed.
   const suggested = (taking) => suggestionOrder(sections(['A300'], taking), new Set(['A300']), taking).map(({ tag }) => tag);
   assert.ok(suggested([]).indexOf('GESU121') > suggested([]).indexOf('GEEM110'));
   assert.deepEqual(suggested(['GESU121', 'KOR101', 'PHI101', 'LNG401', 'LNG402']), ['GEEM110']);
   assert.deepEqual(alternativesIn(engineering, request.catalog).map((options) => options.length), [2, 4, 2]);
+});
+
+test('both language courses have to be in the same language', () => {
+  const list = ['CHIN101', 'CHIN102', 'KOR101', 'KOR102'];
+  const languages = { ...degree, groups: [{ title: 'General Education', hours: 6, blocks: [{ ...block('Cultural Diversity', 6, ...list), oneSubject: true }] }] };
+  const options = (...passed) => remainingNeeds({
+    degree: languages, student: {}, passed: new Set(passed), catalog: { degrees: [languages], courses: Object.fromEntries(list.map((tag) => [tag, [tag, 3]])) },
+    offered: { ...offered, courses: list.map((tag) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open: true, rules: 0 }], prerequisites: tag.endsWith('2') ? tag.replace('2', '1') : undefined })) },
+  }).flatMap(({ courses }) => groupChoices(courses.filter(canTakeNow)).map((group) => group.map(({ tag }) => tag).join(' or ')));
+  assert.deepEqual(options(), ['CHIN101 or KOR101']);
+  assert.deepEqual(options('KOR101'), ['KOR102']);
+  assert.deepEqual(options('KOR101', 'KOR102'), []);
 });
 
 test('either of two sciences is enough', () => {

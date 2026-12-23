@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planSchedule } from '../src/lib/schedule/planner.ts';
 import { creditLoadNote, describeYears, estimateYear, likelyRestriction } from '../src/lib/schedule/eligibility.ts';
+import { sideOf } from '../src/lib/schedule/format.ts';
 import { pickFittingCourses } from '../src/lib/schedule/suggest.ts';
 import { fairScore } from '../src/lib/schedule/choices.ts';
 import { describeChange } from '../src/lib/schedule/changes.ts';
@@ -401,4 +402,9 @@ test('suggestions aim for the credits a student wants', () => {
   assert.deepEqual(pick(12, ['C103']), ['C103', 'C100', 'C101', 'C102']);
   assert.equal(pick(18).length, 6);
   assert.deepEqual(pick(3, ['C100', 'C101']), ['C100', 'C101']);
+});
+
+test('rooms are on one side of the campus or shared', () => {
+  assert.deepEqual(['C1 0012', 'H4 1003', 'F3 021', 'E1 2007', 'C6'].map(sideOf), ['female', 'male', 'male', 'shared', 'female']);
+  assert.deepEqual(['', 'Online', 'OFC', 'NRR', 'CX 12', 'E10 1'].map(sideOf), [null, null, null, null, null, null]);
 });

@@ -15,7 +15,6 @@ type PassedStepProps = {
 
 interface CourseGroup {
     title: string;
-    open: boolean;
     courses: string[];
     /** Nobody takes all of these. */
     optional?: boolean;
@@ -38,24 +37,27 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
     return (
         <section className={styles.panel}>
             <h2 className={styles.heading}>What's done already?</h2>
-            <p className={styles.intro}>Tap what you passed or are taking now.</p>
+            <p className={styles.intro}>Tick what you passed or are taking now. Open a group to pick one by one.</p>
             <CreditsDone done={creditHours} total={degree.credits}/>
 
-            {groups.map(({title, open, courses, optional}) => {
+            {groups.map(({title, courses, optional}) => {
                 const count = courses.filter((tag) => done.has(tag)).length;
                 // One course is enough where the degree asks for either.
                 const needed = courses.filter((tag, i) => done.has(tag) || !alternatives.some((options) =>
                     options.includes(tag) && options.some((other) => done.has(other) || courses.slice(0, i).includes(other))));
                 const all = count === needed.length;
                 return (
-                    <details key={title} className={styles.group} open={open}>
-                        <summary>{title}{(!optional || count > 0) && <span className={styles.count} data-active={count > 0}>{optional ? count : `${count}/${needed.length}`}</span>}</summary>
-                        <div className={styles.pills}>
-                            {!optional && courses.length > 1 && (
-                                <button type="button" className={styles.allPill} onClick={() => toggle(all ? courses : needed, !all)}>
-                                    {all ? "Clear" : "All of these"}
+                    <details key={title} className={styles.group}>
+                        <summary>
+                            {title}
+                            {!optional && (
+                                <button type="button" className={styles.tickAll} role="checkbox" aria-checked={all || (count > 0 && "mixed")}
+                                        aria-label={`All ${title}`} onClick={() => toggle(all ? courses : needed, !all)}>
+                                    {all ? "✓" : count > 0 && "–"}
                                 </button>
                             )}
+                        </summary>
+                        <div className={styles.pills}>
                             {courses.map((tag) => (
                                 <button key={tag} type="button" className={styles.donePill} aria-pressed={done.has(tag)}
                                         onClick={() => toggle([tag], !done.has(tag))}>
@@ -77,7 +79,7 @@ export default function PassedStep({degree, catalog, passed, onChange, onNext, o
     );
 }
 
-/** Puts required courses first, by year, and keeps the long lists of options closed. */
+/** Puts required courses first, by level. Not everyone takes them in the same year. */
 function groupCourses(degree: Degree): CourseGroup[] {
     const seen = new Set<string>();
     const unseen = (tags: string[]) => tags.filter((tag) => !seen.has(tag) && seen.add(tag));
@@ -100,11 +102,13 @@ function groupCourses(degree: Degree): CourseGroup[] {
     }
 
     const requiredOnce = unseen(required);
-    const yearOf = (tag: string) => Math.max(1, Math.min(4, courseLevel(tag)));
-    const names = ["", "First year", "Second year", "Third year", "Fourth year and up"];
-    const groups: CourseGroup[] = [1, 2, 3, 4].map((level) => ({title: names[level], open: level <= 2, courses: requiredOnce.filter((tag) => yearOf(tag) === level)}));
-    groups.splice(1, 0, {title: "General education", open: false, optional: true, courses: unseen(general)});
-    groups.push({title: "Electives", open: false, optional: true, courses: unseen(electives)}, {title: "Concentrations", open: false, optional: true, courses: unseen(tracks)});
+    const levelOf = (tag: string) => Math.max(1, Math.min(4, courseLevel(tag)));
+    const groups: CourseGroup[] = [1, 2, 3, 4].map((level) => ({
+        title: level === 4 ? "400-level and up" : `${level}00-level courses`,
+        courses: requiredOnce.filter((tag) => levelOf(tag) === level),
+    }));
+    groups.splice(1, 0, {title: "General education", optional: true, courses: unseen(general)});
+    groups.push({title: "Electives", optional: true, courses: unseen(electives)}, {title: "Concentrations", optional: true, courses: unseen(tracks)});
     return groups
         .map((group) => ({...group, courses: group.courses.sort((a, b) => a.localeCompare(b))}))
         .filter(({courses}) => courses.length);

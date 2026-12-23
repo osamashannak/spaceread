@@ -29,4 +29,6 @@ export interface DegreeBlock {
     hours: number;
     /** Empty when any course counts. */
     courses: string[];
+    /** Set when the courses have to be in the same subject, such as one language. */
+    oneSubject?: boolean;
 }

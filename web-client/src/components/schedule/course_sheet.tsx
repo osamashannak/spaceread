@@ -4,7 +4,7 @@ import colors from "../../styles/components/schedule/colors.module.scss";
 import Emoji from "./emoji.tsx";
 import Sheet from "./sheet.tsx";
 import type {Choice} from "../../lib/schedule/choices.ts";
-import {describeExam, describeMeetings, describeSeats, describeSections, formatProfessor, plural} from "../../lib/schedule/format.ts";
+import {describeExam, describeMeetings, describeSeats, describeSections, formatProfessor, plural, SIDE_NAMES, sideOf} from "../../lib/schedule/format.ts";
 
 type CourseSheetProps = {
     choice: Choice;
@@ -26,6 +26,10 @@ export default function CourseSheet({choice, title, color, notes, kept, onKeep, 
     const {course, main, sections, score, campus} = choice;
     const meetings = sections.flatMap((section) => describeMeetings(section).map((meeting) => ({...meeting, lab: section !== main})));
     const rooms = Array.from(new Set(meetings.map(({room}) => room).filter(Boolean)));
+    const place = (room: string) => {
+        const side = sideOf(room);
+        return side ? `${room} · ${SIDE_NAMES[side]}` : room;
+    };
     const exam = describeExam(main);
     const teacher = main.instructors.find(({is_primary}) => is_primary) ?? main.instructors[0];
     const coEd = !campus && main.campus === "Co-Education Classes";
@@ -38,12 +42,12 @@ export default function CourseSheet({choice, title, color, notes, kept, onKeep, 
                 <dd>
                     {meetings.map(({days, times, room, lab}) => (
                         <span key={days + times}>
-                            <strong>{days}</strong> · {times}{lab && " (lab)"}{rooms.length > 1 && room && ` · ${room}`}
+                            <strong>{days}</strong> · {times}{lab && " (lab)"}{rooms.length > 1 && room && ` · ${place(room)}`}
                         </span>
                     ))}
                     {!meetings.length && "No set time"}
                 </dd>
-                {rooms.length === 1 && <><dt><Emoji code="1f4cd" label="Where"/></dt><dd>{rooms[0]}{coEd && " · Co-ed"}</dd></>}
+                {rooms.length === 1 && <><dt><Emoji code="1f4cd" label="Where"/></dt><dd>{place(rooms[0])}{coEd && " · Co-ed"}</dd></>}
                 <dt><Emoji code="1f9d1-200d-1f3eb" label="Professor"/></dt>
                 <dd>
                     {teacher ? (

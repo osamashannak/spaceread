@@ -46,6 +46,18 @@ test('notes about either of a few courses are kept', () => {
   assert.deepEqual(either, [['CHEM111', 'BIOC100', 'PHYS105'], ['ENTR415', 'GBUS460']]);
 });
 
+test('general education areas follow the rule above them', () => {
+  const [, pool] = parseDegree(page(
+    '<h4>General Education Requirements</h4>', table('Theme 1: Identity (3 hours)', row('GEEM110', 'Emirati Studies')),
+    '<h4>Students shall register 6 CH from the 3 following themes (a maximum of 3 CH from each theme, except theme 11, where all 6 CHs should be taken for a particular language)</h4>',
+    table('Theme 7: Humanities (3 hours)', row('PHI101', 'Philosophy'), row('HIS105', 'History')),
+    table('Theme 10: Health and Wellness', row('NUTR100', 'Nutrition'), row('PHED201', 'Fitness'), row('SLP101', 'Speech')),
+    table('Theme 11: Cultural Diversity (3 hours)', row('CHIN101', 'Chinese 1'), row('CHIN102', 'Chinese 2'), row('KOR101', 'Korean 1'), row('KOR102', 'Korean 2')),
+  )).groups;
+  assert.equal(pool.hours, 6);
+  assert.deepEqual(pool.blocks.map(({ hours, oneSubject }) => [hours, oneSubject]), [[3, undefined], [3, undefined], [6, true]]);
+});
+
 test('concentrations are separate from what everyone needs', () => {
   const required = (tag) => table('Required Courses (3 hours)', row(tag, tag));
   const parsed = groups(

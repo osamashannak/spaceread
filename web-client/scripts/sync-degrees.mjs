@@ -93,7 +93,10 @@ export function parseDegree(html) {
             const pool = full.match(/^students? shall register\s*\(?\s*(\d+)/i);
             if (pool) {
                 inTracks = false;
-                group = { title: 'General Education', hours: Number(pool[1]), blocks: [] };
+                // Such as "a maximum of 3 CH from each theme, except theme 11, where all 6 CHs should be taken for a particular language".
+                const each = full.match(/maximum of (\d+)/i);
+                const language = full.match(/all (\d+) CHs? should be taken for a particular language/i);
+                group = { title: 'General Education', hours: Number(pool[1]), each: each && Number(each[1]), language: language && Number(language[1]), blocks: [] };
                 groups.push(group);
             } else if (group?.shared && title.startsWith(`${group.title}:`)) {
                 group.listTitle = title.slice(group.title.length + 1).trim();
@@ -126,7 +129,13 @@ export function parseDegree(html) {
         }
         if (tags.length) {
             const total = tags.reduce((sum, tag) => sum + courses[tag][1], 0);
-            group.blocks.push({ title: group.listTitle ?? (UNNAMED.test(title) ? '' : title), hours: hours && hours < total ? hours : total, courses: tags });
+            const languages = group.each && /^cultural diversity/i.test(title);
+            const needed = (languages && group.language) || hours || group.each || total;
+            group.blocks.push({
+                title: group.listTitle ?? (UNNAMED.test(title) ? '' : title), hours: Math.min(needed, total), courses: tags,
+                // Two courses that have to be in the same language.
+                ...(languages && needed > group.each ? { oneSubject: true } : {}),
+            });
         } else if (ONE_OF.test(full)) {
             inTracks = true;
         } else if (/^free elective|any \d+ courses/i.test(full) || /^free elective/i.test(group.title)) {

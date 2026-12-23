@@ -1,19 +1,19 @@
-import {useMemo, useState} from "react";
+import {useMemo, useState, type ReactNode} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
-import colors from "../../styles/components/schedule/colors.module.scss";
+import ChoiceTile from "./choice_tile.tsx";
 import Collapse from "./collapse.tsx";
+import CourseTile from "./course_tile.tsx";
 import CreditGoal from "./credit_goal.tsx";
 import Emoji from "./emoji.tsx";
 import MiniWeek from "./mini_week.tsx";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
 import {listNames, plural} from "../../lib/schedule/format.ts";
-import {describeOffered, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
+import {canTakeNow, describeOffered, groupChoices, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
 import type {Schedule} from "../../lib/schedule/planner.ts";
 import type {ScheduleCatalogAPI} from "../../typed/schedule.ts";
 import type {CourseItem} from "../../typed/searchbox.ts";
 
-const COURSES_SHOWN = 6;
 const SEARCH_RESULTS = 6;
 
 type CoursePickerProps = {
@@ -32,7 +32,8 @@ type CoursePickerProps = {
     canFill: boolean;
     filling: boolean;
     notice: string | null;
-    onToggle: (course: string) => void;
+    /** Adds a course instead of the others, or removes it. */
+    onToggle: (course: string, others?: string[]) => void;
     onClear: () => void;
     onFill: () => void;
     onCredits: (credits: number) => void;
@@ -42,6 +43,7 @@ type CoursePickerProps = {
 export default function CoursePicker(props: CoursePickerProps) {
     const {term, offered, student, passed, needs, selected, colorOf, credits, creditHours, schedule, conflict} = props;
     const [query, setQuery] = useState("");
+    const [everything, setEverything] = useState(false);
 
     const searchIndex = useMemo(
         () => createSearchIndex(offered.courses.map(({tag, title}) => ({tag, name: title})), "course"),
@@ -52,11 +54,29 @@ export default function CoursePicker(props: CoursePickerProps) {
         ? searchPreparedIndex(searchIndex, query, SEARCH_RESULTS).flatMap((item) => courseByTag.get((item as CourseItem).tag) ?? [])
         : [];
     const neededByTag = useMemo(() => new Map(needs.flatMap(({courses}) => courses).map((course) => [course.tag, course])), [needs]);
-    const tracks = needs.filter(({kind}) => kind === "track");
 
-    const tile = (course: OfferedCourse) => (
-        <CourseTile key={course.tag} course={course} color={colorOf[course.tag]}
-                    partners={passed && !course.missing.length ? course.together.filter((tag) => !selected.includes(tag)) : []} onToggle={() => props.onToggle(course.tag)}/>
+    // Courses that have to wait are only in the way, until the student asks for them.
+    const sections = needs
+        .map((section) => ({...section, courses: everything ? section.courses : section.courses.filter(canTakeNow)}))
+        .filter(({kind, all, courses, notOffered}) => everything || kind === "free" || courses.length || (all && notOffered.length));
+    const tracks = sections.filter(({kind}) => kind === "track");
+    const hidden = needs.some(({courses}) => !courses.every(canTakeNow)) && !everything;
+
+    const tile = (course: OfferedCourse, options: {others?: string[]; showEither?: boolean; onDone?: () => void} = {}) => (
+        <CourseTile key={course.tag} course={course} color={colorOf[course.tag]} showEither={options.showEither}
+                    partners={passed && !course.missing.length ? course.together.filter((tag) => !selected.includes(tag)) : []}
+                    onToggle={() => {
+                        props.onToggle(course.tag, options.others);
+                        options.onDone?.();
+                    }}/>
+    );
+    const list = (section: NeedSection) => (
+        <NeedList key={section.title} section={section} term={term}>
+            {groupChoices(section.courses).map((courses) => courses.length === 1 ? tile(courses[0]) : (
+                <ChoiceTile key={courses[0].list ?? courses[0].tag} courses={courses} colorOf={colorOf}
+                            tile={(course, onDone) => tile(course, {others: course.either, onDone})}/>
+            ))}
+        </NeedList>
     );
 
     return (
@@ -79,7 +99,7 @@ export default function CoursePicker(props: CoursePickerProps) {
                 <ul className={styles.tiles} aria-label="Search results">
                     {results.map((course) => {
                         const described = neededByTag.get(course.tag) ?? describeOffered(course, offered, student, passed);
-                        return described ? tile(described) : (
+                        return described ? tile(described, {showEither: true}) : (
                             <li key={course.tag} className={styles.unavailable}>
                                 <strong>{course.title}</strong>
                                 <small>{course.tag} · Only for {student.campus === "female" ? "male" : "female"} students</small>
@@ -90,14 +110,15 @@ export default function CoursePicker(props: CoursePickerProps) {
                 </ul>
             )}
 
-            {!query.trim() && needs.filter(({kind}) => kind !== "track").map((section) => (
-                <NeedList key={section.title} section={section} term={term} tile={tile}/>
-            ))}
+            {!query.trim() && sections.filter(({kind}) => kind !== "track").map(list)}
             {!query.trim() && tracks.length > 0 && (
                 <details className={styles.group}>
                     <summary>Concentrations<span className={styles.count}>Open yours</span></summary>
-                    {tracks.map((section) => <NeedList key={section.title} section={section} term={term} tile={tile}/>)}
+                    {tracks.map(list)}
                 </details>
+            )}
+            {!query.trim() && hidden && (
+                <button type="button" className={styles.secondaryButton} onClick={() => setEverything(true)}>Show all courses</button>
             )}
             {!needs.length && <p className={styles.intro}>You've finished everything in your degree. Congratulations!</p>}
 
@@ -114,58 +135,22 @@ export default function CoursePicker(props: CoursePickerProps) {
     );
 }
 
-function NeedList({section, term, tile}: {section: NeedSection; term: string; tile: (course: OfferedCourse) => React.ReactNode}) {
-    const [expanded, setExpanded] = useState(false);
-    const {kind, title, hoursLeft, all, oneEach, courses, notOffered} = section;
-    const hidden = expanded ? 0 : Math.max(0, courses.length - COURSES_SHOWN);
+function NeedList({section, term, children}: {section: NeedSection; term: string; children: ReactNode[]}) {
+    const {kind, title, hoursLeft, all, courses, notOffered} = section;
+    // "Pick 2" is simpler than "Pick 6 credits", when every course is the same size.
+    const size = courses[0]?.creditHours;
+    const count = size && hoursLeft % size === 0 && courses.every(({creditHours}) => creditHours === size) ? hoursLeft / size : plural(hoursLeft, "credit");
 
     return (
         <section className={styles.need}>
-            <h3 className={styles.question}>
-                {title}<span className={styles.count}>{all ? `${plural(hoursLeft, "credit")} left` : `Pick ${plural(hoursLeft, "credit")}`}</span>
-            </h3>
-            {oneEach && <p className={styles.note}>Only one course from each area counts.</p>}
+            <h3 className={styles.question}>{title}{!all && <span className={styles.count}>Pick {count}</span>}</h3>
             {kind === "free" && <p className={styles.note}>Any course counts. Find one with the search above.</p>}
-            <ul className={styles.tiles}>{courses.slice(0, courses.length - hidden).map(tile)}</ul>
-            {hidden > 0 && (
-                <button type="button" className={styles.secondaryButton} onClick={() => setExpanded(true)}>Show {hidden} more</button>
-            )}
+            <ul className={styles.tiles}>{children}</ul>
             {notOffered.length > 0 && (
                 <p className={styles.note}>
                     Not in {term} for you: {listNames(notOffered.length > 8 ? [...notOffered.slice(0, 6), `${notOffered.length - 6} more`] : notOffered)}
                 </p>
             )}
         </section>
-    );
-}
-
-type CourseTileProps = {
-    course: OfferedCourse;
-    color: number | undefined;
-    /** What still has to be picked to go with it. */
-    partners: string[];
-    onToggle: () => void;
-};
-
-function CourseTile({course, color, partners, onToggle}: CourseTileProps) {
-    const {tag, title, creditHours, list, open, restriction, years, missing, either} = course;
-    const selected = color !== undefined;
-    const notes = [
-        restriction === "year" ? `Usually for ${years}` : restriction === "college" ? "Usually for another college" : null,
-        missing.length ? `Needs ${missing.slice(0, 2).map((options) => listNames(options.slice(0, 3), "or")).join(missing.some((options) => options.length > 1) ? ", and " : " and ")} first` : null,
-        !list && either.length && either.length <= 2 ? `Choose ${listNames(["this", ...either], "or")}` : null,
-        partners.length ? `Take it with ${listNames(partners)}` : null,
-        !open ? "Full" : null,
-    ].filter((note) => note !== null);
-
-    return (
-        <li>
-            <button type="button" className={`${styles.courseTile} ${colors.course}`} data-color={color} aria-pressed={selected} onClick={onToggle}>
-                <strong>{title}</strong>
-                <small>{[tag, plural(creditHours, "credit"), list].filter(Boolean).join(" · ")}</small>
-                {notes.map((note) => <small key={note} className={styles.tag}>{note}</small>)}
-                <span className={styles.toggleIcon} aria-hidden="true">{selected ? "✓" : "+"}</span>
-            </button>
-        </li>
     );
 }

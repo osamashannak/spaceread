@@ -21,34 +21,14 @@ $edge: 4px;
 
 .days {
   display: flex;
-  height: 40px;
+  font-size: 14px;
+  height: 26px;
   padding-left: $hours-width;
   text-align: center;
 
-  div {
-    flex: 1;
-  }
-
   strong {
-    display: block;
-    font-size: 14px;
+    flex: 1;
     font-weight: 800;
-  }
-
-  span {
-    animation: fade 0.3s ease;
-    color: #075a94;
-    display: inline-block;
-    font-size: 10px;
-    font-weight: 700;
-  }
-
-  [data-state="Online"] {
-    color: $muted;
-  }
-
-  [data-state="Free"] {
-    color: #0f5f2c;
   }
 }
 
@@ -248,8 +228,8 @@ button.online::after {
   display: none;
 }
 
-.room,
-.score {
+.score,
+.place {
   display: none;
   flex-shrink: 0;
   overflow: hidden;
@@ -269,28 +249,49 @@ button.online::after {
 }
 
 @container (min-height: 56px) {
-  .room {
+  .score,
+  .place {
     display: block;
   }
 }
 
-@container (min-height: 70px) {
-  .score {
-    display: block;
+// Phones only have room to say it when it's not where the student usually goes.
+@media (max-width: 768px) {
+  .place {
+    font-size: 9px;
+    letter-spacing: -0.04em;
+
+    &[data-usual="true"] {
+      display: none;
+    }
+
+    // Just "Male" on the smallest screens.
+    @container (max-width: 54px) {
+      span {
+        display: none;
+      }
+    }
+  }
+
+  @container (max-height: 69px) {
+    .card:has(.score):has(.place:not([data-usual="true"])) .end {
+      display: none;
+    }
   }
 }
 
 @media (min-width: 769px) {
   .code,
-  .room,
-  .score {
+  .score,
+  .place {
     display: none;
   }
 
   // Stops before the arrow.
-  .room,
-  .score {
-    max-width: calc(100% - 18px);
+  .place {
+    font-size: 10px;
+    letter-spacing: -0.02em;
+    max-width: calc(100% - 15px);
   }
 
   .title {
@@ -312,34 +313,18 @@ button.online::after {
   }
 
   @container (min-height: 60px) {
-    .room {
+    .score,
+    .place {
       display: block;
     }
   }
 
-  @container (min-height: 76px) {
-    .score {
+  @container (max-height: 75px) {
+    .card:has(.score):has(.place) .title {
       display: block;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-  }
-}
-
-.legend {
-  align-items: center;
-  color: $muted;
-  display: flex;
-  font-size: 11px;
-  font-weight: 600;
-  gap: 6px;
-  justify-content: flex-end;
-  margin-top: 8px;
-
-  &::before {
-    border: 2px solid;
-    border-radius: 4px;
-    content: "";
-    height: 12px;
-    width: 18px;
   }
 }
 
@@ -367,8 +352,4 @@ button.online::after {
   25% { transform: translate(200%, 184px); }
   50% { transform: translate(400%, 92px); }
   75% { transform: translate(100%, 276px); }
-}
-
-@keyframes fade {
-  from { opacity: 0; }
 }

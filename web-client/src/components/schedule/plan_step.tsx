@@ -10,7 +10,7 @@ import RegisterSheet from "./register_sheet.tsx";
 import WeekGrid from "./week_grid.tsx";
 import {describeChange} from "../../lib/schedule/changes.ts";
 import type {Choice} from "../../lib/schedule/choices.ts";
-import {creditLoadNote, type Student} from "../../lib/schedule/eligibility.ts";
+import {creditLoadNote, type Campus, type Student} from "../../lib/schedule/eligibility.ts";
 import {courseColors, listNames, plural} from "../../lib/schedule/format.ts";
 import {needEachOther, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
@@ -111,11 +111,12 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
         setChange(schedule && {before: schedule, note});
         onChange({preferences: next});
     };
-    const toggle = (tag: string) => {
+    const toggle = (tag: string, others: string[] = []) => {
+        const rest = selected.filter((other) => other !== tag && !others.includes(other));
         if (selected.includes(tag)) {
             select(selected.filter((other) => other !== tag));
-        } else if (selected.length < MAX_COURSES) {
-            select([...selected, tag]);
+        } else if (rest.length < MAX_COURSES) {
+            select([...rest, tag]);
         } else {
             setNotice(`You can plan up to ${MAX_COURSES} courses at once.`);
         }
@@ -235,7 +236,7 @@ export default function PlanStep({view, term, degree, catalog, offered, student,
                         {plan?.conflict ? (
                             <ConflictMessage conflict={plan.conflict} onDrop={(courses) => select(selected.filter((tag) => !courses.includes(tag)))}/>
                         ) : (
-                            <Week schedule={schedule} total={plan?.total ?? 0} daysOff={plan?.daysOff ?? []} empty={!selected.length} slow={slow}
+                            <Week schedule={schedule} campus={student.campus} total={plan?.total ?? 0} daysOff={plan?.daysOff ?? []} empty={!selected.length} slow={slow}
                                   change={change} titles={titles} colorOf={loaded?.colors ?? colorOf} preferences={preferences}
                                   onAdjust={adjust} onOpen={setOpen} onRegister={() => setRegistering(true)}/>
                         )}
@@ -273,6 +274,7 @@ const isRough = ({avoidEarly, bestProfessors, fewerDays, shortGaps, dayOff}: Pre
 type WeekProps = {
     /** Missing while there are no courses, or while they load. */
     schedule: Schedule | undefined;
+    campus: Campus | undefined;
     total: number;
     daysOff: number[];
     empty: boolean;
@@ -287,7 +289,7 @@ type WeekProps = {
     onRegister: () => void;
 };
 
-function Week({schedule, total, daysOff, empty, slow, change, titles, colorOf, preferences, onAdjust, onOpen, onRegister}: WeekProps) {
+function Week({schedule, campus, total, daysOff, empty, slow, change, titles, colorOf, preferences, onAdjust, onOpen, onRegister}: WeekProps) {
     const {choices = [], creditHours = 0, warnings = [], unmetPreferences = []} = schedule ?? {};
     const {avoidEarly, bestProfessors, fewerDays, shortGaps} = preferences;
     const load = schedule && creditLoadNote(creditHours);
@@ -295,7 +297,6 @@ function Week({schedule, total, daysOff, empty, slow, change, titles, colorOf, p
     // The buttons already show how early the week starts, and why a day can't be free.
     const lost = unmetPreferences.flatMap((unmet) => unmet.type === "professor" ? [`The ${unmet.course} professor you kept doesn't fit.`] : []);
     const note = schedule && change && change.note !== null ? change.note ?? describeChange(change.before, schedule) : null;
-    const count = `${total.toLocaleString("en")}${total >= MAX_COUNT ? "+" : ""}`;
 
     return (
         <>
@@ -309,7 +310,7 @@ function Week({schedule, total, daysOff, empty, slow, change, titles, colorOf, p
                 <span key={note ?? ""}>
                     {note ?? (!schedule ? empty && "Pick a course and it shows up here."
                         : total === 1 ? "These courses only work one way."
-                            : rough ? `${count} weeks fit. Tap what you want and watch it get better.`
+                            : rough ? "Tap what you want and watch it get better."
                                 : "Tap more to keep improving it.")}
                 </span>
             </p>
@@ -332,7 +333,7 @@ function Week({schedule, total, daysOff, empty, slow, change, titles, colorOf, p
                 </ul>
             </Collapse>
 
-            <WeekGrid schedule={schedule} previous={change?.before} searching={slow} titles={titles} colorOf={colorOf} onSelect={onOpen}/>
+            <WeekGrid schedule={schedule} campus={campus} previous={change?.before} searching={slow} titles={titles} colorOf={colorOf} onSelect={onOpen}/>
 
             {load && (
                 <p className={styles.note}>

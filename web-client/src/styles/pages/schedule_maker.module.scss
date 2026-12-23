@@ -506,15 +506,6 @@ $blue-edge: #034a70;
   }
 }
 
-.allPill {
-  @extend .pill;
-  @include chunky.button(#ffcb2e, #cf9500, $text);
-  box-shadow: 0 3px 0 #cf9500;
-  font-size: 14px;
-  min-height: 44px;
-  padding: 8px 16px;
-}
-
 .group {
   margin-top: 22px;
 
@@ -538,12 +529,43 @@ $blue-edge: #034a70;
     }
   }
 
-  .count {
+  .count,
+  .tickAll {
     margin-left: auto;
   }
 
   &[open] > summary::before {
     transform: rotate(90deg);
+  }
+}
+
+.tickAll {
+  @include chunky.press(2px);
+  background-color: #fff;
+  border: 2px solid #c3d1db;
+  border-radius: 50%;
+  box-shadow: 0 2px 0 #c3d1db;
+  color: #fff;
+  flex-shrink: 0;
+  font-size: 18px;
+  font-weight: 800;
+  height: 34px;
+  line-height: 1;
+  position: relative;
+  width: 34px;
+
+  // Easier to hit.
+  &::after {
+    content: "";
+    inset: -8px;
+    position: absolute;
+  }
+
+  &[aria-checked="true"],
+  &[aria-checked="mixed"] {
+    background-color: #16803c;
+    border-color: #0f5f2c;
+    box-shadow: 0 2px 0 #0f5f2c;
   }
 }
 
@@ -636,6 +658,18 @@ $blue-edge: #034a70;
   }
 }
 
+// As tall before choosing as after, so nothing around it moves.
+.choiceTile {
+  min-height: 134px;
+
+  strong {
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    display: -webkit-box;
+    overflow: hidden;
+  }
+}
+
 .toggleIcon {
   align-items: center;
   background-color: #edf3f7;
@@ -661,13 +695,14 @@ $blue-edge: #034a70;
 .need {
   margin-top: 28px;
 
+  & ~ .secondaryButton {
+    margin-top: 28px;
+  }
+
   > .question {
     margin-top: 0;
   }
 
-  > .question + .note {
-    margin: 4px 0 12px;
-  }
 }
 
 .unavailable {
