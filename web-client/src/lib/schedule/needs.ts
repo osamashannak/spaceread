@@ -223,6 +223,23 @@ export function groupChoices(courses: OfferedCourse[]): OfferedCourse[][] {
     });
 }
 
+/**
+ * Everything that counts for the same area as the courses that can be taken now,
+ * so a student sees that there are others and why they can't have them. What
+ * comes after another choice, such as Korean 2 after Korean 1, isn't one yet.
+ */
+export function wholeArea(group: OfferedCourse[], needs: NeedSection[], selected: string[]): OfferedCourse[] {
+    const [first] = group;
+    if (!first.list) {
+        return group;
+    }
+    const area = [first.tag, ...first.either];
+    const others = needs.flatMap(({courses}) => courses).filter(({tag, missing}) =>
+        first.either.includes(tag) && !group.some((course) => course.tag === tag)
+        && (selected.includes(tag) || !missing.flat().some((earlier) => area.includes(earlier))));
+    return [...group, ...others];
+}
+
 /** Courses the student can register in now come first, then the earliest in the degree. */
 export function compareCourses(a: OfferedCourse, b: OfferedCourse): number {
     const rank = (course: OfferedCourse) =>

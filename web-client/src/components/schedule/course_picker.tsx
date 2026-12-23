@@ -8,7 +8,7 @@ import Icon from "./icon.tsx";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
 import {listNames, plural} from "../../lib/schedule/format.ts";
-import {canTakeNow, describeOffered, groupChoices, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
+import {canTakeNow, describeOffered, groupChoices, wholeArea, type NeedSection, type OfferedCourse} from "../../lib/schedule/needs.ts";
 import type {ScheduleCatalogAPI} from "../../typed/schedule.ts";
 import type {CourseItem} from "../../typed/searchbox.ts";
 
@@ -56,8 +56,8 @@ export default function CoursePicker(props: CoursePickerProps) {
     const tracks = sections.filter(({kind}) => kind === "track");
     const hidden = needs.some(({courses}) => !courses.every(canTakeNow)) && !everything;
 
-    const row = (course: OfferedCourse, options: {found?: boolean; area?: boolean; onDone?: () => void} = {}) => (
-        <CourseRow key={course.tag} course={course} color={colorOf[course.tag]} found={options.found} area={options.area}
+    const row = (course: OfferedCourse, options: {found?: boolean; onDone?: () => void} = {}) => (
+        <CourseRow key={course.tag} course={course} color={colorOf[course.tag]} found={options.found}
                    replaces={selected.includes(course.tag) ? [] : course.either.filter((tag) => selected.includes(tag))}
                    partners={passed && !course.missing.length ? course.together.filter((tag) => !selected.includes(tag)) : []}
                    onToggle={() => {
@@ -67,7 +67,7 @@ export default function CoursePicker(props: CoursePickerProps) {
     );
     const list = (section: NeedSection) => (
         <NeedList key={section.title} section={section} term={term}>
-            {groupChoices(section.courses).map((courses) => courses.length === 1 ? row(courses[0], {area: isOnlyOne(courses[0], section)}) : (
+            {groupChoices(section.courses).map((group) => wholeArea(group, needs, selected)).map((courses) => courses.length === 1 ? row(courses[0]) : (
                 <ChoiceRow key={courses[0].list ?? courses[0].tag} courses={courses} colorOf={colorOf}
                            // The row above already says which list they're from.
                            row={(course, onDone) => row({...course, list: undefined}, {onDone})}/>
@@ -121,9 +121,6 @@ export default function CoursePicker(props: CoursePickerProps) {
         </div>
     );
 }
-
-/** Whether nothing else in the section counts for the same area right now. */
-const isOnlyOne = ({list}: OfferedCourse, {courses}: NeedSection) => list !== undefined && courses.filter((other) => other.list === list).length === 1;
 
 function NeedList({section, term, children}: {section: NeedSection; term: string; children: ReactNode[]}) {
     const {kind, title, hoursLeft, all, courses, notOffered} = section;

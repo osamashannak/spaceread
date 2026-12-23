@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
-import { alternativesIn, canTakeNow, describeOffered, groupChoices, remainingNeeds, suggestionOrder } from '../src/lib/schedule/needs.ts';
+import { alternativesIn, canTakeNow, describeOffered, groupChoices, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
 
@@ -306,4 +306,18 @@ test('an area of general education never gets two courses when one is enough', (
     }
   }
   assert.ok(areas > 250, `${areas}`);
+});
+
+test('an area shows its other courses too, even when only one has seats', () => {
+  const list = ['PSYC100', 'GEO200', 'GEO201', 'CURR103', 'HSR140', 'PHI226'];
+  const social = { ...degree, groups: [{ title: 'General Education', hours: 3, blocks: [block('Social Sciences', 3, ...list), block('Health', 3, 'PHED201', 'NUTR100')] }] };
+  const course = (tag, open = true, prerequisites) => ({ tag, title: tag, credit_hours: 3, options: [{ campus: 'Online', open, rules: 0 }], prerequisites });
+  const needs = remainingNeeds({
+    degree: social, student: {}, passed: new Set(), catalog: { degrees: [social], courses: Object.fromEntries([...list, 'PHED201', 'NUTR100'].map((tag) => [tag, [tag, 3]])) },
+    offered: { ...offered, courses: [course('PSYC100'), course('GEO200', false), course('CURR103', false), course('GEO201', true, 'GEO200'), course('PHI226', true, 'PHI101'), course('PHED201')] },
+  });
+  const rows = (...selected) => needs.flatMap(({ courses }) => groupChoices(courses.filter(canTakeNow))).map((group) => wholeArea(group, needs, selected).map(({ tag }) => tag).join(' '));
+  assert.deepEqual(rows(), ['PSYC100 CURR103 GEO200 PHI226', 'PHED201']);
+  // The next one of two is no choice, unless the student picked it anyway.
+  assert.deepEqual(rows('GEO201'), ['PSYC100 CURR103 GEO200 GEO201 PHI226', 'PHED201']);
 });
