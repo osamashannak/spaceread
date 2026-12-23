@@ -18,7 +18,7 @@ import type {Choice} from "../../lib/schedule/choices.ts";
 import {COLLEGES, shortDegreeName} from "../../lib/schedule/colleges.ts";
 import type {Student} from "../../lib/schedule/eligibility.ts";
 import {courseColors, DAY_NAMES, listNames, plural} from "../../lib/schedule/format.ts";
-import {isLabOf, needEachOther, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
+import {isTooEarly, remainingNeeds, suggestionOrder} from "../../lib/schedule/needs.ts";
 import {MAX_COUNT, planSchedule, type Conflict, type Schedule, type Warning} from "../../lib/schedule/planner.ts";
 import type {Preferences} from "../../lib/schedule/search.ts";
 import type {Week as WeekState} from "../../lib/schedule/history.ts";
@@ -29,12 +29,18 @@ import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../../typed/schedule.
 
 // The most the schedule API accepts, and more than anyone can register for.
 const MAX_COURSES = 12;
+// How many suggestions are compared at once, to find the ones that add up.
+const MAX_CHOICES = 2 * MAX_COURSES;
+// A total this close is as good as it gets, since most courses are 3 credits.
+const CLOSE = 2;
+// Fewer needs an approval.
+const MINIMUM = 12;
 // Most weeks are ready sooner than this, and a loading message would only flash by.
 const SLOW = 400;
 
 /** What the last change replaced, to show what moved. A null note says nothing about it. */
 interface Change {
-    before: Schedule;
+    before: Schedule | undefined;
     note?: string | null;
 }
 
@@ -119,7 +125,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
 
     const select = (next: string[], note: string | null = null, save = onWeek) => {
         setNotice(null);
-        setChange(schedule && {before: schedule, note});
+        setChange(schedule || note ? {before: schedule, note} : undefined);
         // An empty week is a fresh start.
         save({selected: next, colors: courseColors(next, colorOf), ...(!next.length && {preferences: {}})});
     };
@@ -169,18 +175,24 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
         const needsLeft = remainingNeeds({degree, catalog, offered, student, passed, taking: courses});
         const candidates = suggestionOrder(needsLeft, passed, courses).filter(({tag}) => !courses.includes(tag) && !skip?.has(tag));
         let picked = courses;
-        // A fuller semester can take more candidates than the API sends at once.
-        for (let from = 0, to = 0; from < candidates.length && hoursOf(picked) < goal && picked.length < MAX_COURSES; from = to) {
-            to = from + MAX_COURSES;
-            while (candidates[to] && (needEachOther(candidates[to - 1], candidates[to]) || isLabOf(candidates[to], candidates[to - 1].tag))) {
-                to--;
+        const batches = [false, true].flatMap((early) => {
+            const some = candidates.filter(({tag}) => isTooEarly(tag, passed) === early);
+            return Array.from({length: Math.ceil(some.length / MAX_CHOICES)}, (_, i) => ({early, batch: some.slice(i * MAX_CHOICES, (i + 1) * MAX_CHOICES)}));
+        });
+        for (const {early, batch} of batches) {
+            const hours = hoursOf(picked);
+            // Advanced courses aren't worth it for a credit or two.
+            if (hours >= goal || picked.length >= MAX_COURSES || (early && hours >= goal - CLOSE && hours >= Math.min(goal, MINIMUM))) {
+                break;
             }
-            const batch = candidates.slice(from, to);
-            const [own, sections] = await Promise.all([picked, batch.map(({tag}) => tag)].map((tags) => getScheduleSections(offered.term, tags)));
-            if (!own || !sections) {
+            // The API sends a few courses at a time.
+            const loaded = await Promise.all([picked, batch.slice(0, MAX_COURSES).map(({tag}) => tag), batch.slice(MAX_COURSES).map(({tag}) => tag)]
+                .map((tags) => getScheduleSections(offered.term, tags)));
+            const sections = loaded.flatMap((some) => some ?? []);
+            if (loaded.includes(undefined)) {
                 return undefined;
             }
-            picked = pickFittingCourses(batch, [...own, ...sections], student, picked, goal).slice(0, MAX_COURSES);
+            picked = pickFittingCourses(batch, sections, student, picked, goal).slice(0, MAX_COURSES);
         }
         return picked;
     };
@@ -208,8 +220,10 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
             return;
         }
         // The first week is where undo ends.
-        const short = hoursOf(picked) < credits;
-        select(picked, short ? "That's all that fits with open seats." : null, first ? onChange : onWeek);
+        const off = hoursOf(picked) - credits;
+        const short = off < 0;
+        const note = !off ? null : Math.abs(off) <= CLOSE ? `That's the closest to ${credits} credits with open seats.` : "That's all that fits with open seats.";
+        select(picked, note, first ? onChange : onWeek);
         setFullest(short ? picked : undefined);
         if (!picked.length) {
             say("Nothing with open seats fits. You can still pick a full course.");
@@ -393,7 +407,7 @@ function Week({schedule, total, daysOff, busy, change, titles, colorOf, preferen
     const fixed = total === 1;
     // The buttons already show how early the week starts, and why a day can't be free.
     const lost = unmetPreferences.flatMap((unmet) => unmet.type === "professor" ? [`The ${unmet.course} professor you kept doesn't fit.`] : []);
-    const note = schedule && change && change.note !== null ? change.note ?? describeChange(change.before, schedule) : null;
+    const note = schedule && change && change.note !== null ? change.note ?? (change.before ? describeChange(change.before, schedule) : null) : null;
     // Either the day that was just tapped, or one that worked until the courses changed.
     const impossible = refused?.day ?? (schedule && dayOff !== undefined && !daysOff.includes(dayOff) ? dayOff : undefined);
 

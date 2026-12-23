@@ -257,10 +257,14 @@ export function courseLevel(tag: string): number {
     return Number(tag.match(/\d/)?.[0] ?? 0);
 }
 
+/** Whether a course is more than a level above what the student has passed. */
+export const isTooEarly = (tag: string, passed: ReadonlySet<string> | null): boolean =>
+    passed !== null && courseLevel(tag) > 1 + Math.max(0, ...Array.from(passed, courseLevel));
+
 /**
  * Orders the courses to suggest: two for the major, then one for general
- * education, and so on. Courses more than a level above what the student has
- * passed come last, and concentrations are left for the student to pick from.
+ * education, and so on. Courses that are too early come last, and
+ * concentrations are left for the student to pick from.
  */
 export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string> | null, taking: string[] = []): OfferedCourse[] {
     // Alternatives for when the first one doesn't fit.
@@ -298,8 +302,7 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
     while (major.length || general.length) {
         order.push(...major.splice(0, 2), ...general.splice(0, 1));
     }
-    const nextLevel = 1 + Math.max(0, ...Array.from(passed ?? [], courseLevel));
-    const tooEarly = (course: OfferedCourse) => passed !== null && courseLevel(course.tag) > nextLevel;
+    const tooEarly = (course: OfferedCourse) => isTooEarly(course.tag, passed);
     order.push(...spare);
     const sorted = [...order.filter((course) => !tooEarly(course)), ...order.filter(tooEarly)];
 

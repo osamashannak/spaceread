@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
 import { courseLists } from '../src/lib/schedule/entries.ts';
-import { alternativesIn, canTakeNow, describeOffered, groupChoices, isReadyFor, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
+import { alternativesIn, canTakeNow, describeOffered, groupChoices, isReadyFor, isTooEarly, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
 
 const missing = (expression, ...passed) => missingPrerequisites(expression, new Set(passed));
 
@@ -117,6 +117,15 @@ test('suggestions are ready to take, mixed, and leave out internships', () => {
   assert.deepEqual(suggestionOrder(needs([]), new Set()).map(({ tag }) => tag), ['PRVT113', 'GEEM110', 'GEIT113', 'PHED101', 'PHI101', 'PUBL401', 'PUBL411', 'PUBL402']);
   assert.ok(suggestionOrder(needs(['PRVT113']), new Set(['PRVT113'])).slice(0, 2).some(({ tag }) => tag === 'PRVT214'));
   assert.deepEqual(suggestionOrder([], null), []);
+});
+
+test('advanced courses are too early for someone who only passed the first ones', () => {
+  assert.equal(isTooEarly('FDSC454', new Set()), true);
+  assert.equal(isTooEarly('CSBP119', new Set()), false);
+  assert.equal(isTooEarly('CSBP219', new Set(['CSBP119'])), false);
+  assert.equal(isTooEarly('CSBP319', new Set(['CSBP119'])), true);
+  // Nothing is known about someone who skipped the question.
+  assert.equal(isTooEarly('FDSC454', null), false);
 });
 
 test('a lab goes with its lecture instead of after it', () => {
