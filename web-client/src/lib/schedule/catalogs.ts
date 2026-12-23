@@ -22,6 +22,8 @@ const REPLACED: Record<string, string> = {
     ESPU1014: "GEAE101", ESPU102: "GEAE101", ESPU103: "GEAE101", ESPU104: "GEAE101", ESPU106: "GEAE101", ESPU107: "GEAE101", ESPU1081: "GEAE101",
     GEAE103: "GEAE101", GEAE104: "GEAE101", GEAE106: "GEAE101", GEAE107: "GEAE101",
     ESPU1052: "GEAE102",
+    // The same names, but some current plans still list both.
+    HSR120: "HIS105", HSR130: "LNG105",
     // Only in prerequisites, which every year has.
     PUBL310: "PUBL311",
 };
@@ -94,6 +96,54 @@ export function updateCodes(earlier: DegreeCatalog, current: DegreeCatalog, offe
             courses: offered.courses.map((course) => ({
                 ...course,
                 ...(course.prerequisites && {prerequisites: course.prerequisites.replace(/\w+/g, (tag) => codes.get(tag) ?? tag)}),
+            })),
+        },
+    };
+}
+
+// UAEU's required lists sometimes include a few alternatives, such as either of
+// two science courses, so they add up to slightly more than the hours needed.
+export const MOSTLY_REQUIRED = 0.75;
+
+// Some colleges call it training. Practicums are classes with a time and a place.
+const INTERNSHIP = /\binternship\b|^(industrial|professional practical|internal|external) (training|trng)\b|^training \d\b/i;
+
+/** Students arrange internships with their college, so they aren't part of planning a week. */
+export function withoutInternships(catalog: DegreeCatalog, current: DegreeCatalog, offered: ScheduleCatalogAPI): {degrees: DegreeCatalog, offered: ScheduleCatalogAPI} {
+    const names = [current, catalog].flatMap(({courses}) => Object.entries(courses).map(([tag, [title]]) => [tag, title]));
+    const internships = new Set([...names, ...offered.courses.map(({tag, title}) => [tag, title])]
+        .filter(([, title]) => INTERNSHIP.test(title)).map(([tag]) => tag));
+    const hoursOf = (tags: string[]) => tags.reduce((sum, tag) => sum + (catalog.courses[tag]?.[1] ?? 0), 0);
+
+    const degrees = catalog.degrees.map((degree) => ({
+        ...degree,
+        groups: degree.groups.map((group) => {
+            const blocks = group.blocks.map((block) => {
+                const courses = block.courses.filter((tag) => !internships.has(tag));
+                if (courses.length === block.courses.length) {
+                    return block;
+                }
+                const required = block.hours >= hoursOf(block.courses) * MOSTLY_REQUIRED;
+                const removed = hoursOf(block.courses) - hoursOf(courses);
+                // Nothing else is needed from a list that the internship completes.
+                return removed >= block.hours ? {...block, courses: [], hours: 0}
+                    : {...block, courses, hours: required ? block.hours - removed : Math.min(block.hours, hoursOf(courses))};
+            });
+            const removed = group.blocks.reduce((sum, {hours}, i) => sum + hours - blocks[i].hours, 0);
+            return {
+                ...group,
+                ...(group.hours !== undefined && {hours: Math.max(0, group.hours - removed)}),
+                blocks: blocks.filter((block, i) => block.courses.length || !group.blocks[i].courses.length),
+            };
+        }).filter(({blocks}) => blocks.length),
+    }));
+    return {
+        degrees: {...catalog, degrees},
+        offered: {
+            ...offered,
+            courses: offered.courses.filter(({tag}) => !internships.has(tag)).map((course) => ({
+                ...course,
+                ...(course.prerequisites && {prerequisites: course.prerequisites.replace(/\w+/g, (tag) => internships.has(tag) ? "?" : tag)}),
             })),
         },
     };

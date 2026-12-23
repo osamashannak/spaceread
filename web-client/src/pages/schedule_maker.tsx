@@ -10,7 +10,7 @@ import {estimateYear, type College, type Student} from "../lib/schedule/eligibil
 import {NO_HISTORY, redo, remember, undo, type Week} from "../lib/schedule/history.ts";
 import {loadPlanner, savePlanner, type Answers, type PlannerState, type PlannerStep} from "../lib/schedule/storage.ts";
 import {withFullTitles} from "../lib/schedule/titles.ts";
-import {CURRENT_CATALOG, findDegree, updateCodes} from "../lib/schedule/catalogs.ts";
+import {CURRENT_CATALOG, findDegree, updateCodes, withoutInternships} from "../lib/schedule/catalogs.ts";
 import type {DegreeCatalog} from "../typed/degree.ts";
 import type {ScheduleCatalogAPI} from "../typed/schedule.ts";
 
@@ -29,7 +29,7 @@ async function loadCatalogs(since: number | null) {
         return undefined;
     }
     const {degrees, offered} = updateCodes(earlier ?? current, current, classes);
-    return {degrees, offered: withFullTitles(offered, {...current, courses: {...degrees.courses, ...current.courses}})};
+    return withoutInternships(degrees, current, withFullTitles(offered, {...current, courses: {...degrees.courses, ...current.courses}}));
 }
 
 export default function ScheduleMaker() {
@@ -94,11 +94,12 @@ export default function ScheduleMaker() {
             setFailed(!loaded);
             if (loaded) {
                 const catalog = loaded.offered;
-                // Courses picked for an earlier semester don't carry over.
-                setState((current) => current.term === catalog.term ? current : {
+                // Courses picked for an earlier semester don't carry over, and neither do those that are gone.
+                const tags = new Set(catalog.courses.map(({tag}) => tag));
+                setState((current) => current.term === catalog.term && current.selected.every((tag) => tags.has(tag)) ? current : {
                     ...current,
                     term: catalog.term,
-                    selected: [],
+                    selected: current.term === catalog.term ? current.selected.filter((tag) => tags.has(tag)) : [],
                 });
             }
         });

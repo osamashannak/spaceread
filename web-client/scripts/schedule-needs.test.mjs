@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { missingPrerequisites } from '../src/lib/schedule/prerequisites.ts';
 import { courseLists } from '../src/lib/schedule/entries.ts';
-import { CATALOG_YEARS, CURRENT_CATALOG, findDegree, updateCodes } from '../src/lib/schedule/catalogs.ts';
+import { CATALOG_YEARS, CURRENT_CATALOG, findDegree, updateCodes, withoutInternships } from '../src/lib/schedule/catalogs.ts';
 import { listedHours } from './sync-degrees.mjs';
 import { alternativesIn, canTakeNow, describeOffered, groupChoices, isReadyFor, isTooEarly, remainingNeeds, suggestionOrder, wholeArea } from '../src/lib/schedule/needs.ts';
 
@@ -445,7 +445,43 @@ test('a course that UAEU removed is never asked for', () => {
     for (const one of updated.degrees) {
       const sections = remainingNeeds({ degree: one, catalog: updated, offered: classes, student: {}, passed: new Set() });
       assert.ok(!sections.some(({ retired, notOffered }) => [...retired, ...notOffered].includes('GEIT112')), `${year} ${one.name}`);
+      // These only got another code, so they're never listed as unavailable.
+      assert.ok(!sections.some(({ notOffered }) => notOffered.includes('HSR120') || notOffered.includes('HSR130')), `${year} ${one.name}`);
       assert.ok(one.name.includes('Medicine') || one.groups.some(({ title }) => title === 'General Education'), `${year} ${one.name}`);
+    }
+  }
+});
+
+test('internships are left out, without asking for something else instead', () => {
+  const group = (title, hours, courses, more) => ({ title, ...more, blocks: [{ title: '', hours, courses }] });
+  const plans = {
+    courses: {
+      A101: ['Algebra', 3], A102: ['Analysis', 3], A103: ['Geometry', 3], A490: ['Internship', 6], A495: ['Industrial Training', 3], A415: ['Venture', 6],
+      A200: ['International Law', 3], A201: ['Internal Auditing', 3], A202: ['Practicum', 3],
+    },
+    degrees: [{
+      id: 'a', name: 'A', college: 'science', credits: 30, groups: [
+        // Only one of the first two is needed.
+        group('Major', 9, ['A101', 'A102', 'A490']), group('Internship', 3, ['A495']), group('Experience', 6, ['A490', 'A415']),
+        group('Choices', 6, ['A200', 'A201', 'A202', 'A495']), group('Free', 3, []),
+      ],
+    }],
+  };
+  const classes = { ...offered, courses: Object.entries(plans.courses).map(([tag, [title, credit_hours]]) => ({ tag, title, credit_hours, options: [], ...(tag === 'A103' && { prerequisites: 'A490&A101' }) })) };
+  const result = withoutInternships(plans, { courses: { A202: ['Practicum', 3] }, degrees: [] }, classes);
+  assert.deepEqual(result.degrees.degrees[0].groups.map(({ title, blocks }) => [title, blocks[0].hours, blocks[0].courses]), [
+    ['Major', 3, ['A101', 'A102']], ['Choices', 6, ['A200', 'A201', 'A202']], ['Free', 3, []],
+  ]);
+  assert.deepEqual(result.offered.courses.map(({ tag }) => tag), ['A101', 'A102', 'A103', 'A415', 'A200', 'A201', 'A202']);
+  assert.equal(result.offered.courses.find(({ tag }) => tag === 'A103').prerequisites, '?&A101');
+
+  for (const [year, real] of catalogs) {
+    const everything = { ...offered, courses: Object.entries(real.courses).map(([tag, [title, credit_hours]]) => ({ tag, title, credit_hours, options: [] })) };
+    const { degrees: updated } = withoutInternships(real, readCatalog(CURRENT_CATALOG), everything);
+    for (const { name, groups } of updated.degrees) {
+      const tags = groups.flatMap(({ blocks }) => blocks.flatMap(({ courses }) => courses));
+      assert.deepEqual(tags.filter((tag) => /internship|industrial training/i.test(real.courses[tag][0])), [], `${year} ${name}`);
+      assert.ok(groups.every(({ hours, blocks }) => hours !== 0 && blocks.length && blocks.every((block) => block.hours > 0)), `${year} ${name}`);
     }
   }
 });

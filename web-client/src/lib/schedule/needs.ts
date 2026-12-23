@@ -1,7 +1,7 @@
 import type {Degree, DegreeBlock, DegreeCatalog} from "../../typed/degree.ts";
 import type {ScheduleCatalogAPI, ScheduleCourseAPI} from "../../typed/schedule.ts";
 import {describeYears, likelyRestriction, reservedCampus, type Student} from "./eligibility.ts";
-import {REMOVED_COURSES} from "./catalogs.ts";
+import {MOSTLY_REQUIRED, REMOVED_COURSES} from "./catalogs.ts";
 import {corequisitesOf, missingPrerequisites} from "./prerequisites.ts";
 
 export interface OfferedCourse {
@@ -63,10 +63,6 @@ export const alternativesIn = (degree: Degree, catalog: DegreeCatalog): string[]
     ...(degree.either ?? []),
     ...degree.groups.flatMap(({blocks}) => blocks).filter(({courses, hours}) => oneIsEnough(courses, hours, catalog)).map(({courses}) => courses),
 ];
-
-// UAEU's required lists sometimes include a few alternatives, such as either of
-// two science courses, so they add up to slightly more than the hours needed.
-const MOSTLY_REQUIRED = 0.75;
 
 const ORDER: NeedSection["kind"][] = ["required", "general", "choice", "track", "free"];
 
