@@ -43,7 +43,8 @@ export default defineConfig(({ mode}) => {
 
   return {
     plugins: [react(),
-      legacy({
+      // Bundles for old browsers take most of the build, so scripts/build-quick.mjs skips them.
+      !process.env.SKIP_LEGACY_BUNDLES && legacy({
         targets: ['defaults', 'not IE 11', 'iOS >= 11'],
       }),
       {
