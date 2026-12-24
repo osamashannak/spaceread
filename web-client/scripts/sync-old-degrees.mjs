@@ -64,8 +64,8 @@ export function toPage(lines, credits) {
     for (const line of lines) {
         const text = line.trim().replace(/\s+/g, ' ').replace(/\({2,}/g, '(');
         const indent = line.length - line.trimStart().length;
-        // A few courses are printed without their hours.
-        const course = line.match(COURSE) ?? (table && `${line}  3`.match(COURSE));
+        // A few courses are printed without their hours, unlike those a note names.
+        const course = line.match(COURSE) ?? (table && !skipping && `${line}  3`.match(COURSE));
         const hours = line.match(HOURS);
         if (!text || /^(?:Course )?Credits?$|^Hours$|^\d+$/i.test(text)) {
             if (text) {

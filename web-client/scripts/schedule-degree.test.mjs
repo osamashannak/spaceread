@@ -87,6 +87,25 @@ test('another language does not undo the one that is finished', () => {
   assert.deepEqual(languages(['FCH101'], ['KOR101']).courses.map(({ tag }) => tag), ['FCH102']);
 });
 
+test('a language only counts once both halves are done', () => {
+  const theme = (title, ...courses) => block(title, 3, ...courses);
+  const degree = { ...tourism, groups: [{ title: 'General Education', hours: 9, blocks: [
+    theme('Social Sciences', 'PSYC100'), theme('Humanities', 'PHI101'), theme('Health', 'NUTR100'),
+    { ...block('Languages', 6, 'FCH101', 'KOR101', 'FCH102', 'KOR102'), oneSubject: true },
+  ] }] };
+  const section = (...passed) => remainingNeeds({ degree, catalog, offered, student, passed: new Set(passed) })[0];
+  const suggested = (...passed) => suggestionOrder(remainingNeeds({ degree, catalog, offered, student, passed: new Set(passed) }), new Set(passed)).map(({ tag }) => tag);
+  assert.equal(section('PSYC100', 'PHI101').hoursLeft, 3);
+  assert.equal(section('FCH101').hoursLeft, 6);
+  assert.equal(section('PSYC100', 'PHI101', 'FCH101').hoursLeft, 3);
+  assert.equal(section('PSYC100', 'FCH101', 'FCH102'), undefined);
+  assert.equal(section('PSYC100', 'PHI101', 'NUTR100'), undefined);
+  // Nobody is signed up for a language, but one that is started gets finished.
+  assert.deepEqual(suggested().sort(), ['NUTR100', 'PHI101', 'PSYC100']);
+  assert.ok(section().courses.some(({ tag }) => tag === 'FCH101'));
+  assert.deepEqual(suggested('PSYC100', 'FCH101'), ['FCH102']);
+});
+
 test('a course that does not fit is replaced by the next one', async () => {
   const at = (course, day, seats = 5) => ({ crn: course, course_tag: course, title: course, credit_hours: 3, seats_available: seats, campus: 'Co-Education Classes', schedule_type: 'Lecture', links: [], restrictions: [], instructors: [], linked: false, sequence: '01', meetings: [{ kind: 'class', days: [day], start: 600, end: 675, start_date: '2027-01-04', end_date: '2027-04-30' }] });
   // Nutrition is at the same time as the course that is already in the week.
@@ -114,6 +133,20 @@ test('the first screen only asks what the degree needs', () => {
   // Later questions wait for the ones they depend on.
   assert.equal(reachable('passed', 'major'), 'major');
   assert.equal(reachable('since', 'major'), 'since');
+});
+
+test('the themes of the real plans are complete', () => {
+  for (const year of CATALOG_YEARS) {
+    const real = JSON.parse(readFileSync(new URL(`../src/generated/degrees${year === CURRENT_CATALOG ? '' : `-${year}`}.json`, import.meta.url), 'utf8'));
+    for (const { name, groups } of real.degrees) {
+      for (const { blocks } of groups.filter(({ title, hours }) => title === 'General Education' && hours)) {
+        assert.ok(blocks.every(({ title }) => title), `${year} ${name}`);
+        for (const { hours, courses } of blocks.filter(({ oneSubject }) => oneSubject)) {
+          assert.ok(hours === 6 && courses.length >= 8, `${year} ${name}`);
+        }
+      }
+    }
+  }
 });
 
 test('every concentration and minor of the real plans can be chosen', () => {

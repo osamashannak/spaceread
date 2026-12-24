@@ -17,6 +17,8 @@ export interface OfferedCourse {
     list?: string;
     /** Credit hours that list still needs. */
     listHours?: number;
+    /** It counts, but isn't worth suggesting. */
+    onlyIfAsked?: true;
     /** What the student hasn't passed yet. In each list, any one course is enough. */
     missing: string[][];
     /** Courses to take in the same semester, such as the lecture of a lab. */
@@ -105,14 +107,20 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
         });
         // Several lists can share fewer hours than they add up to.
         const left = blocks.reduce((sum, block) => sum + block.left, 0);
-        const earned = blocks.reduce((sum, block) => sum + block.hours - block.left, 0);
-        return {...group, blocks, shared, general, left: shared ? Math.max(0, group.hours! - earned) : left};
+        const earned = (some: typeof blocks) => some.reduce((sum, block) => sum + block.hours - block.left, 0);
+        // Half a language counts for nothing until the other half is done too.
+        const half = blocks.find((block) => block.oneSubject && block.left > 0 && block.left < block.hours);
+        const others = Math.max(0, (group.hours ?? 0) - earned(blocks.filter((block) => block !== half)));
+        const sharedLeft = half ? Math.min(others, half.left + Math.max(0, others - half.hours)) : others;
+        // Starting a language takes two semesters, and one that is started makes up for two other courses.
+        const onlyIfAsked = (block: DegreeBlock) => shared && (half ? block !== half && others <= half.hours : Boolean(block.oneSubject));
+        return {...group, blocks, shared, general, onlyIfAsked, left: shared ? sharedLeft : left};
     });
 
     const groups = progress(new Set([...(passed ?? []), ...taking]));
     // What can still count for something else isn't a free elective yet.
     const undecided = new Set(progress(passed ?? new Set()).filter(({left}) => left > 0)
-        .flatMap(({blocks}) => blocks.filter(({left}) => left > 0).flatMap(({options}) => options)));
+        .flatMap(({blocks}) => blocks.filter(({left}) => left > 0).flatMap(({options, oneSubject, courses}) => oneSubject ? courses : options)));
     const electives = electivesFor(degree, catalog).filter((tag) => !passed?.has(tag) && !undecided.has(tag));
 
     for (const group of groups) {
@@ -168,7 +176,8 @@ export function remainingNeeds({degree, catalog, offered, student, passed, takin
                 const available = course && describeOffered(course, offered, student, passed);
                 if (available) {
                     const others = block.one ? block.options.filter((other) => other !== tag) : [];
-                    section.courses.push({...available, either: Array.from(new Set([...block.either(tag), ...others])), ...(list && {list, listHours: block.left})});
+                    section.courses.push({...available, either: Array.from(new Set([...block.either(tag), ...others])), ...(list && {list, listHours: block.left}),
+                        ...(group.onlyIfAsked(block) && {onlyIfAsked: true})});
                 } else if (retired.has(tag)) {
                     section.retired.push(...(stuck ? [tag] : []));
                 } else {
@@ -314,7 +323,7 @@ export function suggestionOrder(needs: NeedSection[], passed: ReadonlySet<string
             const counted = new Set<string>();
             let hoursLeft = section.hoursLeft;
             return section.courses.filter((course) => {
-                if (!canTakeNow(course) || !course.creditHours) {
+                if (!canTakeNow(course) || !course.creditHours || course.onlyIfAsked) {
                     return false;
                 }
                 if (SPECIAL.test(course.title)) {

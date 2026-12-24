@@ -24,6 +24,15 @@ test('areas, free electives and minors are read from the printed catalog', () =>
   assert.deepEqual(courses.LW111, ['Law for Chemists', 3]);
 });
 
+test('the note above the languages is not one of them', () => {
+  const { degrees } = read(...program('Science in Chemistry', 6,
+    'Students shall register 6 CH from the 2 following themes (a maximum of 3 CH from each theme, except theme 11, where all 6 CHs should be taken for a particular language)',
+    'Theme 10: Health', `${HOURS}3)`, course('NUTR100', 'Nutrition'),
+    'Theme 11: Cultural Diversity', '(Registering in any of these courses (FCH101, KOR101) should be', 'followed by registering in the relevant complementary course (FCH102,', 'KOR102, respectively)',
+    `${HOURS}3)`, course('FCH101', 'French 1'), course('KOR101', 'Korean 1'), course('FCH102', 'French 2'), course('KOR102', 'Korean 2')));
+  assert.deepEqual(shape(degrees[0]), [['General Education', 6, false, [['Health', 3, 1], ['Cultural Diversity', 6, 4]]]]);
+});
+
 test('a degree without its total gets the hours of its lists, and the next one starts fresh', () => {
   const lists = ['Chemistry Major', 'Required Courses', `${HOURS}3)`, course('CHEM111', 'General Chemistry I')];
   const { degrees } = read(
