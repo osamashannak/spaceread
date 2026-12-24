@@ -73,6 +73,8 @@ npm run lint
 npm run build
 ```
 
+While working on a change, `npm run build:quick` checks that it builds in less than half the time. It leaves out the bundles for old browsers, so never deploy its output.
+
 If the global npm shim is broken on Windows, the repo-local binaries can still verify the app:
 
 ```powershell
