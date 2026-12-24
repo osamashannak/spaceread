@@ -23,5 +23,22 @@ export async function openPlanner(): Promise<Catalogs> {
     return Promise.race([ready, late]).catch(() => undefined);
 }
 
+/** Gets the planner's files once this page has nothing left to load, so the planner opens right away. */
+export function warmPlanner() {
+    const {connection} = navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}};
+    if (connection?.saveData || connection?.effectiveType?.includes("2g")) {
+        return;
+    }
+    // Opening the planner tries again when this fails.
+    const load = () => void Promise.all([import("./schedule/opening.ts").then(({prepareFiles}) => prepareFiles()), importPlanner()]).catch(() => undefined);
+    // Safari can't say when it's idle.
+    const whenIdle = () => typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(load) : window.setTimeout(load, 1000);
+    if (document.readyState === "complete") {
+        whenIdle();
+    } else {
+        window.addEventListener("load", whenIdle, {once: true});
+    }
+}
+
 /** For links to the planner, so it's often ready by the time they are clicked. */
 export const plannerLink = {to: "/schedule", viewTransition: true, onPointerEnter: () => void openPlanner()};

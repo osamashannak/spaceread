@@ -42,6 +42,8 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
     const [nudged, setNudged] = useState(0);
     // What to do as soon as everything is loaded.
     const [pending, setPending] = useState<"build" | "pick" | null>(null);
+    // Stays the same while this is open, even when the name of the semester arrives later.
+    const [when] = useState(term ? `in ${term}` : "next semester");
     const {closing, close} = useClosing(() => setOpen(null));
     const {campus, since, track, minor, passed, credits} = state;
     const major = catalog?.degrees.find(({id}) => id === state.degree);
@@ -112,7 +114,7 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
                             <strong key={credits} aria-live="polite">{credits}</strong>
                             <button type="button" aria-label="More credits" disabled={credits >= HIGHEST} onClick={() => onChange({credits: credits + 1})}><Icon name="plus" size={18}/></button>
                         </span>
-                        credits {term ? `in ${term}` : "next semester"}.
+                        credits {when}.
                     </p>
                 </div>
                 <p className={styles.load}>{load && `${load === "below_normal" ? "Under 12" : "Over 19"} usually needs approval.`}</p>

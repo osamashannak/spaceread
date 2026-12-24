@@ -37,7 +37,7 @@ export const getScheduleCatalog = async (): Promise<ScheduleCatalogAPI | null | 
     }
     const {loading} = catalogCache;
     const catalog = await loading;
-    if (!catalog && catalogCache.loading === loading) {
+    if (!catalog && catalogCache?.loading === loading) {
         catalogCache = undefined;
     }
     return catalog;

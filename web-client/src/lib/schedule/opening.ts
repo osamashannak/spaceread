@@ -5,8 +5,13 @@ import {withPlaceholders} from "./open_courses.ts";
 import {loadPlanner} from "./storage.ts";
 import {withFullTitles} from "./titles.ts";
 
-// The emojis of the first screen and the buttons above the week.
-const EMOJIS = ["1fa84", "1f634", "23f3", "1f6cb", "2b50", "1f3d6", "1f60e"];
+// The emojis each screen shows as it opens.
+const EMOJIS = {
+    start: ["1fa84", "1f634", "23f3", "1f6cb"],
+    week: ["1fa84", "1f634", "23f3", "1f6cb", "2b50", "1f3d6", "1f60e"],
+};
+// Long enough for classes that are here already, and too short to notice.
+const MOMENT_MS = 50;
 // Browsers can forget pictures that nothing uses.
 const pictures = new Map<string, HTMLImageElement>();
 
@@ -36,13 +41,28 @@ function loadPicture(code: string) {
     return picture.decode().catch(() => undefined);
 }
 
-/** Loads what the planner shows first. */
+/** Loads what the planner shows first. New students don't wait for the classes, since the first screen doesn't show them. */
 export async function prepare(): Promise<Catalogs> {
-    const {since, step, term, selected} = loadPlanner();
+    const {since, step, term, selected, degree} = loadPlanner();
+    const loading = loadCatalogs(since);
+    const pictures = Promise.all(EMOJIS[step].map(loadPicture));
+    if (step === "start" && degree === null) {
+        const moment = pictures.then(() => new Promise<undefined>((resolve) => setTimeout(resolve, MOMENT_MS)));
+        return Promise.race([loading, moment]);
+    }
     const [catalogs] = await Promise.all([
-        loadCatalogs(since),
+        loading,
         step === "week" && term && selected.length ? getScheduleSections(term, selected) : null,
-        ...EMOJIS.map(loadPicture),
+        pictures,
     ]);
     return catalogs;
+}
+
+/**
+ * Loads the files the planner needs. The classes aren't among them: asking for those can start a new copy
+ * of the schedule, so that waits until a student goes to the planner.
+ */
+export async function prepareFiles() {
+    const {since} = loadPlanner();
+    await Promise.all([getDegreeCatalog(), since && getDegreeCatalog(since), ...EMOJIS.week.map(loadPicture)]);
 }
