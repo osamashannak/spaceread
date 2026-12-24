@@ -372,7 +372,7 @@ export function CourseFileReviewPage() {
                     {file.scan.copy_count > 0 && (
                         <p className={styles.meta}>
                             Your decision also covers {file.scan.copy_count} identical {file.scan.copy_count === 1 ? "copy" : "copies"} in this course
-                            {file.scan.public_copy_count > 0 && ` (${file.scan.public_copy_count} already public)`}.
+                            {file.scan.public_copy_count > 0 && ` (${file.scan.public_copy_count} already public)`}. Approving keeps only one public.
                         </p>
                     )}
                     <div className={styles.links}>

@@ -96,7 +96,9 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
 		// Lock the row so a scan can't change the result while this commits.
 		var scanStatus string
-		err := tx.QueryRow(ctx, `SELECT scan_status FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).Scan(&scanStatus)
+		published := courseFileCopy{id: decision.FileID}
+		err := tx.QueryRow(ctx, `SELECT scan_status, visible, download_count FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).
+			Scan(&scanStatus, &published.visible, &published.downloads)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -117,14 +119,14 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 		}
 		target := decision
 		if decision.Visible {
-			// Approving publishes the contents once, so keep a copy that is already public.
-			if err := tx.QueryRow(ctx, `
-				SELECT cf.visible OR NOT EXISTS (
-					SELECT 1 FROM course.file copy
-					WHERE `+identicalCopySQL+` AND copy.visible AND copy.scan_status = 'clean')
-				FROM course.file cf WHERE cf.id = $1`, decision.FileID).Scan(&target.Visible); err != nil {
-				return err
+			// Approving publishes the contents once. Keep a copy that is already
+			// public, and the most downloaded one if there are several.
+			for _, copy := range copies {
+				if copy.visible && (!published.visible || copy.downloads > published.downloads) {
+					published = copy
+				}
 			}
+			target.Visible = published.id == decision.FileID
 			target.Duplicate = !target.Visible
 		}
 		if action, err = decideCourseFile(ctx, tx, target); err != nil {
@@ -134,8 +136,11 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 			copyDecision := decision
 			copyDecision.FileID = copy.id
 			if decision.Visible {
-				copyDecision.Visible = copy.visible
-				copyDecision.Duplicate = !copy.visible
+				copyDecision.Visible = copy.id == published.id
+				copyDecision.Duplicate = !copyDecision.Visible
+				if copyDecision.Visible && !copy.waiting {
+					continue // It is already approved.
+				}
 			}
 			if _, err := decideCourseFile(ctx, tx, copyDecision); err != nil {
 				return err
@@ -150,20 +155,24 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 }
 
 type courseFileCopy struct {
-	id      int64
-	visible bool
+	id        int64
+	visible   bool
+	downloads int64
+	// waiting means the copy is in the review queue.
+	waiting bool
 }
 
-// courseFileCopiesToDecide locks the identical uploads that share a decision.
-// Approving covers copies that still need one; rejecting also covers public
-// copies, so the contents really are taken down.
+// courseFileCopiesToDecide locks the identical uploads that share a decision:
+// those in the review queue and those that are public. Approving leaves out
+// public copies that are being scanned again, because undo couldn't republish them.
 func courseFileCopiesToDecide(ctx context.Context, tx pgx.Tx, decision CourseFileVisibilityDecision) ([]courseFileCopy, error) {
-	condition := "(NOT cf.reviewed OR cf.visible OR " + hasOpenReportSQL + ")"
+	const waiting = "(NOT cf.reviewed OR " + hasOpenReportSQL + ")"
+	condition := "(cf.visible OR " + waiting + ")"
 	if decision.Visible {
-		condition = "(NOT cf.reviewed OR " + hasOpenReportSQL + ") AND (NOT cf.visible OR cf.scan_status = 'clean')"
+		condition += " AND (NOT cf.visible OR cf.scan_status = 'clean')"
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT cf.id, cf.visible
+		SELECT cf.id, cf.visible, cf.download_count, `+waiting+`
 		FROM course.file cf
 		JOIN course.file copy ON `+identicalCopySQL+`
 		WHERE copy.id = $1 AND `+condition+`
@@ -173,7 +182,7 @@ func courseFileCopiesToDecide(ctx context.Context, tx pgx.Tx, decision CourseFil
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (copy courseFileCopy, err error) {
-		err = row.Scan(&copy.id, &copy.visible)
+		err = row.Scan(&copy.id, &copy.visible, &copy.downloads, &copy.waiting)
 		return copy, err
 	})
 }

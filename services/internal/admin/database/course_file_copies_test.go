@@ -135,6 +135,31 @@ func TestIdenticalCopiesShareADecision(t *testing.T) {
 	undo(1, false)
 	expect("undo restores the public copy's review", "h? P? h?")
 
+	// Only one of several public copies stays public: the most downloaded one.
+	set(public, public, waiting)
+	decide(1, true, true)
+	expect("approve keeps one public copy", "P. h. h.")
+	undo(1, true)
+	expect("undo republishes the other copy", "P? P? h?")
+	exec(`UPDATE course.file SET download_count = 5 WHERE id = 970002`)
+	if action := decide(1, true, true); action != "mark_duplicate" {
+		t.Fatalf("action = %s", action)
+	}
+	expect("approve keeps the most downloaded copy", "h. P. h.")
+	undo(1, true)
+	expect("undo republishes the reviewed copy", "P? P? h?")
+
+	// That includes copies that were approved separately before.
+	set(waiting, approved, approved)
+	decide(1, true, true)
+	expect("approve hides an extra approved copy", "h. P. h.")
+	kept, err := admin.GetCourseFile(ctx, 970002)
+	if err != nil || len(kept.ActionHistory) != 0 {
+		t.Fatalf("the approved copy should not be decided again: %+v, %v", kept.ActionHistory, err)
+	}
+	undo(1, false)
+	expect("undo republishes the extra approved copy", "h? P. P.")
+
 	// Rejecting takes approved copies down too, and undo restores them exactly.
 	set(waiting, approved)
 	exec(`INSERT INTO course.file_report (file_id, reason) VALUES (970002, 'copyright')`)
@@ -172,6 +197,9 @@ func TestIdenticalCopiesShareADecision(t *testing.T) {
 	if err != nil || len(marked.ActionHistory) != 1 || marked.ActionHistory[0].Action != "mark_duplicate" {
 		t.Fatalf("history = %+v, err = %v", marked.ActionHistory, err)
 	}
+	set(approved, file{visible: true, status: "pending"})
+	scan(2)
+	expect("scanner hides a public copy", "P. h.")
 	set(public, pending)
 	scan(2)
 	expect("no approved copy yet", "P? h?")
