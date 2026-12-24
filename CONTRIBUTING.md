@@ -145,7 +145,7 @@ Students can report a public file. Reported files move to the top of the admin q
 
 ### Duplicates
 
-Scanned files with the same contents in the same course are decided together on the fast review page. Approving leaves one copy public, rejecting takes down all of them, and undo restores every copy. If several copies were already public, the most downloaded one stays. The full queue still decides one upload at a time.
+Scanned files with the same contents in the same course are decided together on the Review files page. Approving leaves one copy public, rejecting takes down all of them, and undo restores every copy. If several copies were already public, the most downloaded one stays. A decision made in a file's details under All files covers only that upload.
 
 The scanner applies earlier decisions to clean files with the same contents in the same course, and notes it in their history:
 
@@ -155,11 +155,11 @@ The scanner applies earlier decisions to clean files with the same contents in t
 
 ### Previews
 
-Word, PowerPoint and Excel files are shown on the fast review page as PDF copies. `services/cmd/filepreview` makes them with LibreOffice after a file passes the malware scan, and stores them in the `PREVIEWS_CONTAINER` blob container (default `previews`), which must not allow public access. Only the admin API reads it; students always download the original.
+Word, PowerPoint and Excel files are shown on the Review files page as PDF copies. `services/cmd/filepreview` makes them with LibreOffice after a file passes the malware scan, and stores them in the `PREVIEWS_CONTAINER` blob container (default `previews`), which must not allow public access. Only the admin API reads it; students always download the original.
 
 The command also lists content that is easy to miss: text that can't be seen or is too small to read, hidden slides and sheets, speaker notes, comments and deleted text. Text covered by a picture isn't detected. The review page adds links and PDF comments itself.
 
-Press F or Ctrl+F on the review page to search inside a PDF or a PDF copy. The search runs in the browser and only reads text stored in the file, so it can't search scans, photos, or files whose fonts store the wrong letters. Test it with `npm run test:search` in `admin-client/`, which needs Node 22.18 or later.
+Press F or Ctrl+F on the Review files page to search inside a PDF or a PDF copy. The search runs in the browser and only reads text stored in the file, so it can't search scans, photos, or files whose fonts store the wrong letters. Test it with `npm run test:search` in `admin-client/`, which needs Node 22.18 or later.
 
 It prepares files once and exits. Build it with `docker build -f services/Dockerfile.filepreview services`. It needs the `DB_*`, `AZURE_STORAGE_*` and `MATERIALS_CONTAINER` variables, about 2 GB of memory, and to start as root on Linux: LibreOffice and Poppler run as another user with no network and no secrets, and the command stops if it can't set that up. With Docker or Podman, add `--cap-add SYS_ADMIN`. Raise `filepreview.Version` to prepare every waiting file again.
 

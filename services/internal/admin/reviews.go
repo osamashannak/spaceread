@@ -35,6 +35,46 @@ func (s *Server) ListReasons() http.Handler {
 	})
 }
 
+func (s *Server) CreateReason() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request v1.AdminReasonCreateRequest
+		if code, err := jsonutil.Unmarshal(w, r, &request); err != nil {
+			jsonutil.MarshalResponse(w, code, v1.ErrorResponse{Error: code, Message: err.Error()})
+			return
+		}
+		label, policyArea := strings.TrimSpace(*request.Label), strings.TrimSpace(*request.PolicyArea)
+		if label == "" || policyArea == "" {
+			writeError(w, http.StatusBadRequest, "label and policy_area are required")
+			return
+		}
+		code := reasonCodeFromLabel(label)
+		if !validReasonCode(code) {
+			writeError(w, http.StatusBadRequest, "the name needs at least one English letter or number")
+			return
+		}
+
+		reason, err := s.db.CreateReason(r.Context(), code, label, policyArea)
+		if errors.Is(err, admindb.ErrConflict) {
+			writeError(w, http.StatusConflict, "a reason with this name already exists")
+			return
+		}
+		if err != nil {
+			logging.FromContext(r.Context()).Errorf("failed to create moderation reason %q: %v", code, err)
+			writeError(w, http.StatusInternalServerError, "failed to create moderation reason")
+			return
+		}
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminReasonResponse{Reason: *reason})
+	})
+}
+
+// reasonCodeFromLabel turns "Off topic / spam" into "off_topic_spam".
+func reasonCodeFromLabel(label string) string {
+	words := strings.FieldsFunc(strings.ToLower(label), func(char rune) bool {
+		return (char < 'a' || char > 'z') && (char < '0' || char > '9')
+	})
+	return strings.Join(words, "_")
+}
+
 func (s *Server) UpdateReason() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		currentCode := strings.TrimSpace(r.PathValue("reasonCode"))
@@ -433,6 +473,25 @@ func (s *Server) SetReviewVisibility() http.Handler {
 			ResolvedReportCount: result.ResolvedReportCount,
 			Action:              result.Action,
 		})
+	})
+}
+
+func (s *Server) ReopenReview() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reviewID, ok := parsePathID(w, r, "reviewID")
+		if !ok {
+			return
+		}
+		review, err := s.db.ReopenReview(r.Context(), reviewID, s.actorUserID(r.Context()))
+		if errors.Is(err, admindb.ErrNothingToUndo) {
+			writeError(w, http.StatusConflict, "this review has no decision to undo")
+			return
+		}
+		if err != nil {
+			s.writeDecisionError(w, r, err, "failed to undo the review decision")
+			return
+		}
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminDecisionResponse{Success: true, Review: *review, Action: "reopen"})
 	})
 }
 

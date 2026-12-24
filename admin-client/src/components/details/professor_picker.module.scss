@@ -1,0 +1,40 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.option {
+  align-items: center;
+  border: 1px solid var(--color-border-medium);
+  border-radius: 12px;
+  display: flex;
+  gap: 12px;
+  padding: 10px 14px;
+  text-align: start;
+
+  &:hover {
+    background: var(--color-surface-subtle);
+    border-color: var(--color-border-strong);
+  }
+
+  div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  strong {
+    display: block;
+    font-weight: 700;
+  }
+
+  span {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.none {
+  color: var(--color-text-muted);
+}

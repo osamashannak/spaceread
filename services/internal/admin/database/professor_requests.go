@@ -510,11 +510,17 @@ func (db *AdminDB) loadProfessorRequestExistingMatches(ctx context.Context, ids 
 }
 
 func markProfessorRequestExistingMatches(metadata map[int64]professorRequestMetadata, matches map[int64]struct{}) {
+	matchedGroups := make(map[int64]struct{})
+	for id := range matches {
+		if requestMetadata, ok := metadata[id]; ok {
+			matchedGroups[requestMetadata.GroupID] = struct{}{}
+		}
+	}
 	for id, requestMetadata := range metadata {
-		_, hasExistingMatch := matches[id]
-		// Repeated submissions are grouped for moderation, but only a strong
-		// match to an existing professor makes a request a likely duplicate.
-		requestMetadata.LikelyDuplicate = hasExistingMatch
+		// Repeated submissions alone don't make a request a likely duplicate, only a
+		// strong match to an existing professor does. A group is decided together, so
+		// one match counts for all of it.
+		_, requestMetadata.LikelyDuplicate = matchedGroups[requestMetadata.GroupID]
 		metadata[id] = requestMetadata
 	}
 }

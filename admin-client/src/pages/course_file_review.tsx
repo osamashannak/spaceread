@@ -1,13 +1,19 @@
-import {type ReactNode, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
-import {Link} from "react-router-dom";
+import {Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {PDFDocumentProxy} from "pdfjs-dist";
-import {Check, Download, ExternalLink, FileText, LayoutGrid, LoaderCircle, RefreshCw, Search, SkipForward, Undo2, X} from "lucide-react";
+import {Check, Download, ExternalLink, FileText, LayoutGrid, PanelRight, RefreshCw, Search, SkipForward, Undo2, X} from "lucide-react";
 import {canPreviewCourseFile, isOfficeFile, openCourseFile} from "@/components/admin/course_file_links";
 import type {PdfNote} from "@/components/admin/pdf_pages";
 import {PdfSearchBar, type PdfSearchResult, usePdfSearch} from "@/components/admin/pdf_search";
-import {useAdminEntityDrawer} from "@/components/admin/entity_drawer";
+import {useDetails} from "@/components/details/details_context";
+import {scrollWithKey, useQueueKeys} from "@/components/queue/keys";
+import queueStyles from "@/components/queue/queue.module.scss";
+import {ReasonPicker, useReasonChoice} from "@/components/queue/reason_picker";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
+import {isCovered} from "@/components/ui/dialog";
+import {Key} from "@/components/ui/key";
+import {Empty, ErrorNotice, Loading, Spinner, usePageTitle} from "@/components/ui/page";
+import {useAdminData} from "@/layouts/admin_data";
 import {
     type AdminCourseFileSummary,
     getAdminCourseFileContent,
@@ -17,7 +23,10 @@ import {
     reopenCourseFile,
     setCourseFileVisibility,
 } from "@/lib/admin_api";
+import {announce, useChanges} from "@/lib/changes";
+import {sortFileReasons} from "@/lib/file_decisions";
 import {fileReportReasonLabel} from "@/lib/file_reports";
+import {count, errorMessage, formatBytes, formatDate, formatNumber} from "@/lib/format";
 import styles from "./course_file_review.module.scss";
 
 const PdfPages = lazy(() => import("@/components/admin/pdf_pages"));
@@ -30,9 +39,6 @@ const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 const defaultZoom = 2;
 // Larger files are only fetched once they are on screen.
 const maxPrefetchBytes = 20 * 1024 * 1024;
-
-// The reasons that usually apply to files come first, so they get the low number keys.
-const fileReasons = ["copyright_or_file_policy", "irrelevant_or_low_quality", "personal_or_sensitive_info", "spam"];
 
 // Things a reviewer should look at. Kinds come from the server's filepreview
 // package, the content check's categories and PdfNote.
@@ -61,16 +67,12 @@ const noteLabels: Record<string, string> = {
     link: "Link",
 };
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {dateStyle: "medium"});
-
 export function CourseFileReviewPage() {
     const [queue, setQueue] = useState<AdminCourseFileSummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
-    const [choosingReason, setChoosingReason] = useState(false);
     const [history, setHistory] = useState<Decision[]>([]);
-    const [reasonIndex, setReasonIndex] = useState(0);
     const [zoomStep, setZoomStep] = useState(defaultZoom);
     const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
     const [overview, setOverview] = useState(false);
@@ -80,20 +82,14 @@ export function CourseFileReviewPage() {
     const handled = useRef(new Set<string>());
     const busyRef = useRef(false);
     const previewRef = useRef<HTMLDivElement>(null);
-    const {reasons} = useAdminEntityDrawer();
+    const {reasons, counts} = useAdminData();
+    const details = useDetails();
     const pageCount = pdf?.numPages ?? 0;
+    usePageTitle("Review files");
     const search = usePdfSearch(pdf, useCallback(() => currentPage(previewRef.current), []));
     const {show: showSearch, close: closeSearch, step: stepSearch, open: searching} = search;
 
-    const reasonOptions = useMemo(() => {
-        const rank = (code: string) => {
-            const index = fileReasons.indexOf(code);
-            return index < 0 ? fileReasons.length : index;
-        };
-        return reasons
-            .filter(reason => reason.active)
-            .sort((a, b) => rank(a.code) - rank(b.code) || a.sort_order - b.sort_order);
-    }, [reasons]);
+    const reasonOptions = useMemo(() => sortFileReasons(reasons), [reasons]);
 
     const loadQueue = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
@@ -171,7 +167,6 @@ export function CourseFileReviewPage() {
     const advance = useCallback((decision: Decision) => {
         handled.current.add(contentKey(decision.file));
         setHistory(current => [...current, decision]);
-        setChoosingReason(false);
         setQueue(current => current.filter(item => item.id !== decision.file.id));
         if (queue.length <= 1) void loadQueue();
     }, [loadQueue, queue.length]);
@@ -195,16 +190,18 @@ export function CourseFileReviewPage() {
     const approve = useCallback(() => {
         if (!file) return;
         void run(async () => {
-            await setCourseFileVisibility(file.id, {visible: true, include_copies: true});
+            const {file: decided} = await setCourseFileVisibility(file.id, {visible: true, include_copies: true});
             advance({file, action: "approve"});
+            announce({kind: "file", file: decided});
         });
     }, [advance, file, run]);
 
     const reject = useCallback((reasonCode: string) => {
         if (!file) return;
         void run(async () => {
-            await setCourseFileVisibility(file.id, {visible: false, reason_code: reasonCode, include_copies: true});
+            const {file: decided} = await setCourseFileVisibility(file.id, {visible: false, reason_code: reasonCode, include_copies: true});
             advance({file, action: "reject"});
+            announce({kind: "file", file: decided});
         });
     }, [advance, file, run]);
 
@@ -212,10 +209,8 @@ export function CourseFileReviewPage() {
         if (file && !busyRef.current) advance({file, action: "skip"});
     }, [advance, file]);
 
-    const startReject = useCallback(() => {
-        setReasonIndex(0);
-        setChoosingReason(true);
-    }, []);
+    const choice = useReasonChoice(reasonOptions, reject);
+    const {cancel: closeReasons} = choice;
 
     const open = useCallback((mode: "preview" | "download") => {
         if (!file) return;
@@ -235,9 +230,8 @@ export function CourseFileReviewPage() {
         const last = history[history.length - 1];
         if (!last) return;
         void run(async () => {
-            if (last.action !== "skip") await reopenCourseFile(last.file.id, last.file.visible);
+            if (last.action !== "skip") announce({kind: "file", file: (await reopenCourseFile(last.file.id, last.file.visible)).file});
             handled.current.delete(contentKey(last.file));
-            setChoosingReason(false);
             setHistory(current => current.slice(0, -1));
             setQueue(current => [last.file, ...current.filter(item => item.id !== last.file.id)]);
         });
@@ -253,120 +247,113 @@ export function CourseFileReviewPage() {
         setSelectedPage(1);
         setPdfNotes([]);
         setNoteIndex(-1);
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    }, [file?.id]);
+        closeReasons();
+        if (document.activeElement instanceof HTMLElement && document.activeElement.closest("[data-queue]")) document.activeElement.blur();
+    }, [closeReasons, file?.id]);
 
+    // The details panel can decide on this file too, or send it to be scanned again.
+    useChanges(change => {
+        if (change.kind !== "file" || busyRef.current || change.file.id !== file?.id) return;
+        if (change.file.reviewed) advance({file, action: change.file.visible ? "approve" : "reject"});
+        else if (change.file.scan.status !== "clean") setQueue(current => current.filter(item => item.id !== file.id));
+    });
+
+    // The browser's own search can't read the pages, because they are images.
     useEffect(() => {
+        if (!pdf) return;
         function onKeyDown(event: KeyboardEvent) {
-            // The browser's own search can't read the pages, because they are images.
-            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f"
-                && pdf && !document.querySelector("[role=dialog]")) {
-                event.preventDefault();
-                openSearch();
-                return;
-            }
-            if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
-            // Ignore keys while a details drawer covers the page.
-            if (document.querySelector("[role=dialog]")) return;
-            // Let a focused button or link handle its own keys.
-            if ((event.key === "Enter" || event.key === " ") && isControl(event.target)) return;
-            if (handleKey(event)) event.preventDefault();
+            if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "f" || isCovered()) return;
+            event.preventDefault();
+            openSearch();
         }
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [openSearch, pdf]);
 
-        /** Returns whether the key did something. */
-        function handleKey(event: KeyboardEvent) {
-            const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-
-            if (choosingReason) {
-                if (key === "ArrowDown" || key === "ArrowUp") {
-                    const step = key === "ArrowDown" ? 1 : -1;
-                    setReasonIndex(current => (current + step + reasonOptions.length) % Math.max(reasonOptions.length, 1));
-                    return true;
-                }
-                if (event.repeat) return false;
-                if (key === "Escape") setChoosingReason(false);
-                else if (key === "Enter" && reasonOptions[reasonIndex]) reject(reasonOptions[reasonIndex].code);
-                else if (/^[1-9]$/.test(key) && reasonOptions[Number(key) - 1]) reject(reasonOptions[Number(key) - 1].code);
-                else if (key === "z") undo();
-                else return false;
-                return true;
-            }
-
-            if (!file) {
-                if (event.repeat || loading) return false;
-                if (key === "z") undo();
-                else if (key === "Enter" && skippedCount > 0) reviewSkipped();
-                else if (key === "Enter") void loadQueue();
-                else return false;
-                return true;
-            }
-
-            if (key === "Escape" && searching) {
-                closeSearch();
-                return true;
-            }
-
-            if (overview) {
-                const page = moveSelection(previewRef.current, selectedPage, key);
-                if (page) {
-                    setSelectedPage(page);
-                    return true;
-                }
-                if (!event.repeat && (key === "Enter" || key === "v" || key === "Escape")) {
-                    openPage(selectedPage);
-                    return true;
-                }
-            }
-
-            // Moving around the file repeats while a key is held; decisions don't.
-            if (movePreview(previewRef.current, event)) return true;
-            if (event.repeat) return false;
-            if (key === "a") approve();
-            else if (key === "r") startReject();
-            else if (key === "s") skip();
-            else if (key === "z") undo();
-            else if (key === "v" && pageCount > 1) openOverview();
-            else if (key === "f" && pdf) openSearch();
-            else if (key === "n" && notes.length > 0) nextNote();
-            else if (key === "d") open("download");
-            else if (key === "o" && canPreviewCourseFile(file.type)) open("preview");
-            else if (key === "+" || key === "=") setZoomStep(current => Math.min(current + 1, zoomSteps.length - 1));
-            else if (key === "-") setZoomStep(current => Math.max(current - 1, 0));
-            else if (key === "0") setZoomStep(defaultZoom);
+    useQueueKeys((key, event) => {
+        if (!file) {
+            if (event.repeat || loading) return false;
+            if (key === "z") undo();
+            else if (key === "Enter" && skippedCount > 0) reviewSkipped();
+            else if (key === "Enter") void loadQueue();
             else return false;
             return true;
         }
 
-        window.addEventListener("keydown", onKeyDown);
-        return () => window.removeEventListener("keydown", onKeyDown);
-    }, [approve, choosingReason, closeSearch, file, loadQueue, loading, nextNote, notes.length, open, openOverview, openPage, openSearch, overview, pageCount, pdf, reasonIndex, reasonOptions, reject, reviewSkipped, searching, selectedPage, skip, skippedCount, startReject, undo]);
+        if (choice.open) {
+            if (key === "z" && !event.repeat) {
+                choice.cancel();
+                return true;
+            }
+            return choice.onKey(key, event.repeat);
+        }
+
+        if (key === "Escape" && searching) {
+            closeSearch();
+            return true;
+        }
+
+        if (overview) {
+            const page = moveSelection(previewRef.current, selectedPage, key);
+            if (page) {
+                setSelectedPage(page);
+                return true;
+            }
+            if (!event.repeat && (key === "Enter" || key === "v" || key === "Escape")) {
+                openPage(selectedPage);
+                return true;
+            }
+        }
+
+        // Moving around the file repeats while a key is held; decisions don't.
+        if (movePreview(previewRef.current, event)) return true;
+        if (event.repeat) return false;
+        if (key === "a") approve();
+        else if (key === "r") choice.start();
+        else if (key === "s") skip();
+        else if (key === "z") undo();
+        else if (key === "v" && pageCount > 1) openOverview();
+        else if (key === "f" && pdf) openSearch();
+        else if (key === "n" && notes.length > 0) nextNote();
+        else if (key === "d") open("download");
+        else if (key === "o" && canPreviewCourseFile(file.type)) open("preview");
+        else if (key === "i") details.open("file", file.id);
+        else if (key === "+" || key === "=") setZoomStep(current => Math.min(current + 1, zoomSteps.length - 1));
+        else if (key === "-") setZoomStep(current => Math.max(current - 1, 0));
+        else if (key === "0") setZoomStep(defaultZoom);
+        else return false;
+        return true;
+    });
 
     const undoButton = (
-        <Button disabled={busy || history.length === 0} type="button" variant="ghost" onClick={undo}>
+        <Button disabled={busy || history.length === 0} data-undo type="button" variant="ghost" onClick={undo}>
             <Undo2 size={16}/> Undo <Key>Z</Key>
         </Button>
     );
 
     if (!file) {
+        if (loading) return <div className={queueStyles.done}><Loading/></div>;
         return (
-            <div className={styles.empty}>
-                {loading ? <LoaderCircle className={styles.spin} size={24}/> : (
-                    <>
-                        <h1>{error ? "Files could not be loaded" : skippedCount > 0 ? "Only skipped files are left" : "Nothing to review right now"}</h1>
-                        <p role={error ? "alert" : undefined}>{error || "New uploads appear here once they pass the malware scan."}</p>
-                        <div className={styles.emptyActions}>
+            <div className={queueStyles.done} data-queue>
+                <Empty
+                    alert={Boolean(error)}
+                    actions={(
+                        <>
+                            {skippedCount > 0 && <Button type="button" onClick={reviewSkipped}>Review {formatNumber(skippedCount)} skipped <Key>Enter</Key></Button>}
                             <Button type="button" variant="outline" onClick={() => void loadQueue()}><RefreshCw size={16}/> Check again {skippedCount === 0 && <Key>Enter</Key>}</Button>
-                            {skippedCount > 0 && <Button type="button" onClick={reviewSkipped}>Review {skippedCount} skipped <Key>Enter</Key></Button>}
-                            {undoButton}
-                        </div>
-                    </>
-                )}
+                            {history.length > 0 && undoButton}
+                        </>
+                    )}
+                    title={error ? "The files could not be loaded" : skippedCount > 0 ? "Only skipped files are left" : "No files to review"}
+                >
+                    {error || "New uploads appear here once they pass the malware scan."}
+                </Empty>
             </div>
         );
     }
 
     return (
-        <div className={styles.page}>
+        <div className={queueStyles.queue} data-queue>
             <div className={styles.viewer}>
                 {searching && (
                     <PdfSearchBar
@@ -395,94 +382,74 @@ export function CourseFileReviewPage() {
                     />
                 </div>
             </div>
-            <aside className={styles.side} aria-label="File details and decision">
-                <div className={styles.details}>
-                    <p className={styles.course}>{file.course_tag}{file.course_name !== file.course_tag && ` · ${file.course_name}`}</p>
+
+            <aside aria-label="Decision" className={queueStyles.side}>
+                <div className={styles.about}>
+                    <p>{file.course_tag}{file.course_name !== file.course_tag && ` · ${file.course_name}`}</p>
                     <h1 aria-live="polite" dir="auto">{file.name}</h1>
-                    <div className={styles.badges}>
-                        <Badge variant="success">Scan passed</Badge>
-                        {file.visible && <Badge variant="info">Already public</Badge>}
-                        {file.scan.duplicate_count > 0 && (
-                            <Badge variant="warning">{file.scan.duplicate_count} identical {file.scan.duplicate_count === 1 ? "upload" : "uploads"}</Badge>
-                        )}
-                    </div>
-                    <p className={styles.meta}>
-                        {formatBytes(file.size)}{pageCount > 0 && ` · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`} · Uploaded {dateFormatter.format(new Date(file.created_at))}
-                        {file.download_count > 0 && ` · ${file.download_count} downloads`}
+                    <p>
+                        {formatBytes(file.size)}{pageCount > 0 && ` · ${count(pageCount, "page")}`} · {formatDate(file.created_at)}
+                        {file.download_count > 0 && ` · ${count(file.download_count, "download")}`}
                     </p>
-                    {isCheckable(file) && <p className={styles.meta}>{checkSummary(file)}</p>}
+                    {file.visible && <div><Badge variant="info">Already public</Badge></div>}
                     {file.scan.copy_count > 0 && (
-                        <p className={styles.meta}>
-                            Your decision also covers {file.scan.copy_count} identical {file.scan.copy_count === 1 ? "copy" : "copies"} in this course
+                        <p>
+                            Your decision also covers {count(file.scan.copy_count, "identical copy", "identical copies")} in this course
                             {file.scan.public_copy_count > 0 && ` (${file.scan.public_copy_count} already public)`}. Approving keeps only one public.
                         </p>
                     )}
-                    <div className={styles.links}>
-                        <Link to={`/course-files?needs_attention=false&file_id=${file.id}`}>All details</Link>
-                    </div>
+                    {file.scan.duplicate_count > file.scan.copy_count && <p>{count(file.scan.duplicate_count, "identical upload")} on SpaceRead in total.</p>}
                 </div>
 
                 {file.open_reports?.length ? (
                     <div className={styles.reports}>
-                        <p>Reported by students</p>
+                        <strong>Reported by students</strong>
                         <ul>
                             {file.open_reports.map((report, index) => (
                                 <li key={report.created_at + index}>
                                     {fileReportReasonLabel(report.reason)}
-                                    {report.details && <span dir="auto">{report.details}</span>}
+                                    {report.details && <p dir="auto">{report.details}</p>}
                                 </li>
                             ))}
                         </ul>
                     </div>
                 ) : null}
 
-                {!choosingReason && notes.length > 0 && (
-                    <Notes index={noteIndex} more={(file.scan.preview?.more_hidden ?? 0) + (file.scan.check?.more_warnings ?? 0)} notes={notes} onNext={nextNote}/>
+                {!choice.open && (notes.length > 0 || isCheckable(file)) && (
+                    <Notes check={isCheckable(file) ? checkSummary(file) : undefined} index={noteIndex} more={(file.scan.preview?.more_hidden ?? 0) + (file.scan.check?.more_warnings ?? 0)} notes={notes} onNext={nextNote}/>
                 )}
 
-                {error && <p className={styles.error} role="alert">{error}</p>}
-                {choosingReason ? (
-                    <div className={styles.reasons} role="group" aria-label="Reason for rejecting">
-                        <p>Why reject it?</p>
-                        <span className={styles.hint}>Press a number, or use the arrow keys and Enter.</span>
-                        {reasonOptions.map((reason, index) => (
-                            <Button
-                                key={reason.code}
-                                aria-current={index === reasonIndex || undefined}
-                                className={index === reasonIndex ? styles.selectedReason : undefined}
-                                disabled={busy}
-                                type="button"
-                                variant="outline"
-                                onClick={() => reject(reason.code)}
-                            >
-                                <span>{reason.label}</span>{index < 9 && <Key>{index + 1}</Key>}
-                            </Button>
-                        ))}
-                        <Button disabled={busy} type="button" variant="ghost" onClick={() => setChoosingReason(false)}>Cancel <Key>Esc</Key></Button>
-                    </div>
+                {error && <ErrorNotice>{error}</ErrorNotice>}
+                {choice.open ? (
+                    <ReasonPicker busy={busy} reasons={reasonOptions} selected={choice.selected} title="Why reject it?" onCancel={choice.cancel} onPick={reject}/>
                 ) : (
-                    <div className={styles.actions}>
-                        <Button disabled={busy} type="button" onClick={approve}><Check size={16}/> Approve <Key>A</Key></Button>
-                        <Button disabled={busy} type="button" variant="destructive" onClick={startReject}><X size={16}/> Reject <Key>R</Key></Button>
-                        <Button disabled={busy} type="button" variant="outline" onClick={skip}><SkipForward size={16}/> Skip <Key>S</Key></Button>
-                        {undoButton}
-                        {pageCount > 1 && (
-                            <Button type="button" variant="ghost" onClick={() => overview ? openPage(selectedPage) : openOverview()}>
-                                <LayoutGrid size={16}/> {overview ? "Back to reading" : "All pages"} <Key>V</Key>
-                            </Button>
-                        )}
-                        {pdf && (
-                            <Button type="button" variant="ghost" onClick={openSearch}><Search size={16}/> Search in file <Key>F</Key></Button>
-                        )}
-                        <Button type="button" variant="ghost" onClick={() => open("download")}><Download size={16}/> Download <Key>D</Key></Button>
-                        {canPreviewCourseFile(file.type) && (
-                            <Button type="button" variant="ghost" onClick={() => open("preview")}><ExternalLink size={16}/> Open in new tab <Key>O</Key></Button>
-                        )}
-                    </div>
+                    <>
+                        <div className={queueStyles.actions}>
+                            <Button disabled={busy} type="button" onClick={approve}><Check size={16}/> Approve <Key>A</Key></Button>
+                            <Button disabled={busy} type="button" variant="destructive" onClick={() => choice.start()}><X size={16}/> Reject <Key>R</Key></Button>
+                            <Button disabled={busy} type="button" variant="outline" onClick={skip}><SkipForward size={16}/> Skip <Key>S</Key></Button>
+                            {undoButton}
+                        </div>
+                        <div className={`${queueStyles.actions} ${styles.tools}`}>
+                            {pageCount > 1 && (
+                                <Button size="sm" type="button" variant="ghost" onClick={() => overview ? openPage(selectedPage) : openOverview()}>
+                                    <LayoutGrid size={16}/> {overview ? "Back to reading" : "All pages"} <Key>V</Key>
+                                </Button>
+                            )}
+                            {pdf && <Button size="sm" type="button" variant="ghost" onClick={openSearch}><Search size={16}/> Search in file <Key>F</Key></Button>}
+                            <Button size="sm" type="button" variant="ghost" onClick={() => open("download")}><Download size={16}/> Download <Key>D</Key></Button>
+                            {canPreviewCourseFile(file.type) && (
+                                <Button size="sm" type="button" variant="ghost" onClick={() => open("preview")}><ExternalLink size={16}/> Open in new tab <Key>O</Key></Button>
+                            )}
+                            <Button size="sm" type="button" variant="ghost" onClick={() => details.open("file", file.id)}><PanelRight size={16}/> Details <Key>I</Key></Button>
+                        </div>
+                        <PreviewKeys kind={previewKind(file)} overview={overview}/>
+                    </>
                 )}
-                {!choosingReason && <PreviewKeys kind={previewKind(file)} overview={overview}/>}
-                <p className={styles.progress}>
-                    {decidedCount} reviewed{skippedCount > 0 && `, ${skippedCount} skipped`} this session
+                <p className={queueStyles.progress}>
+                    {counts && `${formatNumber(counts.course_files)} waiting`}
+                    {decidedCount > 0 && ` · ${formatNumber(decidedCount)} decided`}
+                    {skippedCount > 0 && ` · ${formatNumber(skippedCount)} skipped`}
                 </p>
             </aside>
         </div>
@@ -490,23 +457,26 @@ export function CourseFileReviewPage() {
 }
 
 /** Shows one thing to look at at a time, so a long list can't push the buttons away. */
-function Notes({notes, index, more, onNext}: { notes: Note[]; index: number; more: number; onNext: () => void }) {
+function Notes({notes, check, index, more, onNext}: { notes: Note[]; check?: string; index: number; more: number; onNext: () => void }) {
     const total = notes.length + more;
     const note = notes[index];
     return (
-        <div className={styles.notes}>
-            <p>{total} {total === 1 ? "thing" : "things"} to look at in this file{more > 0 && ` (${notes.length} listed)`}</p>
+        <div className={styles.notes} data-found={total > 0 || undefined}>
+            {total > 0 && <strong>{count(total, "thing")} to look at{more > 0 && ` (${notes.length} listed)`}</strong>}
             <div aria-live="polite">
                 {note && (
                     <>
                         <strong>{index + 1}. {noteLabels[note.kind] ?? "Hidden content"}{note.page ? `, page ${note.page}` : ""}</strong>
-                        {note.text && <span dir="auto">{note.text}</span>}
+                        {note.text && <p dir="auto">{note.text}</p>}
                     </>
                 )}
             </div>
-            <Button size="sm" type="button" variant="outline" onClick={onNext}>
-                {!note ? "Show" : notes.length > 1 ? "Next" : "Show again"} <Key>N</Key>
-            </Button>
+            {total > 0 && (
+                <Button size="sm" type="button" variant="outline" onClick={onNext}>
+                    {!note ? "Show" : notes.length > 1 ? "Next" : "Show again"} <Key>N</Key>
+                </Button>
+            )}
+            {check && <span>{check}</span>}
         </div>
     );
 }
@@ -524,7 +494,7 @@ function FilePreview({file, preview, loadPdf, zoom, overview, search, selectedPa
     onPdf: (pdf: PDFDocumentProxy) => void;
 }) {
     const [pdfState, setPdfState] = useState<"loading" | "ready" | "failed">("loading");
-    const spinner = <div className={styles.noPreview}><LoaderCircle aria-label="Loading preview" className={styles.spin} size={24}/></div>;
+    const spinner = <div aria-label="Loading preview" className={styles.noPreview} role="status"><Spinner size={24}/></div>;
 
     const kind = previewKind(file);
     if (!kind) {
@@ -533,7 +503,7 @@ function FilePreview({file, preview, loadPdf, zoom, overview, search, selectedPa
             <div className={styles.noPreview}>
                 <FileText size={32}/>
                 <strong>{waiting ? "The preview isn't ready yet" : isOfficeFile(file.type) ? "This file could not be converted for preview" : "No preview for this file type"}</strong>
-                <span>{waiting ? "Previews are made once a day. Press S to skip it for now." : "Press D to download it, or S to skip it for now."}</span>
+                <span>{waiting ? "Previews are made once a day. Skip it for now." : "Download it, or skip it for now."}</span>
             </div>
         );
     }
@@ -543,7 +513,7 @@ function FilePreview({file, preview, loadPdf, zoom, overview, search, selectedPa
             return (
                 <div className={styles.noPreview} role="alert">
                     <strong>This file could not be shown here</strong>
-                    <span>{canPreviewCourseFile(file.type) && "Press O to open it in a new tab, or "}{canPreviewCourseFile(file.type) ? "D" : "Press D"} to download it.</span>
+                    <span>{canPreviewCourseFile(file.type) ? "Open it in a new tab or download it instead." : "Download it instead."}</span>
                 </div>
             );
         }
@@ -609,24 +579,7 @@ function movePreview(container: HTMLElement | null, event: KeyboardEvent) {
         return true;
     }
 
-    const screen = container.clientHeight * 0.9;
-    // Smooth scrolling can't keep up with a held key.
-    const smooth = !event.repeat && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const behavior: ScrollBehavior = smooth ? "smooth" : "instant";
-    const scroll = (top: number, left = 0) => container.scrollBy({top, left, behavior});
-    switch (event.key) {
-    case "ArrowDown": scroll(120); break;
-    case "ArrowUp": scroll(-120); break;
-    case "ArrowRight": scroll(0, 120); break;
-    case "ArrowLeft": scroll(0, -120); break;
-    case "PageDown": scroll(screen); break;
-    case "PageUp": scroll(-screen); break;
-    case " ": scroll(event.shiftKey ? -screen : screen); break;
-    case "Home": container.scrollTo({top: 0, behavior: "instant"}); break;
-    case "End": container.scrollTo({top: container.scrollHeight, behavior: "instant"}); break;
-    default: return false;
-    }
-    return true;
+    return scrollWithKey(container, event);
 }
 
 /** The page at the top of the visible area. */
@@ -676,10 +629,9 @@ function isCheckable(file: AdminCourseFileSummary) {
 }
 
 function checkSummary({scan: {check}}: AdminCourseFileSummary) {
-    if (!check?.version) return "Content check: not done yet";
+    if (!check?.version) return "Not checked for harmful content yet.";
     const warnings = (check.warnings?.length ?? 0) + (check.more_warnings ?? 0);
-    const pages = `${check.pages} ${check.pages === 1 ? "page" : "pages"} checked`;
-    return `Content check: ${pages}, ${warnings === 0 ? "no warnings" : `${warnings} ${warnings === 1 ? "warning" : "warnings"}`}. It can miss things, especially abusive Arabic wording.`;
+    return `${count(check.pages, "page")} checked for harmful content${warnings === 0 ? ", nothing found" : ""}. The check can miss things, especially abusive Arabic.`;
 }
 
 /** Identical uploads in one course share a decision. */
@@ -751,25 +703,4 @@ function usePreview(file?: AdminCourseFileSummary, next?: AdminCourseFileSummary
 
 function fetchPdf(file: AdminCourseFileSummary) {
     return isOfficeFile(file.type) ? getAdminCourseFilePreview(file.id) : getAdminCourseFileContent(file.id);
-}
-
-function Key({children}: { children: ReactNode }) {
-    return <kbd className={styles.key}>{children}</kbd>;
-}
-
-function isTyping(target: EventTarget | null) {
-    return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
-}
-
-function isControl(target: EventTarget | null) {
-    return target instanceof Element && Boolean(target.closest("button, a, video, audio"));
-}
-
-function errorMessage(err: unknown, fallback: string) {
-    return err instanceof Error && err.message ? err.message : fallback;
-}
-
-function formatBytes(value: number) {
-    if (value < 1024 * 1024) return `${Math.max(Math.round(value / 1024), 1)} KB`;
-    return `${(value / 1024 / 1024).toFixed(1)} MB`;
 }

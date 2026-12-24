@@ -1,0 +1,56 @@
+package database
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
+)
+
+type FeedOptions struct {
+	Limit   int
+	Offset  int
+	Visible *bool
+	Search  string
+}
+
+// ListReviewReplies returns replies from newest to oldest, without the ones their
+// author deleted. The second result is whether there are more.
+func (db *AdminDB) ListReviewReplies(ctx context.Context, opts FeedOptions) ([]v1.AdminReviewReplySummary, bool, error) {
+	conditions, args := []string{"rr.deleted_at IS NULL"}, []any{}
+	if opts.Visible != nil {
+		args = append(args, *opts.Visible)
+		conditions = append(conditions, fmt.Sprintf("rr.visible = $%d", len(args)))
+	}
+	if opts.Search != "" {
+		args = append(args, containsPattern(opts.Search))
+		conditions = append(conditions, fmt.Sprintf("(rr.content ILIKE $%[1]d OR p.name ILIKE $%[1]d OR rn.name ILIKE $%[1]d)", len(args)))
+	}
+	replies, err := db.pageReplySummaries(ctx, strings.Join(conditions, " AND "), opts.Limit+1, opts.Offset, args...)
+	if err != nil {
+		return nil, false, fmt.Errorf("list review replies: %w", err)
+	}
+	if len(replies) > opts.Limit {
+		return replies[:opts.Limit], true, nil
+	}
+	return replies, false, nil
+}
+
+// ListReviewAttachments returns the photos on reviews from newest to oldest. Photos
+// that were uploaded but never posted with a review are left out.
+func (db *AdminDB) ListReviewAttachments(ctx context.Context, opts FeedOptions) ([]v1.AdminReviewAttachmentSummary, bool, error) {
+	conditions, args := []string{"rv.id IS NOT NULL", "rv.deleted_at IS NULL"}, []any{}
+	if opts.Visible != nil {
+		args = append(args, *opts.Visible)
+		conditions = append(conditions, fmt.Sprintf("COALESCE(a.visible, false) = $%d", len(args)))
+	}
+	attachments, err := db.pageAttachmentSummaries(ctx, strings.Join(conditions, " AND "), opts.Limit+1, opts.Offset, args...)
+	if err != nil {
+		return nil, false, fmt.Errorf("list review attachments: %w", err)
+	}
+	if len(attachments) > opts.Limit {
+		return attachments[:opts.Limit], true, nil
+	}
+	return attachments, false, nil
+}

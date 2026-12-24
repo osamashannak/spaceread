@@ -28,7 +28,7 @@ func (s *Server) ListCourseFiles() http.Handler {
 			NeedsAttention:       parseBoolQuery(r, "needs_attention", true),
 			Visible:              parseBoolChoiceQuery(r, "visible", "visible", "hidden"),
 			Reviewed:             parseBoolChoiceQuery(r, "reviewed", "reviewed", "not_reviewed"),
-			ScanStatus:           parseChoiceQuery(r, "scan_status", "any", "any", "pending", "clean", "suspicious", "malicious", "error"),
+			ScanStatus:           parseChoiceQuery(r, "scan_status", "any", "any", "pending", "clean", "suspicious", "malicious", "error", "blocked"),
 			HasSession:           parseChoiceQuery(r, "has_session", "any", "any", "has", "none"),
 			HasUser:              parseChoiceQuery(r, "has_user", "any", "any", "has", "none"),
 			Search:               strings.TrimSpace(r.URL.Query().Get("search")),

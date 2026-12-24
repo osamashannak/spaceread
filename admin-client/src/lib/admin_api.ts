@@ -31,12 +31,6 @@ export type AdminReviewListResponse = {
     total: number;
 };
 
-export type AdminReviewPageOptions = {
-    limit?: number;
-    offset?: number;
-    randomSeed?: number;
-};
-
 export type AdminSuspiciousReviewPairListResponse = {
     pairs: AdminSuspiciousReviewPair[];
     limit: number;
@@ -84,11 +78,7 @@ export type AdminProfessorRequestListResponse = {
     duplicate_group_counts?: AdminProfessorRequestDuplicateCounts;
 };
 
-export type AdminProfessorRequestResponse = {
-    request: AdminProfessorRequest;
-};
-
-export type AdminProfessorRequestDecision = "approve" | "reject" | "dismiss" | "mark_duplicate";
+export type AdminProfessorRequestDecision = "approve" | "reject" | "mark_duplicate";
 
 export type AdminProfessorRequestDecisionBody = {
     decision: AdminProfessorRequestDecision;
@@ -112,77 +102,30 @@ export type AdminProfessorRequestGroupDecisionResponse = AdminProfessorRequestDe
 };
 
 export type AdminReviewFilters = {
-    sort: "newest" | "oldest" | "most_reports" | "new_reports" | "random";
+    sort: "newest" | "oldest" | "most_reports" | "new_reports";
     needs_attention: boolean;
-    deleted: "exclude" | "include" | "only";
-    visible: "any" | "visible" | "hidden";
-    reviewed: "any" | "reviewed" | "not_reviewed";
-    positive: "any" | "recommended" | "not_recommended";
-    student_verified: "any" | "verified" | "not_verified";
-    uaeu_origin: "any" | "uaeu" | "non_uaeu";
-    media: "any" | "with_media" | "without_media" | "attachment" | "gif";
-    open_reports: "any" | "has" | "none";
-    has_session: "any" | "has" | "none";
-    has_user: "any" | "has" | "none";
-    has_ip: "any" | "has" | "none";
-    has_fingerprint: "any" | "has" | "none";
-    search: string;
-    review_id: string;
-    professor_email: string;
-    professor_name: string;
-    professor_college: string;
-    professor_university: string;
-    language: string;
-    course_taken: string;
-    grade_received: string;
-    moderation_reason_code: string;
-    reviewer_user_id: string;
-    session_id: string;
-    user_id: string;
-    ip_address: string;
-    fingerprint: string;
-    thumbmark_fingerprint: string;
-    creep_fingerprint: string;
-    score_min: string;
-    score_max: string;
-    like_min: string;
-    like_max: string;
-    dislike_min: string;
-    dislike_max: string;
-    reply_min: string;
-    reply_max: string;
-    created_from: string;
-    created_to: string;
-    reviewed_from: string;
-    reviewed_to: string;
+    deleted?: "exclude" | "only";
+    visible?: "any" | "visible" | "hidden";
+    reviewed?: "any" | "reviewed" | "not_reviewed";
+    media?: "any" | "with_media";
+    open_reports?: "any" | "has";
+    student_verified?: "any" | "verified";
+    search?: string;
+    language?: string;
+    score_min?: string;
+    score_max?: string;
+    created_from?: string;
+    created_to?: string;
 };
 
 export type AdminCourseFileFilters = {
     sort: "newest" | "oldest" | "largest" | "most_downloads";
     needs_attention: boolean;
-    visible: "any" | "visible" | "hidden";
-    reviewed: "any" | "reviewed" | "not_reviewed";
-    scan_status: "any" | AdminCourseFileScanStatus;
-    has_session: "any" | "has" | "none";
-    has_user: "any" | "has" | "none";
-    search: string;
-    file_id: string;
-    name: string;
-    course_tag: string;
-    course_name: string;
-    file_type: string;
-    moderation_reason_code: string;
-    reviewer_user_id: string;
-    session_id: string;
-    user_id: string;
-    size_min: string;
-    size_max: string;
-    download_min: string;
-    download_max: string;
-    created_from: string;
-    created_to: string;
-    reviewed_from: string;
-    reviewed_to: string;
+    visible?: "any" | "visible" | "hidden";
+    reviewed?: "any" | "reviewed" | "not_reviewed";
+    /** "blocked" is anything the scan stopped that still needs attention. */
+    scan_status?: "any" | "blocked" | AdminCourseFileScanStatus;
+    search?: string;
 };
 
 export type AdminSuspiciousReviewFilters = {
@@ -223,14 +166,6 @@ export type AdminSessionResponse = {
 export type AdminDecisionResponse = {
     success: boolean;
     review: AdminReview;
-    resolved_report_count: number;
-    action: string;
-};
-
-export type AdminPairDecisionResponse = {
-    success: boolean;
-    review_1: AdminReview;
-    review_2: AdminReview;
     resolved_report_count: number;
     action: string;
 };
@@ -557,6 +492,9 @@ export type AdminReviewReplySummary = {
     session_id: string;
     user_id?: string;
     ip_address?: string;
+    gif?: string;
+    /** The start of the review this replies to. */
+    review_text: string;
 };
 
 export type AdminReviewReportSummary = {
@@ -595,6 +533,8 @@ export type AdminReviewAttachmentSummary = {
     ip_address?: string;
     created_at: string;
     url: string;
+    professor_name?: string;
+    review_text?: string;
 };
 
 export type AdminProfessorRequestSummary = {
@@ -874,13 +814,63 @@ export type AdminCatalogCourseListResponse = {
     offset: number;
 };
 
+/** Decisions that can be made now. */
 export type AdminQueueCounts = {
-    reviews: number;
+    reported_reviews: number;
+    held_reviews: number;
     course_files: number;
     professor_requests: number;
 };
 
-function catalogParams(values: Record<string, string | number | undefined>) {
+export type AdminOverviewActivity = {
+    reviews: number;
+    replies: number;
+    reports: number;
+    course_files: number;
+    professor_requests: number;
+};
+
+export type AdminOverview = {
+    queues: AdminQueueCounts;
+    oldest: Partial<Record<keyof AdminQueueCounts, string>>;
+    last_week: AdminOverviewActivity;
+    week_prior: AdminOverviewActivity;
+    files: {
+        waiting_for_scan: number;
+        last_scan_at?: string;
+        blocked: number;
+        public_blocked: number;
+        failed_previews: number;
+    };
+    schedules: { term: string; synced_at: string }[];
+};
+
+export type AdminActivityType = "all" | "reviews" | "replies" | "photos" | "ratings" | "files" | "requests" | "catalog";
+
+export type AdminActivityEntry = {
+    id: string;
+    created_at: string;
+    actor?: string;
+    target_type: string;
+    action: string;
+    reason_code?: string;
+    reason_label?: string;
+    note?: string;
+    /** How many things this one decision changed. Only the first few are in targets. */
+    count: number;
+    report_count: number;
+    targets: { id: string; title: string; text?: string }[];
+};
+
+export type AdminSearchResult = {
+    kind: "professor" | "course" | "course_file" | "professor_request" | "review" | "reply" | "session" | "user" | "ip";
+    id: string;
+    title: string;
+    subtitle: string;
+    hidden: boolean;
+};
+
+function queryString(values: Record<string, string | number | boolean | undefined>) {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(values)) {
         if (value !== undefined && value !== "" && value !== "any") params.set(key, String(value));
@@ -889,7 +879,7 @@ function catalogParams(values: Record<string, string | number | undefined>) {
 }
 
 export async function listAdminCatalogProfessors(signal: AbortSignal | undefined, query: AdminCatalogProfessorQuery) {
-    return adminFetch<AdminCatalogProfessorListResponse>(`/professors?${catalogParams({...query, limit: 50})}`, {signal});
+    return adminFetch<AdminCatalogProfessorListResponse>(`/professors?${queryString({...query, limit: 50})}`, {signal});
 }
 
 export async function getAdminCatalogProfessor(email: string, signal?: AbortSignal) {
@@ -914,7 +904,7 @@ export async function listAdminCatalogCourses(
     signal: AbortSignal | undefined,
     query: { search?: string; sort?: "views" | "files" | "tag"; offset?: number },
 ) {
-    return adminFetch<AdminCatalogCourseListResponse>(`/courses?${catalogParams({...query, limit: 50})}`, {signal});
+    return adminFetch<AdminCatalogCourseListResponse>(`/courses?${queryString({...query, limit: 50})}`, {signal});
 }
 
 export async function updateAdminCatalogCourse(tag: string, body: { name: string; note?: string }) {
@@ -926,6 +916,32 @@ export async function updateAdminCatalogCourse(tag: string, body: { name: string
 
 export async function getAdminQueueCounts(signal?: AbortSignal) {
     return adminFetch<AdminQueueCounts>("/queue-counts", {signal});
+}
+
+export async function getAdminOverview(signal?: AbortSignal) {
+    return adminFetch<AdminOverview>("/overview", {signal});
+}
+
+export async function listAdminActivity(options: { type?: AdminActivityType; limit?: number; offset?: number }, signal?: AbortSignal) {
+    return adminFetch<{ entries: AdminActivityEntry[]; has_more: boolean }>(`/activity?${queryString(options)}`, {signal});
+}
+
+export async function searchAdmin(query: string, signal?: AbortSignal) {
+    return adminFetch<{ results: AdminSearchResult[] }>(`/search?${queryString({q: query})}`, {signal});
+}
+
+type FeedQuery = { visible?: "any" | "visible" | "hidden"; search?: string; limit?: number; offset?: number };
+
+export async function listAdminReviewReplies(query: FeedQuery, signal?: AbortSignal) {
+    return adminFetch<{ replies: AdminReviewReplySummary[]; has_more: boolean }>(`/review-replies?${queryString(query)}`, {signal});
+}
+
+export async function listAdminReviewPhotos(query: FeedQuery, signal?: AbortSignal) {
+    return adminFetch<{ attachments: AdminReviewAttachmentSummary[]; has_more: boolean }>(`/review-attachments?${queryString(query)}`, {signal});
+}
+
+export async function createAdminReason(body: { label: string; policy_area: string }) {
+    return adminFetch<AdminReasonResponse>("/reasons", {method: "POST", body: JSON.stringify(body)});
 }
 
 export async function listAdminReasons(signal?: AbortSignal) {
@@ -953,22 +969,8 @@ export async function getAdminSession(signal?: AbortSignal) {
     return adminFetch<AdminSessionResponse>("/session", {signal});
 }
 
-export async function listAdminReviews(signal?: AbortSignal, filters?: AdminReviewFilters, page: AdminReviewPageOptions = {}) {
-    const params = new URLSearchParams({
-        limit: String(page.limit ?? 100),
-        offset: String(page.offset ?? 0),
-    });
-    if (page.randomSeed !== undefined) {
-        params.set("random_seed", String(page.randomSeed));
-    }
-    if (filters) {
-        for (const [key, value] of Object.entries(filters)) {
-            if (value !== "" && value !== "any") {
-                params.set(key, String(value));
-            }
-        }
-    }
-    return adminFetch<AdminReviewListResponse>(`/reviews?${params.toString()}`, {signal});
+export async function listAdminReviews(filters: AdminReviewFilters, page: { limit?: number; offset?: number } = {}, signal?: AbortSignal) {
+    return adminFetch<AdminReviewListResponse>(`/reviews?${queryString({...filters, limit: 50, ...page})}`, {signal});
 }
 
 export async function listAdminSuspiciousReviewPairs(signal?: AbortSignal, filters?: AdminSuspiciousReviewFilters) {
@@ -1013,16 +1015,8 @@ export async function listCourseFilesReadyForReview(offset: number, signal?: Abo
     return adminFetch<AdminCourseFileListResponse>(`/course-files?${params.toString()}`, {signal});
 }
 
-export async function listAdminCourseFiles(signal?: AbortSignal, filters?: AdminCourseFileFilters) {
-    const params = new URLSearchParams({limit: "100"});
-    if (filters) {
-        for (const [key, value] of Object.entries(filters)) {
-            if (value !== "" && value !== "any") {
-                params.set(key, String(value));
-            }
-        }
-    }
-    return adminFetch<AdminCourseFileListResponse>(`/course-files?${params.toString()}`, {signal});
+export async function listAdminCourseFiles(filters: AdminCourseFileFilters, page: { limit?: number; offset?: number } = {}, signal?: AbortSignal) {
+    return adminFetch<AdminCourseFileListResponse>(`/course-files?${queryString({...filters, limit: 50, ...page})}`, {signal});
 }
 
 export async function listAdminProfessorRequests(
@@ -1044,17 +1038,6 @@ export async function listAdminProfessorRequests(
     const search = options.search?.trim();
     if (search) params.set("search", search);
     return adminFetch<AdminProfessorRequestListResponse>(`/professor-requests?${params.toString()}`, {signal});
-}
-
-export async function getAdminProfessorRequest(requestId: string, signal?: AbortSignal) {
-    return adminFetch<AdminProfessorRequestResponse>(`/professor-requests/${encodeURIComponent(requestId)}`, {signal});
-}
-
-export async function decideAdminProfessorRequest(requestId: string, body: AdminProfessorRequestDecisionBody) {
-    return adminFetch<AdminProfessorRequestDecisionResponse>(`/professor-requests/${encodeURIComponent(requestId)}/decision`, {
-        method: "POST",
-        body: JSON.stringify(body),
-    });
 }
 
 export async function decideAdminProfessorRequestGroup(requestId: string, body: AdminProfessorRequestDecisionBody) {
@@ -1114,15 +1097,6 @@ export async function setReviewVisibility(
     });
 }
 
-export async function hideSuspiciousReviewPair(
-    body: { review_1_id: string; review_2_id: string; keep_review_id?: string; hide_all?: boolean; note?: string; resolve_reports?: boolean },
-) {
-    return adminFetch<AdminPairDecisionResponse>("/reviews/suspicious/hide-pair", {
-        method: "POST",
-        body: JSON.stringify(body),
-    });
-}
-
 export async function hideSuspiciousReviewPairs(
     body: {
         pairs: { review_1_id: string; review_2_id: string }[];
@@ -1139,11 +1113,9 @@ export async function hideSuspiciousReviewPairs(
     });
 }
 
-export async function saveReviewNote(reviewId: string, body: { note: string }) {
-    return adminFetch<AdminDecisionResponse>(`/reviews/${encodeURIComponent(reviewId)}/note`, {
-        method: "POST",
-        body: JSON.stringify(body),
-    });
+/** Undoes the last decision on a review, and opens the reports it closed again. */
+export async function reopenReview(reviewId: string) {
+    return adminFetch<AdminDecisionResponse>(`/reviews/${encodeURIComponent(reviewId)}/reopen`, {method: "POST", body: "{}"});
 }
 
 export async function setCourseFileVisibility(
@@ -1171,35 +1143,11 @@ export async function rescanCourseFile(fileId: string) {
     });
 }
 
-export async function saveCourseFileNote(fileId: string, body: { note: string }) {
-    return adminFetch<AdminCourseFileDecisionResponse>(`/course-files/${encodeURIComponent(fileId)}/note`, {
-        method: "POST",
-        body: JSON.stringify(body),
-    });
-}
-
 export async function setReviewReplyVisibility(
     replyId: string,
     body: { visible: boolean; reason_code?: string; note?: string },
 ) {
     return adminFetch<AdminReplyDecisionResponse>(`/review-replies/${encodeURIComponent(replyId)}/visibility`, {
-        method: "POST",
-        body: JSON.stringify(body),
-    });
-}
-
-export async function markReviewReplyReviewed(
-    replyId: string,
-    body: { reason_code?: string; note?: string },
-) {
-    return adminFetch<AdminReplyDecisionResponse>(`/review-replies/${encodeURIComponent(replyId)}/review`, {
-        method: "POST",
-        body: JSON.stringify(body),
-    });
-}
-
-export async function saveReviewReplyNote(replyId: string, body: { note: string }) {
-    return adminFetch<AdminReplyDecisionResponse>(`/review-replies/${encodeURIComponent(replyId)}/note`, {
         method: "POST",
         body: JSON.stringify(body),
     });

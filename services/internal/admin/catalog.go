@@ -180,18 +180,6 @@ func (s *Server) UpdateCatalogCourse() http.Handler {
 	})
 }
 
-func (s *Server) GetQueueCounts() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		counts, err := s.db.GetQueueCounts(r.Context())
-		if err != nil {
-			logging.FromContext(r.Context()).Errorf("failed to load queue counts: %v", err)
-			writeError(w, http.StatusInternalServerError, "failed to load queue counts")
-			return
-		}
-		jsonutil.MarshalResponse(w, http.StatusOK, counts)
-	})
-}
-
 func (s *Server) writeCatalogError(w http.ResponseWriter, r *http.Request, err error, message string) {
 	switch {
 	case errors.Is(err, admindb.ErrNotFound):

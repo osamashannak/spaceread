@@ -1,0 +1,60 @@
+.grid {
+  display: grid;
+  gap: 24px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+
+  @media (max-width: 520px) {
+    gap: 18px 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+}
+
+.photo {
+  aspect-ratio: 1;
+  background: var(--color-fill);
+  border-radius: 12px;
+  display: block;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+
+  img {
+    height: 100%;
+    object-fit: cover;
+    width: 100%;
+  }
+
+  > span {
+    left: 8px;
+    position: absolute;
+    top: 8px;
+  }
+}
+
+.hidden img {
+  filter: blur(14px);
+}
+
+.hidden:hover img,
+.hidden:focus-visible img {
+  filter: none;
+}
+
+.caption {
+  font-size: 13px;
+
+  p {
+    color: var(--color-text-muted);
+  }
+}
+
+.actions {
+  margin-top: auto;
+}

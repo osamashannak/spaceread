@@ -1,33 +1,55 @@
 import {Navigate, createBrowserRouter} from "react-router-dom";
 import {AdminLayout} from "@/layouts/admin_layout";
-import {ModerationPage} from "@/pages/moderation";
-import {ReasonsPage} from "@/pages/reasons";
-import {SuspiciousReviewsPage} from "@/pages/suspicious_reviews";
-import {SuspiciousReviewRatingsPage} from "@/pages/suspicious_review_ratings";
-import {CourseFilesPage} from "@/pages/course_files";
+import {ActivityPage} from "@/pages/activity";
 import {CourseFileReviewPage} from "@/pages/course_file_review";
-import {ProfessorRequestsPage} from "@/pages/professor_requests";
-import {StatisticsPage} from "@/pages/statistics";
-import {ProfessorsPage} from "@/pages/professors";
 import {CoursesPage} from "@/pages/courses";
+import {FakeReviewsPage} from "@/pages/fake_reviews";
+import {FakeVotesPage} from "@/pages/fake_votes";
+import {FilesPage} from "@/pages/files";
+import {HomePage} from "@/pages/home";
+import {PhotosPage} from "@/pages/photos";
+import {ProfessorsPage} from "@/pages/professors";
+import {RepliesPage} from "@/pages/replies";
+import {RequestsPage} from "@/pages/requests";
+import {ReviewQueuePage} from "@/pages/review_queue";
+import {ReviewsPage} from "@/pages/reviews";
+import {SettingsPage} from "@/pages/settings";
+import {StatisticsPage} from "@/pages/statistics";
+
+const redirects: Record<string, string> = {
+    // Addresses from before the redesign.
+    "course-files": "/files",
+    "course-files/review": "/files/review",
+    "professor-requests": "/requests",
+    "reviews/suspicious": "/fakes/reviews",
+    "review-ratings/suspicious": "/fakes/votes",
+    reasons: "/settings",
+    fakes: "/fakes/votes",
+};
 
 export const router = createBrowserRouter([
     {
         path: "/",
         element: <AdminLayout/>,
         children: [
-            {index: true, element: <Navigate to="/reviews" replace/>},
-            {path: "reviews", element: <ModerationPage/>},
-            {path: "reviews/suspicious", element: <SuspiciousReviewsPage/>},
-            {path: "review-ratings/suspicious", element: <SuspiciousReviewRatingsPage/>},
-            {path: "course-files", element: <CourseFilesPage/>},
-            {path: "course-files/review", element: <CourseFileReviewPage/>},
-            {path: "professor-requests", element: <ProfessorRequestsPage/>},
-            {path: "reasons", element: <ReasonsPage/>},
-            {path: "statistics", element: <StatisticsPage/>},
+            {index: true, element: <HomePage/>},
+            {path: "reviews/reported", element: <ReviewQueuePage key="reported" kind="reported"/>},
+            {path: "reviews/held", element: <ReviewQueuePage key="held" kind="held"/>},
+            {path: "reviews", element: <ReviewsPage/>},
+            {path: "replies", element: <RepliesPage/>},
+            {path: "photos", element: <PhotosPage/>},
+            {path: "fakes/votes", element: <FakeVotesPage/>},
+            {path: "fakes/reviews", element: <FakeReviewsPage/>},
+            {path: "files/review", element: <CourseFileReviewPage/>},
+            {path: "files", element: <FilesPage/>},
+            {path: "requests", element: <RequestsPage/>},
             {path: "professors", element: <ProfessorsPage/>},
             {path: "courses", element: <CoursesPage/>},
-            {path: "*", element: <Navigate to="/reviews" replace/>},
+            {path: "statistics", element: <StatisticsPage/>},
+            {path: "activity", element: <ActivityPage/>},
+            {path: "settings", element: <SettingsPage/>},
+            ...Object.entries(redirects).map(([path, to]) => ({path, element: <Navigate replace to={to}/>})),
+            {path: "*", element: <Navigate replace to="/"/>},
         ],
     },
 ]);

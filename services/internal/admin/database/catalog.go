@@ -336,18 +336,26 @@ func (db *AdminDB) MergeCatalogProfessors(ctx context.Context, merge CatalogProf
 		return nil, nil, fmt.Errorf("pause daily view counting: %w", err)
 	}
 
-	statements := []string{
-		`INSERT INTO professor.professor_course_history (email, course_tag)
+	// The simple protocol the pool uses rejects arguments a statement doesn't mention,
+	// so the ones that only touch the source are listed apart.
+	type statement struct {
+		sql  string
+		args []any
+	}
+	sourceOnly := []any{merge.SourceEmail}
+	both := []any{merge.SourceEmail, merge.TargetEmail}
+	statements := []statement{
+		{`INSERT INTO professor.professor_course_history (email, course_tag)
 			SELECT $2, course_tag FROM professor.professor_course_history WHERE email = $1
-			ON CONFLICT DO NOTHING`,
-		`DELETE FROM professor.professor_course_history WHERE email = $1`,
-		`UPDATE professor.professor_request SET resolved_professor_email = $2 WHERE resolved_professor_email = $1`,
-		`INSERT INTO analytics.daily_count (day, kind, target, count)
+			ON CONFLICT DO NOTHING`, both},
+		{`DELETE FROM professor.professor_course_history WHERE email = $1`, sourceOnly},
+		{`UPDATE professor.professor_request SET resolved_professor_email = $2 WHERE resolved_professor_email = $1`, both},
+		{`INSERT INTO analytics.daily_count (day, kind, target, count)
 			SELECT day, kind, $2, count FROM analytics.daily_count WHERE kind = 'professor_view' AND target = $1
-			ON CONFLICT (day, kind, target) DO UPDATE SET count = analytics.daily_count.count + EXCLUDED.count`,
-		`DELETE FROM analytics.daily_count WHERE kind = 'professor_view' AND target = $1`,
+			ON CONFLICT (day, kind, target) DO UPDATE SET count = analytics.daily_count.count + EXCLUDED.count`, both},
+		{`DELETE FROM analytics.daily_count WHERE kind = 'professor_view' AND target = $1`, sourceOnly},
 		// Keep the old name and aliases searchable on the target.
-		`UPDATE professor.professor t
+		{`UPDATE professor.professor t
 			SET aliases = (
 				SELECT NULLIF(array_agg(DISTINCT alias ORDER BY alias), '{}')
 				FROM unnest(COALESCE(t.aliases, '{}') || COALESCE(s.aliases, '{}') || ARRAY[s.name]) AS alias
@@ -355,11 +363,11 @@ func (db *AdminDB) MergeCatalogProfessors(ctx context.Context, merge CatalogProf
 			),
 			views = t.views + s.views
 			FROM professor.professor s
-			WHERE t.email = $2 AND s.email = $1`,
-		`DELETE FROM professor.professor WHERE email = $1`,
+			WHERE t.email = $2 AND s.email = $1`, both},
+		{`DELETE FROM professor.professor WHERE email = $1`, sourceOnly},
 	}
 	for _, statement := range statements {
-		if _, err := tx.Exec(ctx, statement, merge.SourceEmail, merge.TargetEmail); err != nil {
+		if _, err := tx.Exec(ctx, statement.sql, statement.args...); err != nil {
 			return nil, nil, fmt.Errorf("merge professors: %w", err)
 		}
 	}
@@ -507,23 +515,4 @@ func professorState(name, college, university string, aliases []string, visible 
 func mustJSON(value any) []byte {
 	data, _ := json.Marshal(value)
 	return data
-}
-
-func (db *AdminDB) GetQueueCounts(ctx context.Context) (*v1.AdminQueueCounts, error) {
-	counts := &v1.AdminQueueCounts{}
-	err := db.db.Pool.QueryRow(ctx, `
-		SELECT
-			(SELECT count(*) FROM professor.review r
-				WHERE r.deleted_at IS NULL
-				  AND NOT (r.visible = false AND r.reviewed = true)
-				  AND (r.reviewed = false OR EXISTS (
-					SELECT 1 FROM professor.review_report rr WHERE rr.review_id = r.id AND rr.resolved = false
-				  ))),
-			(SELECT count(*) FROM course.file WHERE reviewed = false),
-			(SELECT count(*) FROM professor.professor_request WHERE status = 'pending')`,
-	).Scan(&counts.Reviews, &counts.CourseFiles, &counts.ProfessorRequests)
-	if err != nil {
-		return nil, fmt.Errorf("queue counts: %w", err)
-	}
-	return counts, nil
 }

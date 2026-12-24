@@ -1,11 +1,11 @@
 .bar {
   align-items: center;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
   display: flex;
   flex: none;
   gap: 4px;
-  padding: 6px;
+  padding: 8px 12px;
 }
 
 .bar .input {
@@ -14,7 +14,7 @@
 }
 
 .status {
-  color: hsl(var(--muted-foreground));
+  color: var(--color-text-muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;

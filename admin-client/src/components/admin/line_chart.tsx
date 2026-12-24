@@ -266,7 +266,8 @@ function pickTicks(count: number, maxTicks: number) {
     const step = Math.ceil((count - 1) / (maxTicks - 1));
     const ticks: number[] = [];
     for (let i = 0; i < count; i += step) ticks.push(i);
-    if (count - 1 - ticks[ticks.length - 1] < step / 2) ticks.pop();
+    // The last point always gets a label, so drop one that would touch it.
+    if (count - 1 - ticks[ticks.length - 1] < step) ticks.pop();
     ticks.push(count - 1);
     return ticks;
 }

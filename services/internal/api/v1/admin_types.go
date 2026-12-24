@@ -33,6 +33,11 @@ type AdminReasonResponse struct {
 	Reason AdminReason `json:"reason"`
 }
 
+type AdminReasonCreateRequest struct {
+	Label      *string `json:"label" required:"true"`
+	PolicyArea *string `json:"policy_area" required:"true"`
+}
+
 type AdminReasonUpdateRequest struct {
 	Code            *string `json:"code" required:"true"`
 	Label           *string `json:"label" required:"true"`
@@ -530,6 +535,9 @@ type AdminReviewReplySummary struct {
 	SessionID      int64      `json:"session_id,string"`
 	UserID         *int64     `json:"user_id,string,omitempty"`
 	IPAddress      *string    `json:"ip_address,omitempty"`
+	Gif            *string    `json:"gif,omitempty"`
+	// ReviewText is the start of the review this replies to.
+	ReviewText string `json:"review_text"`
 }
 
 type AdminReviewReportSummary struct {
@@ -568,6 +576,9 @@ type AdminReviewAttachmentSummary struct {
 	IPAddress *string   `json:"ip_address,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	URL       string    `json:"url"`
+	// Set when the photo is attached to a review.
+	ProfessorName *string `json:"professor_name,omitempty"`
+	ReviewText    *string `json:"review_text,omitempty"`
 }
 
 type AdminProfessorRequestSummary struct {

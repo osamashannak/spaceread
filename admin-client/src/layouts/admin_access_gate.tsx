@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState, type ReactNode} from "react";
-import {LoaderCircle, LogIn, RefreshCw, ShieldAlert} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {Loading} from "@/components/ui/page";
 import {AdminApiError, getAdminSession, type AdminSessionResponse} from "@/lib/admin_api";
 import {adminAuthLostEvent, adminLoginUrl} from "@/lib/admin_auth";
 import logo from "@/assets/logo.svg";
@@ -13,7 +13,8 @@ type GateState =
     | { status: "forbidden" }
     | { status: "error"; message: string };
 
-export function AdminAccessGate({children}: { children: ReactNode }) {
+/** Shows the panel only to signed-in admins. The server checks this again on every request. */
+export function AdminAccessGate({children}: { children: (user: AdminSessionResponse["user"]) => ReactNode }) {
     const [gate, setGate] = useState<GateState>({status: "checking"});
 
     const checkAccess = useCallback(async (signal?: AbortSignal) => {
@@ -44,89 +45,31 @@ export function AdminAccessGate({children}: { children: ReactNode }) {
         return () => window.removeEventListener(adminAuthLostEvent, onAuthLost);
     }, []);
 
-    if (gate.status === "ready") {
-        void gate.session;
-        return <>{children}</>;
-    }
-
-    if (gate.status === "checking") {
-        return (
-            <AccessScreen
-                icon={<LoaderCircle className={styles.spin} size={22}/>}
-                title="Checking access"
-                message="Confirming your admin session."
-            />
-        );
-    }
+    if (gate.status === "ready") return <>{children(gate.session.user)}</>;
+    if (gate.status === "checking") return <div className={styles.checking}><Loading label="Checking access"/></div>;
 
     if (gate.status === "unauthenticated") {
-        return (
-            <AccessScreen
-                icon={<LogIn size={22}/>}
-                title="Sign in required"
-                actions={(
-                    <Button asChild>
-                        <a href={adminLoginUrl()}>Sign in</a>
-                    </Button>
-                )}
-            />
-        );
+        return <AccessScreen title="Sign in to continue" message="Use your SpaceRead admin account." action={<Button asChild><a href={adminLoginUrl()}>Sign in</a></Button>}/>;
     }
-
     if (gate.status === "forbidden") {
         return (
             <AccessScreen
-                icon={<ShieldAlert size={22}/>}
-                title="Admin access required"
+                title="This account isn't an admin"
+                message="Sign in with an admin account to open this page."
+                action={<Button asChild><a href={adminLoginUrl()}>Use another account</a></Button>}
             />
         );
     }
-
-    return (
-        <AccessScreen
-            icon={<ShieldAlert size={22}/>}
-            title="Could not check access"
-            message={gate.message}
-            actions={(
-                <Button type="button" variant="outline" onClick={() => void checkAccess()}>
-                    <RefreshCw size={16}/>
-                    Try again
-                </Button>
-            )}
-        />
-    );
+    return <AccessScreen title="Couldn't check your access" message={gate.message} action={<Button type="button" onClick={() => void checkAccess()}>Try again</Button>}/>;
 }
 
-function AccessScreen({
-    icon,
-    title,
-    message,
-    actions,
-}: {
-    icon: ReactNode;
-    title: string;
-    message?: string;
-    actions?: ReactNode;
-}) {
+function AccessScreen({title, message, action}: { title: string; message: string; action: ReactNode }) {
     return (
         <main className={styles.screen}>
-            <section className={styles.panel}>
-                <header className={styles.brand}>
-                    <img src={logo} alt="SpaceRead"/>
-                    <div className={styles.brandText}>
-                        <strong>SpaceRead</strong>
-                        <span>Admin</span>
-                    </div>
-                </header>
-                <div className={styles.statusRow}>
-                    <div className={styles.icon}>{icon}</div>
-                    <div className={styles.copy}>
-                        <h1>{title}</h1>
-                        {message && <p>{message}</p>}
-                    </div>
-                </div>
-                {actions && <div className={styles.actions}>{actions}</div>}
-            </section>
+            <img alt="SpaceRead" src={logo}/>
+            <h1>{title}</h1>
+            <p>{message}</p>
+            {action}
         </main>
     );
 }
@@ -135,17 +78,17 @@ function gateStateFromError(error: unknown): GateState {
     if (error instanceof AdminApiError) {
         if (error.status === 401) return {status: "unauthenticated"};
         if (error.status === 403) return {status: "forbidden"};
-        return {status: "error", message: error.message || "Admin API is unavailable."};
+        return {status: "error", message: error.message || "The server is not responding."};
     }
 
     if (error instanceof Error) return {status: "error", message: accessErrorMessage(error.message)};
-    return {status: "error", message: "Admin API is unavailable."};
+    return {status: "error", message: "The server is not responding."};
 }
 
 function accessErrorMessage(message: string) {
     const normalized = message.trim().toLowerCase();
     if (!normalized || normalized === "failed to fetch" || normalized.includes("networkerror")) {
-        return "Admin API could not be reached.";
+        return "The server could not be reached. Check your connection.";
     }
     return message;
 }

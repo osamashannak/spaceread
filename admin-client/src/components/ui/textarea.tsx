@@ -1,10 +1,7 @@
-import * as React from "react";
+import type {ComponentPropsWithRef} from "react";
 import {cn} from "@/lib/utils";
-import styles from "./textarea.module.scss";
+import styles from "./input.module.scss";
 
-export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
-    ({className, ...props}, ref) => (
-        <textarea ref={ref} className={cn(styles.textarea, className)} {...props}/>
-    ),
-);
-Textarea.displayName = "Textarea";
+export function Textarea({className, ...props}: ComponentPropsWithRef<"textarea">) {
+    return <textarea className={cn(styles.input, className)} {...props}/>;
+}

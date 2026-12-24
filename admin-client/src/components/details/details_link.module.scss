@@ -1,0 +1,12 @@
+.link {
+  color: var(--color-link);
+  font-weight: 700;
+  text-align: start;
+  user-select: text;
+  -webkit-user-select: text;
+
+  &:hover {
+    color: var(--color-link-hover);
+    text-decoration: underline;
+  }
+}

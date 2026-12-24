@@ -196,6 +196,23 @@ func (db *AdminDB) ReasonExists(ctx context.Context, code string) (bool, error) 
 	return exists, err
 }
 
+// CreateReason adds a reason after the existing ones.
+func (db *AdminDB) CreateReason(ctx context.Context, code, label, policyArea string) (*v1.AdminReason, error) {
+	reason := v1.AdminReason{Code: code, Label: label, PolicyArea: policyArea, Active: true}
+	err := db.db.Pool.QueryRow(ctx, `
+		INSERT INTO moderation.reason (code, label, policy_area, active, sort_order)
+		SELECT $1, $2, $3, true, LEAST(COALESCE(max(sort_order), 0) + 10, 32767) FROM moderation.reason
+		RETURNING sort_order`, code, label, policyArea).Scan(&reason.SortOrder)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return nil, ErrConflict
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &reason, nil
+}
+
 func (db *AdminDB) UpdateReason(ctx context.Context, update ReasonUpdate) (*v1.AdminReason, error) {
 	var reason v1.AdminReason
 	err := db.db.Pool.QueryRow(ctx, `
@@ -591,6 +608,81 @@ func (db *AdminDB) SetReviewVisibility(ctx context.Context, decision ReviewVisib
 		ResolvedReportCount: updateResult.ResolvedReportCount,
 		Action:              updateResult.Action,
 	}, nil
+}
+
+// ErrNothingToUndo is returned when a review has no decision that can be undone.
+var ErrNothingToUndo = errors.New("review has no decision to undo")
+
+// ReopenReview undoes the last decision on a review: it goes back to the state it
+// had before, and the reports that decision closed are opened again.
+func (db *AdminDB) ReopenReview(ctx context.Context, reviewID int64, actorUserID *int64) (*v1.AdminReview, error) {
+	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		// A decision is logged in the transaction that sets reviewed_at, so the two times match.
+		var state string
+		err := tx.QueryRow(ctx, `
+			SELECT log.previous_state::text
+			FROM professor.review r
+			JOIN moderation.action_log log ON log.target_type = 'professor_review'
+				AND log.target_id = r.id::text AND log.created_at = r.reviewed_at
+				AND log.action IN ('approve', 'hide', 'restore')
+			WHERE r.id = $1 AND r.deleted_at IS NULL
+			FOR UPDATE OF r`, reviewID).Scan(&state)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNothingToUndo
+		}
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `
+			UPDATE professor.review_report rr
+			SET resolved = false, resolved_at = NULL, resolver_user_id = NULL,
+				resolution_action = NULL, resolution_reason_code = NULL, resolution_note = NULL
+			FROM professor.review r
+			WHERE r.id = $1 AND rr.review_id = r.id AND rr.resolved_at = r.reviewed_at`, reviewID); err != nil {
+			return err
+		}
+
+		var previousState, nextState []byte
+		if err := tx.QueryRow(ctx, `
+			WITH current AS (
+				SELECT id, jsonb_build_object(
+					'visible', visible, 'reviewed', reviewed, 'reviewed_at', reviewed_at, 'reviewer_user_id', reviewer_user_id,
+					'moderation_reason_code', moderation_reason_code, 'moderation_note', moderation_note) AS state
+				FROM professor.review WHERE id = $1
+			)
+			UPDATE professor.review r
+			SET visible = (old.state->>'visible')::boolean,
+				reviewed = (old.state->>'reviewed')::boolean,
+				reviewed_at = (old.state->>'reviewed_at')::timestamptz,
+				reviewer_user_id = (old.state->>'reviewer_user_id')::bigint,
+				moderation_reason_code = old.state->>'moderation_reason_code',
+				moderation_note = old.state->>'moderation_note'
+			FROM current, (SELECT $2::jsonb AS state) old
+			WHERE r.id = current.id
+			RETURNING current.state, jsonb_build_object('visible', r.visible, 'reviewed', r.reviewed)`,
+			reviewID, state).Scan(&previousState, &nextState); err != nil {
+			return err
+		}
+		note := "Decision undone."
+		return insertActionLog(ctx, tx, actionLogInput{
+			ActorUserID:   actorUserID,
+			TargetType:    "professor_review",
+			TargetID:      strconv.FormatInt(reviewID, 10),
+			Action:        "edit",
+			Note:          &note,
+			PreviousState: previousState,
+			NextState:     nextState,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	review, err := db.GetReview(ctx, reviewID)
+	if err == nil && review == nil {
+		err = ErrNotFound
+	}
+	return review, err
 }
 
 func (db *AdminDB) KeepLatestReviewInPair(ctx context.Context, decision ReviewPairKeepLatestDecision) (*PairDecisionResult, error) {
