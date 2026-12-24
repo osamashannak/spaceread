@@ -11,6 +11,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/osamashannak/uaeu-space/services/internal/admin"
 	adminDB "github.com/osamashannak/uaeu-space/services/internal/admin/database"
+	"github.com/osamashannak/uaeu-space/services/migrations"
 	authsessionstore "github.com/osamashannak/uaeu-space/services/pkg/authsession/postgres"
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
@@ -59,6 +60,10 @@ func realMain(ctx context.Context) error {
 		return fmt.Errorf("unable to connect to database: %w", err)
 	}
 	defer db.Close(ctx)
+
+	if err := migrations.Check(ctx, db.Pool); err != nil {
+		return fmt.Errorf("migrations.Check: %w", err)
+	}
 
 	logger.Info("acquiring snowflake worker lease")
 

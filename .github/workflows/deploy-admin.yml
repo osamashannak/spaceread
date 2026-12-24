@@ -11,6 +11,7 @@ on:
       - 'services/internal/api/v1/error_types.go'
       - 'services/internal/filepreview/**'
       - 'services/internal/middleware/**'
+      - 'services/migrations/*.go'
       - 'services/pkg/authsession/**'
       - 'services/pkg/azure/blobstorage/**'
       - 'services/pkg/database/**'

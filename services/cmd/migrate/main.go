@@ -253,7 +253,12 @@ func createMigration(path string, args []string) error {
 
 	for _, direction := range []string{"up", "down"} {
 		filename := filepath.Join(path, fmt.Sprintf("%06d_%s.%s.sql", version, name, direction))
-		if err := os.WriteFile(filename, []byte("-- Add migration SQL here.\n"), 0644); err != nil {
+		content := "-- Add migration SQL here.\n"
+		if direction == "up" {
+			content += "-- If it removes something the live code uses, make \"-- After deploy\" the first line,\n" +
+				"-- and apply it once the code that stopped using it is live. Apply other migrations first.\n"
+		}
+		if err := os.WriteFile(filename, []byte(content), 0644); err != nil {
 			return fmt.Errorf("create %s migration: %w", direction, err)
 		}
 		fmt.Println(filename)

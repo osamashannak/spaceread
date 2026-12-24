@@ -12,6 +12,7 @@ on:
       - 'services/internal/course/**'
       - 'services/internal/middleware/**'
       - 'services/internal/schedule/**'
+      - 'services/migrations/*.go'
       - 'services/pkg/authsession/**'
       - 'services/pkg/azure/blobstorage/**'
       - 'services/pkg/cache/**'
