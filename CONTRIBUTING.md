@@ -145,7 +145,13 @@ Students can report a public file. Reported files move to the top of the admin q
 
 ### Duplicates
 
-Scanned files with the same contents in the same course are decided together on the fast review page. Approving leaves one copy public, rejecting takes down all of them, and undo restores every copy. If several copies were already public, the most downloaded one stays. The scanner hides a new copy of an approved file as a duplicate, so it never needs a review. The full queue still decides one upload at a time.
+Scanned files with the same contents in the same course are decided together on the fast review page. Approving leaves one copy public, rejecting takes down all of them, and undo restores every copy. If several copies were already public, the most downloaded one stays. The full queue still decides one upload at a time.
+
+The scanner applies earlier decisions to clean files with the same contents in the same course, and notes it in their history:
+
+- A new copy of an approved file stays hidden as a duplicate.
+- A new copy of a rejected file is rejected for the same reason. Only files with a saved reason count as rejected.
+- When public files turn out to be identical, only the most downloaded one stays public.
 
 ### Previews
 

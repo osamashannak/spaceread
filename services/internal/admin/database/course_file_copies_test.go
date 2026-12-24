@@ -203,7 +203,54 @@ func TestIdenticalCopiesShareADecision(t *testing.T) {
 	set(public, pending)
 	scan(2)
 	expect("no approved copy yet", "P? h?")
-	set(file{reviewed: true, status: "clean"}, pending)
+
+	// A new copy of a rejected file is rejected for the same reason.
+	rejected := file{reviewed: true, status: "clean"}
+	reject := func(id int64) {
+		t.Helper()
+		exec(`UPDATE course.file SET moderation_reason_code = 'spam' WHERE id = $1`, 970000+id)
+	}
+	set(rejected, pending, file{status: "pending", course: "COPYOTHER"}, file{status: "pending", hash: "different"})
+	reject(1)
 	scan(2)
-	expect("a rejected copy is not an approval", "h. h?")
+	scan(3)
+	scan(4)
+	expect("scanner rejects the copy of a rejected file", "h. h. h? h?")
+	repeated, err := admin.GetCourseFile(ctx, 970002)
+	if err != nil || repeated.ModerationReasonCode == nil || *repeated.ModerationReasonCode != "spam" ||
+		len(repeated.ActionHistory) != 1 || repeated.ActionHistory[0].Action != "reject" || *repeated.ActionHistory[0].ReasonCode != "spam" {
+		t.Fatalf("rejected copy = %+v, err = %v", repeated, err)
+	}
+	undo(2, false)
+	expect("an automatic rejection can be undone", "h. h? h? h?")
+
+	set(rejected, pending)
+	scan(2)
+	expect("a hidden duplicate has no reason and is not a rejection", "h. h?")
+	set(rejected, approved, pending)
+	reject(1)
+	scan(3)
+	expect("a public copy counts more than a rejected one", "h. P. h.")
+	set(rejected, file{visible: true, status: "pending"})
+	reject(1)
+	scan(2)
+	expect("a public file is never rejected automatically", "h. P?")
+
+	// Copies that were approved before they were scanned.
+	unscanned := file{visible: true, reviewed: true, status: "pending"}
+	set(approved, unscanned, unscanned)
+	exec(`UPDATE course.file SET download_count = 5 WHERE id = 970002`)
+	scan(2)
+	expect("scanner keeps the most downloaded copy and waits for the rest", "h. P. P.")
+	scan(3)
+	expect("scanner hides the next copy", "h. P. h.")
+	var datesKept bool
+	if err := pool.QueryRow(ctx, `
+		SELECT bool_and(reviewed_at = '2026-01-02T03:04:05.678901Z') FROM course.file WHERE id BETWEEN 970001 AND 970003`).Scan(&datesKept); err != nil || !datesKept {
+		t.Fatalf("review dates changed: %v, %v", datesKept, err)
+	}
+	set(approved, file{visible: true, reviewed: true, status: "pending", course: "COPYOTHER"}, file{visible: true, reviewed: true, status: "pending", hash: "different"})
+	scan(2)
+	scan(3)
+	expect("other courses and contents stay public", "P. P. P.")
 }

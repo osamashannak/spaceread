@@ -120,8 +120,8 @@ func (db *ScanDB) SaveAnalysis(ctx context.Context, fileID int64, analysisID str
 }
 
 // SaveResult also takes down a public file that turns out to be malicious and
-// puts it back in the review queue. A clean copy of a file that is already
-// approved in the same course needs no review, and only the approved one stays public.
+// puts it back in the review queue. A clean file that was already decided on in
+// the same course needs no review.
 func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursescan.Result) error {
 	report, err := json.Marshal(result.Report)
 	if err != nil {
@@ -150,25 +150,7 @@ func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursesca
 			return err
 		}
 		if result.Status == coursescan.StatusClean {
-			_, err := tx.Exec(ctx, `
-				WITH marked AS (
-					UPDATE course.file f
-					SET visible = false, reviewed = true, reviewed_at = now()
-					FROM course.file old
-					WHERE f.id = $1 AND old.id = f.id AND NOT f.reviewed
-					  AND EXISTS (
-						SELECT 1 FROM course.file copy
-						WHERE copy.sha256 = f.sha256 AND copy.course_tag = f.course_tag AND copy.id <> f.id
-						  AND copy.visible AND copy.reviewed)
-					RETURNING f.id, old.visible
-				)
-				INSERT INTO moderation.action_log (target_type, target_id, action, note, previous_state, next_state)
-				SELECT 'course_file', id::text, 'mark_duplicate',
-					'Marked automatically: an identical file is already approved in this course.',
-					jsonb_build_object('visible', visible, 'reviewed', false),
-					jsonb_build_object('visible', false, 'reviewed', true)
-				FROM marked`, fileID)
-			return err
+			return settleCopies(ctx, tx, fileID)
 		}
 		if result.Status != coursescan.StatusMalicious {
 			return nil
@@ -186,6 +168,81 @@ func (db *ScanDB) SaveResult(ctx context.Context, fileID int64, result coursesca
 			strconv.FormatInt(fileID, 10))
 		return err
 	})
+}
+
+// settleCopies applies earlier decisions on identical files in the same course to
+// a clean file. At most one of the statements changes it.
+func settleCopies(ctx context.Context, tx pgx.Tx, fileID int64) error {
+	// A new copy of an approved file stays hidden.
+	if _, err := tx.Exec(ctx, `
+		WITH marked AS (
+			UPDATE course.file f
+			SET visible = false, reviewed = true, reviewed_at = now()
+			FROM course.file old
+			WHERE f.id = $1 AND old.id = f.id AND NOT f.reviewed
+			  AND EXISTS (
+				SELECT 1 FROM course.file copy
+				WHERE copy.sha256 = f.sha256 AND copy.course_tag = f.course_tag AND copy.id <> f.id
+				  AND copy.visible AND copy.reviewed)
+			RETURNING f.id, old.visible
+		)
+		INSERT INTO moderation.action_log (target_type, target_id, action, note, previous_state, next_state)
+		SELECT 'course_file', id::text, 'mark_duplicate',
+			'Marked automatically: an identical file is already approved in this course.',
+			jsonb_build_object('visible', visible, 'reviewed', false),
+			jsonb_build_object('visible', false, 'reviewed', true)
+		FROM marked`, fileID); err != nil {
+		return err
+	}
+
+	// A new copy of a rejected file is rejected for the same reason. Hidden
+	// duplicates have no reason, so they don't count as rejected.
+	if _, err := tx.Exec(ctx, `
+		WITH rejected AS (
+			UPDATE course.file f
+			SET reviewed = true, reviewed_at = now(), moderation_reason_code = earlier.moderation_reason_code
+			FROM (
+				SELECT copy.id, copy.moderation_reason_code
+				FROM course.file own
+				JOIN course.file copy ON copy.sha256 = own.sha256 AND copy.course_tag = own.course_tag AND copy.id <> own.id
+				WHERE own.id = $1 AND copy.reviewed AND NOT copy.visible AND copy.moderation_reason_code IS NOT NULL
+				ORDER BY copy.reviewed_at DESC NULLS LAST, copy.id DESC
+				LIMIT 1
+			) earlier
+			WHERE f.id = $1 AND NOT f.reviewed AND NOT f.visible
+			RETURNING f.id, earlier.id AS earlier_id, f.moderation_reason_code
+		)
+		INSERT INTO moderation.action_log (target_type, target_id, action, reason_code, note, previous_state, next_state)
+		SELECT 'course_file', id::text, 'reject', moderation_reason_code,
+			'Rejected automatically: identical to file ' || earlier_id || ', which was rejected in this course.',
+			jsonb_build_object('visible', false, 'reviewed', false),
+			jsonb_build_object('visible', false, 'reviewed', true, 'moderation_reason_code', moderation_reason_code)
+		FROM rejected`, fileID); err != nil {
+		return err
+	}
+
+	// Files approved before they were scanned can turn out to be identical. Only
+	// the most downloaded one stays public.
+	_, err := tx.Exec(ctx, `
+		WITH copies AS (
+			SELECT copy.id,
+				first_value(copy.id) OVER (ORDER BY copy.download_count DESC, copy.id) AS kept_id
+			FROM course.file own
+			JOIN course.file copy ON copy.sha256 = own.sha256 AND copy.course_tag = own.course_tag
+			WHERE own.id = $1 AND own.visible AND own.reviewed
+			  AND copy.visible AND copy.reviewed AND copy.scan_status = 'clean'
+		), hidden AS (
+			UPDATE course.file f SET visible = false
+			FROM copies
+			WHERE f.id = copies.id AND copies.id <> copies.kept_id
+			RETURNING f.id, copies.kept_id
+		)
+		INSERT INTO moderation.action_log (target_type, target_id, action, note, previous_state, next_state)
+		SELECT 'course_file', id::text, 'mark_duplicate',
+			'Hidden automatically: identical to file ' || kept_id || ', which is public in this course.',
+			'{"visible": true, "reviewed": true}'::jsonb, '{"visible": false, "reviewed": true}'::jsonb
+		FROM hidden`, fileID)
+	return err
 }
 
 func (db *ScanDB) SaveFailure(ctx context.Context, fileID int64, reason string, maxAttempts int) error {
