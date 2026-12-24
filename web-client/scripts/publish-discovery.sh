@@ -19,6 +19,18 @@ for required in dist/pages/professor dist/pages/course dist/pages/routes dist/ro
   fi
 done
 
+# There are thousands of small pages and the bucket is far from GitHub's runners, so the
+# default of about 10 connections spent minutes waiting on the network. The CLI's CRT client
+# opens more of them (up to 128) as target_bandwidth goes up. It has to be asked for: the
+# default client ignores that setting. This goes in a copy of the config, so running the
+# script locally doesn't change ~/.aws/config.
+aws_config=$(mktemp)
+trap 'rm -f "$aws_config"' EXIT
+cat "${AWS_CONFIG_FILE:-$HOME/.aws/config}" > "$aws_config" 2>/dev/null || true
+export AWS_CONFIG_FILE="$aws_config"
+aws configure set s3.preferred_transfer_client crt
+aws configure set s3.target_bandwidth 50Gb/s
+
 # --delete removes pages for professors and courses that left the catalog. Refuse to
 # publish a set much smaller than the live one (for example an API returning an
 # empty list), unless ALLOW_PAGE_DROP=1.
@@ -40,12 +52,10 @@ done
 
 # Directory and app routes. Locally they live under routes/ because a file cannot share
 # its name with the professor/ and course/ directories; in S3 they sit beside them.
-for page in dist/pages/routes/*; do
-  aws s3 cp "$page" "${ROOT}/$(basename "$page")" --only-show-errors \
-    --content-type "$HTML_TYPE" \
-    --cache-control "$HTML_CACHE" \
-    --expires "$HTML_EXPIRES"
-done
+aws s3 cp dist/pages/routes "$ROOT" --recursive --only-show-errors \
+  --content-type "$HTML_TYPE" \
+  --cache-control "$HTML_CACHE" \
+  --expires "$HTML_EXPIRES"
 
 aws s3 cp dist/robots.txt "${ROOT}/robots.txt" --only-show-errors \
   --cache-control "$DISCOVERY_CACHE" \
