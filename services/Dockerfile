@@ -10,12 +10,13 @@ WORKDIR /app
 
 COPY go.mod go.sum ./
 
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
 COPY . .
 
 ARG SERVICE
-RUN go build -o bin/server ./cmd/$SERVICE
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go build -o bin/server ./cmd/$SERVICE
 
 FROM alpine:latest
 
