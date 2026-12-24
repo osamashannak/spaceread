@@ -1,8 +1,10 @@
 import {type ReactNode, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link} from "react-router-dom";
-import {Check, Download, ExternalLink, FileText, LayoutGrid, LoaderCircle, RefreshCw, SkipForward, Undo2, X} from "lucide-react";
+import type {PDFDocumentProxy} from "pdfjs-dist";
+import {Check, Download, ExternalLink, FileText, LayoutGrid, LoaderCircle, RefreshCw, Search, SkipForward, Undo2, X} from "lucide-react";
 import {canPreviewCourseFile, isOfficeFile, openCourseFile} from "@/components/admin/course_file_links";
 import type {PdfNote} from "@/components/admin/pdf_pages";
+import {PdfSearchBar, type PdfSearchResult, usePdfSearch} from "@/components/admin/pdf_search";
 import {useAdminEntityDrawer} from "@/components/admin/entity_drawer";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
@@ -70,7 +72,7 @@ export function CourseFileReviewPage() {
     const [history, setHistory] = useState<Decision[]>([]);
     const [reasonIndex, setReasonIndex] = useState(0);
     const [zoomStep, setZoomStep] = useState(defaultZoom);
-    const [pageCount, setPageCount] = useState(0);
+    const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
     const [overview, setOverview] = useState(false);
     const [selectedPage, setSelectedPage] = useState(1);
     const [pdfNotes, setPdfNotes] = useState<PdfNote[]>([]);
@@ -79,6 +81,9 @@ export function CourseFileReviewPage() {
     const busyRef = useRef(false);
     const previewRef = useRef<HTMLDivElement>(null);
     const {reasons} = useAdminEntityDrawer();
+    const pageCount = pdf?.numPages ?? 0;
+    const search = usePdfSearch(pdf, useCallback(() => currentPage(previewRef.current), []));
+    const {show: showSearch, close: closeSearch, step: stepSearch, open: searching} = search;
 
     const reasonOptions = useMemo(() => {
         const rank = (code: string) => {
@@ -139,6 +144,16 @@ export function CourseFileReviewPage() {
         setOverview(false);
         scrollToPage(previewRef.current, page, "start");
     }, []);
+
+    const openSearch = useCallback(() => {
+        if (overview) openPage(selectedPage);
+        showSearch();
+    }, [openPage, overview, selectedPage, showSearch]);
+
+    const nextMatch = useCallback((by: number) => {
+        setOverview(false);
+        stepSearch(by);
+    }, [stepSearch]);
 
     const nextNote = useCallback(() => {
         if (notes.length === 0) return;
@@ -233,7 +248,7 @@ export function CourseFileReviewPage() {
     useEffect(() => {
         previewRef.current?.scrollTo({top: 0, left: 0});
         setZoomStep(defaultZoom);
-        setPageCount(0);
+        setPdf(null);
         setOverview(false);
         setSelectedPage(1);
         setPdfNotes([]);
@@ -243,6 +258,13 @@ export function CourseFileReviewPage() {
 
     useEffect(() => {
         function onKeyDown(event: KeyboardEvent) {
+            // The browser's own search can't read the pages, because they are images.
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f"
+                && pdf && !document.querySelector("[role=dialog]")) {
+                event.preventDefault();
+                openSearch();
+                return;
+            }
             if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
             // Ignore keys while a details drawer covers the page.
             if (document.querySelector("[role=dialog]")) return;
@@ -279,6 +301,11 @@ export function CourseFileReviewPage() {
                 return true;
             }
 
+            if (key === "Escape" && searching) {
+                closeSearch();
+                return true;
+            }
+
             if (overview) {
                 const page = moveSelection(previewRef.current, selectedPage, key);
                 if (page) {
@@ -299,6 +326,7 @@ export function CourseFileReviewPage() {
             else if (key === "s") skip();
             else if (key === "z") undo();
             else if (key === "v" && pageCount > 1) openOverview();
+            else if (key === "f" && pdf) openSearch();
             else if (key === "n" && notes.length > 0) nextNote();
             else if (key === "d") open("download");
             else if (key === "o" && canPreviewCourseFile(file.type)) open("preview");
@@ -311,7 +339,7 @@ export function CourseFileReviewPage() {
 
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-    }, [approve, choosingReason, file, loadQueue, loading, nextNote, notes.length, open, openOverview, openPage, overview, pageCount, reasonIndex, reasonOptions, reject, reviewSkipped, selectedPage, skip, skippedCount, startReject, undo]);
+    }, [approve, choosingReason, closeSearch, file, loadQueue, loading, nextNote, notes.length, open, openOverview, openPage, openSearch, overview, pageCount, pdf, reasonIndex, reasonOptions, reject, reviewSkipped, searching, selectedPage, skip, skippedCount, startReject, undo]);
 
     const undoButton = (
         <Button disabled={busy || history.length === 0} type="button" variant="ghost" onClick={undo}>
@@ -339,19 +367,33 @@ export function CourseFileReviewPage() {
 
     return (
         <div className={styles.page}>
-            <div className={styles.preview} data-scroll-root ref={previewRef}>
-                <FilePreview
-                    file={file}
-                    key={file.id}
-                    loadPdf={loadPdf}
-                    overview={overview}
-                    preview={preview}
-                    selectedPage={selectedPage}
-                    zoom={zoomSteps[zoomStep]}
-                    onNotes={setPdfNotes}
-                    onOpenPage={openPage}
-                    onPages={setPageCount}
-                />
+            <div className={styles.viewer}>
+                {searching && (
+                    <PdfSearchBar
+                        inputRef={search.inputRef}
+                        pages={search.pages}
+                        query={search.query}
+                        result={search.result}
+                        onClose={closeSearch}
+                        onQuery={search.setQuery}
+                        onStep={nextMatch}
+                    />
+                )}
+                <div className={styles.preview} data-scroll-root ref={previewRef}>
+                    <FilePreview
+                        file={file}
+                        key={file.id}
+                        loadPdf={loadPdf}
+                        overview={overview}
+                        preview={preview}
+                        search={search.result}
+                        selectedPage={selectedPage}
+                        zoom={zoomSteps[zoomStep]}
+                        onNotes={setPdfNotes}
+                        onOpenPage={openPage}
+                        onPdf={setPdf}
+                    />
+                </div>
             </div>
             <aside className={styles.side} aria-label="File details and decision">
                 <div className={styles.details}>
@@ -429,6 +471,9 @@ export function CourseFileReviewPage() {
                                 <LayoutGrid size={16}/> {overview ? "Back to reading" : "All pages"} <Key>V</Key>
                             </Button>
                         )}
+                        {pdf && (
+                            <Button type="button" variant="ghost" onClick={openSearch}><Search size={16}/> Search in file <Key>F</Key></Button>
+                        )}
                         <Button type="button" variant="ghost" onClick={() => open("download")}><Download size={16}/> Download <Key>D</Key></Button>
                         {canPreviewCourseFile(file.type) && (
                             <Button type="button" variant="ghost" onClick={() => open("preview")}><ExternalLink size={16}/> Open in new tab <Key>O</Key></Button>
@@ -466,16 +511,17 @@ function Notes({notes, index, more, onNext}: { notes: Note[]; index: number; mor
     );
 }
 
-function FilePreview({file, preview, loadPdf, zoom, overview, selectedPage, onNotes, onOpenPage, onPages}: {
+function FilePreview({file, preview, loadPdf, zoom, overview, search, selectedPage, onNotes, onOpenPage, onPdf}: {
     file: AdminCourseFileSummary;
     preview: Preview | null;
     loadPdf: (file: AdminCourseFileSummary) => Promise<ArrayBuffer>;
     zoom: number;
     overview: boolean;
+    search: PdfSearchResult;
     selectedPage: number;
     onNotes: (notes: PdfNote[]) => void;
     onOpenPage: (page: number) => void;
-    onPages: (count: number) => void;
+    onPdf: (pdf: PDFDocumentProxy) => void;
 }) {
     const [pdfState, setPdfState] = useState<"loading" | "ready" | "failed">("loading");
     const spinner = <div className={styles.noPreview}><LoaderCircle aria-label="Loading preview" className={styles.spin} size={24}/></div>;
@@ -508,14 +554,15 @@ function FilePreview({file, preview, loadPdf, zoom, overview, selectedPage, onNo
                     <PdfPages
                         load={() => loadPdf(file)}
                         overview={overview}
+                        search={search}
                         selectedPage={selectedPage}
                         zoom={zoom}
                         onNotes={onNotes}
                         onOpenPage={onOpenPage}
                         onError={() => setPdfState("failed")}
-                        onReady={count => {
+                        onReady={pdf => {
                             setPdfState("ready");
-                            onPages(count);
+                            onPdf(pdf);
                         }}
                     />
                 </Suspense>

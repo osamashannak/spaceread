@@ -38,6 +38,19 @@
   }
 }
 
+.match {
+  background: rgb(255 214 0 / 50%);
+  border-radius: 2px;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  position: absolute;
+
+  &[data-current-match] {
+    background: rgb(255 140 0 / 65%);
+    outline: 2px solid rgb(200 80 0);
+  }
+}
+
 .number,
 .failed {
   font-size: 12px;

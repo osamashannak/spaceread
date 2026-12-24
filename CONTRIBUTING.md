@@ -132,6 +132,8 @@ Word, PowerPoint and Excel files are shown on the fast review page as PDF copies
 
 The command also lists content that is easy to miss: text that can't be seen or is too small to read, hidden slides and sheets, speaker notes, comments and deleted text. Text covered by a picture isn't detected. The review page adds links and PDF comments itself.
 
+Press F or Ctrl+F on the review page to search inside a PDF or a PDF copy. The search runs in the browser and only reads text stored in the file, so it can't search scans, photos, or files whose fonts store the wrong letters. Test it with `npm run test:search` in `admin-client/`, which needs Node 22.18 or later.
+
 It prepares files once and exits. Build it with `docker build -f services/Dockerfile.filepreview services`. It needs the `DB_*`, `AZURE_STORAGE_*` and `MATERIALS_CONTAINER` variables, about 2 GB of memory, and to start as root on Linux: LibreOffice and Poppler run as another user with no network and no secrets, and the command stops if it can't set that up. With Docker or Podman, add `--cap-add SYS_ADMIN`. Raise `filepreview.Version` to prepare every waiting file again.
 
 With `OPENAI_API_KEY` set, the same command then scores every page's picture and text with OpenAI's free moderation endpoint, reading scans with Tesseract first. High scores become warnings on the review page; nothing is decided automatically. It misses a lot of abusive Arabic text. `CHECK_INTERVAL` (default `1s`) and `CHECK_MAX_REQUESTS` (default `2000`) leave most of the shared limit to professor reviews, and unfinished files wait for the next run. Raise `filepreview.CheckVersion` to check every waiting file again.

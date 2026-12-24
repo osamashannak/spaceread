@@ -1,0 +1,22 @@
+.bar {
+  align-items: center;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 6px;
+}
+
+.bar .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.status {
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  padding: 0 8px;
+}

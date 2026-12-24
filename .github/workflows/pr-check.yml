@@ -36,6 +36,11 @@ jobs:
         run: npm run build
         working-directory: '${{ matrix.client }}'
 
+      - name: 'Test searching inside files'
+        if: matrix.client == 'admin-client'
+        run: npm run test:search
+        working-directory: admin-client
+
       - name: 'Test discovery file generation and verification'
         if: matrix.client == 'web-client'
         run: npm run test:discovery
