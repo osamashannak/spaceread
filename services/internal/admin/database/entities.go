@@ -1101,7 +1101,8 @@ func (db *AdminDB) pageAttachmentSummaries(ctx context.Context, where string, li
 			a.ip_address::text,
 			a.created_at,
 			CASE WHEN rv.id IS NOT NULL THEN COALESCE(p.name, rv.professor_email) END,
-			left(rv.content, 300)
+			left(rv.content, 300),
+			rv.deleted_at IS NOT NULL
 		FROM professor.review_attachment a
 		LEFT JOIN professor.review rv ON rv.attachment = a.id
 		LEFT JOIN professor.professor p ON p.email = rv.professor_email
@@ -1130,6 +1131,7 @@ func (db *AdminDB) pageAttachmentSummaries(ctx context.Context, where string, li
 			&attachment.CreatedAt,
 			&attachment.ProfessorName,
 			&attachment.ReviewText,
+			&attachment.ReviewDeleted,
 		); err != nil {
 			return nil, err
 		}

@@ -1,0 +1,58 @@
+name: 'Test Go services'
+
+# Runs on pull requests, and before every deploy of a Go service or job: their
+# workflows call this one and only deploy when it passes.
+on:
+  pull_request:
+    paths:
+      - 'services/**'
+      - '.github/workflows/test-services.yml'
+  workflow_call:
+
+permissions:
+  contents: 'read'
+
+jobs:
+  test:
+    runs-on: 'ubuntu-latest'
+
+    services:
+      postgres:
+        image: 'postgres:16-alpine'
+        env:
+          POSTGRES_DB: 'spaceread'
+          POSTGRES_USER: 'spaceread'
+          POSTGRES_PASSWORD: 'spaceread'
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U spaceread"
+          --health-interval 1s
+          --health-timeout 5s
+          --health-retries 30
+
+    env:
+      CGO_ENABLED: '0'
+      DATABASE_URL: 'postgres://spaceread:spaceread@localhost:5432/spaceread?sslmode=disable'
+      TEST_DATABASE_URL: 'postgres://spaceread:spaceread@localhost:5432/spaceread?sslmode=disable'
+
+    defaults:
+      run:
+        working-directory: 'services'
+
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332' # actions/checkout@v4
+
+      - name: 'Set up Go'
+        uses: 'actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5' # actions/setup-go@v7.1.0
+        with:
+          go-version-file: 'services/go.mod'
+          cache-dependency-path: 'services/go.sum'
+
+      - name: 'Apply every migration to an empty database'
+        run: go run ./cmd/migrate up
+
+      # One package at a time, because some database tests use the same row IDs.
+      - name: 'Test'
+        run: go test -p 1 ./...

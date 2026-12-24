@@ -13,6 +13,8 @@ type FeedOptions struct {
 	Offset  int
 	Visible *bool
 	Search  string
+	// AllUploads also returns photos that aren't on a review, or are on a deleted one.
+	AllUploads bool
 }
 
 // ListReviewReplies returns replies from newest to oldest, without the ones their
@@ -37,10 +39,13 @@ func (db *AdminDB) ListReviewReplies(ctx context.Context, opts FeedOptions) ([]v
 	return replies, false, nil
 }
 
-// ListReviewAttachments returns the photos on reviews from newest to oldest. Photos
-// that were uploaded but never posted with a review are left out.
+// ListReviewAttachments returns the photos on reviews from newest to oldest, or every
+// photo that was ever uploaded with AllUploads.
 func (db *AdminDB) ListReviewAttachments(ctx context.Context, opts FeedOptions) ([]v1.AdminReviewAttachmentSummary, bool, error) {
 	conditions, args := []string{"rv.id IS NOT NULL", "rv.deleted_at IS NULL"}, []any{}
+	if opts.AllUploads {
+		conditions = []string{"TRUE"}
+	}
 	if opts.Visible != nil {
 		args = append(args, *opts.Visible)
 		conditions = append(conditions, fmt.Sprintf("COALESCE(a.visible, false) = $%d", len(args)))

@@ -41,8 +41,12 @@ export function ReasonPicker({title, hint, reasons, selected, busy, onPick, onCa
 export function InlineReasonPicker({className, ...props}: Omit<Parameters<typeof ReasonPicker>[0], "selected"> & { className?: string }) {
     const {reasons, busy, onPick, onCancel} = props;
     const ref = useRef<HTMLDivElement>(null);
-    useEffect(() => ref.current?.focus({preventScroll: true}), []);
-    useEffect(() => ref.current?.scrollIntoView({block: "nearest"}), []);
+    // The braces matter: newer browsers return a promise from scrollIntoView, and React
+    // would try to run whatever an effect returns when the picker closes.
+    useEffect(() => {
+        ref.current?.focus({preventScroll: true});
+        ref.current?.scrollIntoView({block: "nearest"});
+    }, []);
 
     function onKeyDown(event: KeyboardEvent) {
         if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;

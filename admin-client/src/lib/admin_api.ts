@@ -535,6 +535,7 @@ export type AdminReviewAttachmentSummary = {
     url: string;
     professor_name?: string;
     review_text?: string;
+    review_deleted: boolean;
 };
 
 export type AdminProfessorRequestSummary = {
@@ -936,7 +937,8 @@ export async function listAdminReviewReplies(query: FeedQuery, signal?: AbortSig
     return adminFetch<{ replies: AdminReviewReplySummary[]; has_more: boolean }>(`/review-replies?${queryString(query)}`, {signal});
 }
 
-export async function listAdminReviewPhotos(query: FeedQuery, signal?: AbortSignal) {
+/** The photos on reviews, or with all_uploads every photo that was ever uploaded. */
+export async function listAdminReviewPhotos(query: FeedQuery & { all_uploads?: boolean }, signal?: AbortSignal) {
     return adminFetch<{ attachments: AdminReviewAttachmentSummary[]; has_more: boolean }>(`/review-attachments?${queryString(query)}`, {signal});
 }
 
