@@ -38,6 +38,15 @@
   }
 }
 
+.missing {
+  color: var(--color-text-muted);
+  display: grid;
+  font-size: 13px;
+  padding: 16px;
+  place-items: center;
+  text-align: center;
+}
+
 .hidden img {
   filter: blur(14px);
 }

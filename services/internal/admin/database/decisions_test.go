@@ -46,6 +46,7 @@ func testProfessors(t *testing.T, db *database.DB) (exec func(sql string)) {
 		exec(`DELETE FROM moderation.action_log WHERE target_id IN ('980001', '980002', '980011', '980012', 'admin-a@test', 'admin-b@test')`)
 		exec(`DELETE FROM professor.review_report WHERE review_id IN (980001, 980002)`)
 		exec(`DELETE FROM professor.review WHERE id IN (980001, 980002)`)
+		exec(`DELETE FROM professor.review_attachment WHERE id IN (980021, 980022, 980023)`)
 		exec(`DELETE FROM professor.professor_course_history WHERE email IN ('admin-a@test', 'admin-b@test')`)
 		exec(`DELETE FROM professor.professor WHERE email IN ('admin-a@test', 'admin-b@test')`)
 		exec(`DELETE FROM analytics.daily_count WHERE target IN ('admin-a@test', 'admin-b@test')`)
@@ -152,5 +153,36 @@ func TestOneMatchMarksTheWholeRequestGroup(t *testing.T) {
 	markProfessorRequestExistingMatches(metadata, map[int64]struct{}{2: {}})
 	if !metadata[1].LikelyDuplicate || !metadata[2].LikelyDuplicate || metadata[3].LikelyDuplicate {
 		t.Fatalf("got %+v", metadata)
+	}
+}
+
+func TestAllUploadsIncludesPhotosWithoutAReview(t *testing.T) {
+	ctx := context.Background()
+	db := testDB(t)
+	exec := testProfessors(t, db)
+	// Photo 1 is on a review, 2 is on a deleted review and 3 was never posted.
+	exec(`INSERT INTO professor.review_attachment (id, mime_type, size, width, height, visible, blob_name, created_at)
+		SELECT 980020 + n, 'image/png', 1, 1, 1, true, 'admin-test-' || n, now() + interval '1 day' * n FROM generate_series(1, 3) n`)
+	exec(`UPDATE professor.review SET attachment = 980021 WHERE id = 980001`)
+	exec(`UPDATE professor.review SET attachment = 980022, deleted_at = now() WHERE id = 980002`)
+
+	list := func(allUploads bool) (ids []int64, deleted []bool) {
+		t.Helper()
+		photos, _, err := New(db).ListReviewAttachments(ctx, FeedOptions{Limit: 1000, AllUploads: allUploads})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, photo := range photos {
+			if photo.ID > 980020 && photo.ID <= 980023 {
+				ids, deleted = append(ids, photo.ID), append(deleted, photo.ReviewDeleted)
+			}
+		}
+		return ids, deleted
+	}
+	if ids, _ := list(false); !reflect.DeepEqual(ids, []int64{980021}) {
+		t.Fatalf("on reviews: got %v", ids)
+	}
+	if ids, deleted := list(true); !reflect.DeepEqual(ids, []int64{980023, 980022, 980021}) || !reflect.DeepEqual(deleted, []bool{false, true, false}) {
+		t.Fatalf("all uploads: got %v, deleted %v", ids, deleted)
 	}
 }

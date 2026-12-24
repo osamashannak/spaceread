@@ -14,14 +14,15 @@ import {cn} from "@/lib/utils";
 import styles from "./photos.module.scss";
 
 type Photo = AdminReviewAttachmentSummary;
-type Show = "" | "visible" | "hidden";
-const tabs = [{value: "", label: "All"}, {value: "visible", label: "Public"}, {value: "hidden", label: "Hidden"}] as const;
+type Show = "" | "visible" | "hidden" | "uploads";
+const tabs = [{value: "", label: "On reviews"}, {value: "visible", label: "Public"}, {value: "hidden", label: "Hidden"}, {value: "uploads", label: "All uploads"}] as const;
 
 export function PhotosPage() {
     const [show, setShow] = useUrlParam("visible");
-    const visible = show as Show;
-    const list = useList<Photo>(visible, async (offset, signal) => {
-        const page = await listAdminReviewPhotos({visible: visible || "any", limit: 48, offset}, signal);
+    const tab = show as Show;
+    const list = useList<Photo>(tab, async (offset, signal) => {
+        const which = tab === "uploads" ? {all_uploads: true} : {visible: tab || "any"} as const;
+        const page = await listAdminReviewPhotos({...which, limit: 48, offset}, signal);
         return {items: page.attachments, hasMore: page.has_more};
     }, photo => photo.id);
 
@@ -33,7 +34,7 @@ export function PhotosPage() {
 
     return (
         <Page title="Photos">
-            <FilterTabs label="Show" tabs={tabs} value={visible} onValue={value => setShow(value)}/>
+            <FilterTabs label="Show" tabs={tabs} value={tab} onValue={value => setShow(value)}/>
             <ListState empty={<Empty title="No photos found"/>} list={list}/>
             <ul className={styles.grid}>{list.items.map(photo => <PhotoCard key={photo.id} photo={photo}/>)}</ul>
             {list.items.length > 0 && list.error && <ErrorNotice>{list.error}</ErrorNotice>}
@@ -45,6 +46,9 @@ export function PhotosPage() {
 function PhotoCard({photo}: { photo: Photo }) {
     const toast = useToast();
     const [busy, setBusy] = useState(false);
+    const [missing, setMissing] = useState(false);
+    // Only these are shown to anyone, so only these can be hidden.
+    const posted = photo.review_id && !photo.review_deleted;
 
     async function decide(shown: boolean) {
         setBusy(true);
@@ -61,16 +65,29 @@ function PhotoCard({photo}: { photo: Photo }) {
 
     return (
         <li>
-            <ZoomImage alt={`Photo on a review of ${photo.professor_name}`} className={cn(styles.photo, !photo.visible && styles.hidden)} loading="lazy" referrerPolicy="no-referrer" src={photo.url}>
-                {!photo.visible && <span><Badge variant="danger">Hidden</Badge></span>}
-            </ZoomImage>
+            {/* Some old uploads are no longer in storage. */}
+            {missing ? <div className={cn(styles.photo, styles.missing)}>This photo couldn’t be loaded</div> : (
+                <ZoomImage
+                    alt={photo.review_id ? `Photo on a review of ${photo.professor_name}` : "Photo that is not on a review"}
+                    className={cn(styles.photo, !photo.visible && styles.hidden)}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    src={photo.url}
+                    onError={() => setMissing(true)}
+                >
+                    {!photo.visible && <span><Badge variant="danger">Hidden</Badge></span>}
+                </ZoomImage>
+            )}
             <div className={styles.caption}>
-                <DetailsLink dir="auto" id={photo.review_id!} type="review">{photo.professor_name}</DetailsLink>
+                {photo.review_id && <DetailsLink dir="auto" id={photo.review_id} type="review">{photo.professor_name}</DetailsLink>}
+                {!posted && <p>{photo.review_id ? "Review deleted" : "Not on a review"}</p>}
                 <p>{timeAgo(photo.created_at)}</p>
             </div>
-            <div className={styles.actions}>
-                <Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => void decide(!photo.visible)}>{photo.visible ? "Hide photo" : "Make public"}</Button>
-            </div>
+            {posted && (
+                <div className={styles.actions}>
+                    <Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => void decide(!photo.visible)}>{photo.visible ? "Hide photo" : "Make public"}</Button>
+                </div>
+            )}
         </li>
     );
 }

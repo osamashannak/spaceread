@@ -116,7 +116,9 @@ func (s *Server) ListReviewReplies() http.Handler {
 
 func (s *Server) ListReviewAttachments() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		attachments, hasMore, err := s.db.ListReviewAttachments(r.Context(), feedOptions(r))
+		opts := feedOptions(r)
+		opts.AllUploads = r.URL.Query().Get("all_uploads") == "true"
+		attachments, hasMore, err := s.db.ListReviewAttachments(r.Context(), opts)
 		if err != nil {
 			logging.FromContext(r.Context()).Errorf("failed to list photos: %v", err)
 			writeError(w, http.StatusInternalServerError, "failed to list photos")

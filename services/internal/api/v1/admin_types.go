@@ -579,6 +579,7 @@ type AdminReviewAttachmentSummary struct {
 	// Set when the photo is attached to a review.
 	ProfessorName *string `json:"professor_name,omitempty"`
 	ReviewText    *string `json:"review_text,omitempty"`
+	ReviewDeleted bool    `json:"review_deleted"`
 }
 
 type AdminProfessorRequestSummary struct {
