@@ -81,6 +81,25 @@ cd web-client
 .\node_modules\.bin\vite.cmd build
 ```
 
+### Checking a page in a browser
+
+`tools/browser/run.sh` runs a Puppeteer script in a container that already has Chromium, so there is nothing to install each time. It needs Podman or Docker.
+
+```js
+// check.mjs
+import puppeteer from "puppeteer-core";
+
+const browser = await puppeteer.launch({executablePath: process.env.CHROMIUM, args: ["--no-sandbox"]});
+const page = await browser.newPage();
+await page.goto("http://localhost:5173/professor");
+await page.screenshot({path: "professor.png"});
+await browser.close();
+```
+
+```sh
+tools/browser/run.sh check.mjs
+```
+
 ## Backend Workflow
 
 Run backend checks from `services/`:
