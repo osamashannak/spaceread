@@ -28,7 +28,13 @@ env:
   WORKLOAD_IDENTITY_PROVIDER: 'projects/503811163032/locations/global/workloadIdentityPools/github-actions-pool/providers/spaceread'
 
 jobs:
+  test:
+    uses: './.github/workflows/test-services.yml'
+    permissions:
+      contents: 'read'
+
   deploy:
+    needs: 'test'
     runs-on: 'ubuntu-latest'
 
     permissions:
