@@ -11,6 +11,7 @@ on:
       - 'services/internal/api/v1/error_types.go'
       - 'services/internal/api/v1/professor_types.go'
       - 'services/internal/middleware/**'
+      - 'services/migrations/*.go'
       - 'services/pkg/authsession/**'
       - 'services/pkg/authutil/**'
       - 'services/pkg/database/**'
