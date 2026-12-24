@@ -1,0 +1,48 @@
+.trigger {
+  cursor: zoom-in;
+}
+
+.viewer {
+  background: none;
+  border: 0;
+  cursor: zoom-out;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  padding: 24px;
+  width: 100vw;
+
+  &[open] {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+  }
+
+  &::backdrop {
+    background: rgb(10 14 18 / 85%);
+  }
+
+  img {
+    border-radius: 8px;
+    max-height: 100%;
+    max-width: 100%;
+    // GIFs are often tiny.
+    min-width: min(480px, 100%);
+    object-fit: contain;
+  }
+
+  button {
+    align-items: center;
+    background: rgb(10 14 18 / 70%);
+    border-radius: 50%;
+    color: #fff;
+    display: flex;
+    height: 44px;
+    justify-content: center;
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 44px;
+  }
+}

@@ -2,6 +2,7 @@ import type {ReactNode} from "react";
 import {BadgeCheck, GraduationCap, Star, ThumbsDown, ThumbsUp} from "lucide-react";
 import {DetailsLink} from "@/components/details/details_context";
 import {Badge} from "@/components/ui/badge";
+import {ZoomImage} from "@/components/ui/zoom_image";
 import {useAdminData} from "@/layouts/admin_data";
 import type {AdminReview, AdminReviewReport} from "@/lib/admin_api";
 import {count, deviceName, formatNumber, timeAgo} from "@/lib/format";
@@ -45,19 +46,20 @@ export function ReviewFacts({review, children}: { review: AdminReview; children?
 
 export function ReviewMedia({review, small}: { review: Pick<AdminReview, "attachment" | "gif">; small?: boolean }) {
     const {attachment, gif} = review;
-    if (!attachment && !gif) return null;
+    const src = attachment?.url ?? gif;
+    if (!src) return null;
     return (
-        <a className={cn(styles.media, small && styles.small)} href={attachment?.url ?? gif} rel="noreferrer" target="_blank" onClick={event => event.stopPropagation()}>
-            <img
-                alt={attachment ? "Photo on the review" : "GIF on the review"}
-                height={attachment?.height}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                src={attachment?.url ?? gif}
-                width={attachment?.width}
-            />
+        <ZoomImage
+            alt={attachment ? "Photo" : "GIF"}
+            className={cn(styles.media, small && styles.small)}
+            height={attachment?.height}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            src={src}
+            width={attachment?.width}
+        >
             {attachment && !attachment.visible && <span><Badge variant="danger">{small ? "Hidden" : "Photo hidden"}</Badge></span>}
-        </a>
+        </ZoomImage>
     );
 }
 

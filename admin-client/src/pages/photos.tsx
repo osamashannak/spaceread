@@ -4,6 +4,7 @@ import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Empty, ErrorNotice, FilterTabs, ListState, LoadMore, Page} from "@/components/ui/page";
 import {useToast} from "@/components/ui/toast";
+import {ZoomImage} from "@/components/ui/zoom_image";
 import {type AdminReviewAttachmentSummary, listAdminReviewPhotos, setReviewAttachmentVisibility} from "@/lib/admin_api";
 import {announce, useChanges} from "@/lib/changes";
 import {errorMessage, timeAgo} from "@/lib/format";
@@ -60,10 +61,9 @@ function PhotoCard({photo}: { photo: Photo }) {
 
     return (
         <li>
-            <a className={cn(styles.photo, !photo.visible && styles.hidden)} href={photo.url} rel="noreferrer" target="_blank">
-                <img alt={`Photo on a review of ${photo.professor_name}`} loading="lazy" referrerPolicy="no-referrer" src={photo.url}/>
+            <ZoomImage alt={`Photo on a review of ${photo.professor_name}`} className={cn(styles.photo, !photo.visible && styles.hidden)} loading="lazy" referrerPolicy="no-referrer" src={photo.url}>
                 {!photo.visible && <span><Badge variant="danger">Hidden</Badge></span>}
-            </a>
+            </ZoomImage>
             <div className={styles.caption}>
                 <DetailsLink dir="auto" id={photo.review_id!} type="review">{photo.professor_name}</DetailsLink>
                 <p>{timeAgo(photo.created_at)}</p>
