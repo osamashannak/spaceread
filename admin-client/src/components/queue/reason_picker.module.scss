@@ -1,0 +1,33 @@
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  > strong {
+    font-size: 15px;
+  }
+
+  > span {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+}
+
+.reasons .reason {
+  font-weight: 500;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 6px 12px;
+  text-align: start;
+
+  &[aria-current] {
+    background: var(--color-accent-soft);
+    border-color: var(--color-brand);
+    font-weight: 700;
+  }
+}
+
+.cancel {
+  align-self: flex-start;
+}

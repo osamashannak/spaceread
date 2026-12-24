@@ -63,7 +63,7 @@ If any of this doesn't work for you, please open an issue.
 
 ## Check your change
 
-GitHub builds and tests both sites on your pull request. It doesn't run lint or the Go tests, so please run those yourself.
+GitHub builds and tests both sites on your pull request, and runs the Go tests if you changed something in `services/`. It doesn't run lint, so please run that yourself. Running the rest first saves you from waiting for GitHub.
 
 **Public site**, in `web-client/`:
 
@@ -113,7 +113,7 @@ go run ./cmd/migrate up
 ## Send a pull request
 
 - Keep it to one change, and match the style of the code around it.
-- Start the title with a verb and say what changes for people, like "Search inside files on the fast review page".
+- Start the title with a verb and say what changes for people, like "Search inside files while reviewing them".
 - Explain what you changed and how you tested it. Add screenshots if it looks different.
 - Check it on a phone-sized screen too, and make sure pages still work when a server is slow or fails.
 - Say so if it needs a database change or a new setting.

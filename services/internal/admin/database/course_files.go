@@ -21,7 +21,7 @@ type ListCourseFileOptions struct {
 	NeedsAttention       bool
 	Visible              *bool
 	Reviewed             *bool
-	ScanStatus           string
+	ScanStatus           string // a scan result, or "blocked" for files the scan stopped that still need attention
 	HasSession           string
 	HasUser              string
 	Search               string
@@ -559,7 +559,9 @@ func buildCourseFileIDsQuery(opts ListCourseFileOptions) (string, []any) {
 	if opts.Reviewed != nil {
 		add(fmt.Sprintf("cf.reviewed = %s", nextArg(*opts.Reviewed)))
 	}
-	if opts.ScanStatus != "" && opts.ScanStatus != "any" {
+	if opts.ScanStatus == "blocked" {
+		add(blockedCourseFileSQL)
+	} else if opts.ScanStatus != "" && opts.ScanStatus != "any" {
 		add(fmt.Sprintf("cf.scan_status = %s", nextArg(opts.ScanStatus)))
 	}
 	switch opts.HasSession {

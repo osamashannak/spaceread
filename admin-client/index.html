@@ -4,7 +4,19 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
   <meta name="robots" content="noindex,nofollow"/>
-  <meta name="theme-color" content="#f8fafc"/>
+  <meta name="theme-color" content="#ffffff"/>
+  <!-- Picks light or dark before anything is drawn. See src/lib/theme.ts. -->
+  <script>
+    (function () {
+      var theme;
+      try { theme = localStorage.getItem("theme"); } catch (e) {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg"/>
   <title>SpaceRead Admin</title>
 </head>
 <body>

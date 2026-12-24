@@ -1,0 +1,22 @@
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  li {
+    border-left: 3px solid var(--color-border-medium);
+    padding-left: 12px;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  span,
+  p {
+    color: var(--color-text-muted);
+    display: block;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}

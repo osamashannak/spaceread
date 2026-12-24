@@ -1,0 +1,154 @@
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.group {
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+
+  &[data-selected] {
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 1px var(--color-brand);
+  }
+
+  @media (max-width: 700px) {
+    padding: 16px;
+  }
+}
+
+.head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+
+  h2 {
+    flex: 1;
+    font-size: 16px;
+    font-weight: 700;
+    min-width: 180px;
+  }
+
+  > span {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+}
+
+.signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quote {
+  border-left: 3px solid var(--color-border-medium);
+  padding-left: 14px;
+}
+
+.rows li {
+  border-top: 1px solid var(--color-border);
+}
+
+.vote {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  min-height: 44px;
+  padding: 6px 0;
+
+  > span {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  > .kind {
+    font-weight: 700;
+    min-width: 84px;
+  }
+
+  > .muted {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+
+  > time {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    margin-left: auto;
+  }
+}
+
+.review {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+
+  > input {
+    accent-color: var(--color-action);
+    cursor: pointer;
+    flex: none;
+    height: 18px;
+    margin-top: 2px;
+    width: 18px;
+  }
+
+  > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &[data-hiding] p {
+    color: var(--color-text-muted);
+  }
+}
+
+.line {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 4px 12px;
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.all {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 500;
+  gap: 10px;
+}
+
+.toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+
+  p {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+}

@@ -790,6 +790,10 @@ func (db *AdminDB) listReviewSummaries(ctx context.Context, where string, args .
 }
 
 func (db *AdminDB) listReplySummaries(ctx context.Context, where string, args ...any) ([]v1.AdminReviewReplySummary, error) {
+	return db.pageReplySummaries(ctx, where, entityActivityLimit, 0, args...)
+}
+
+func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, offset int, args ...any) ([]v1.AdminReviewReplySummary, error) {
 	rows, err := db.db.Pool.Query(ctx, fmt.Sprintf(`
 		SELECT
 			rr.id,
@@ -807,7 +811,9 @@ func (db *AdminDB) listReplySummaries(ctx context.Context, where string, args ..
 			rr.like_count,
 			rr.session_id,
 			rr.user_id,
-			s.ip_address::text
+			s.ip_address::text,
+			rr.gif,
+			left(r.content, 300)
 		FROM professor.review_reply rr
 		JOIN professor.review r ON r.id = rr.review_id
 		LEFT JOIN professor.professor p ON p.email = r.professor_email
@@ -819,8 +825,8 @@ func (db *AdminDB) listReplySummaries(ctx context.Context, where string, args ..
 			ON mentioned.review_id = rr.review_id AND mentioned.session_id = mention_reply.session_id
 		LEFT JOIN account.session s ON s.id = rr.session_id
 		WHERE %s
-		ORDER BY rr.created_at DESC
-		LIMIT %d`, where, entityActivityLimit), args...)
+		ORDER BY rr.created_at DESC, rr.id DESC
+		LIMIT %d OFFSET %d`, where, limit, offset), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -846,6 +852,8 @@ func (db *AdminDB) listReplySummaries(ctx context.Context, where string, args ..
 			&reply.SessionID,
 			&reply.UserID,
 			&reply.IPAddress,
+			&reply.Gif,
+			&reply.ReviewText,
 		); err != nil {
 			return nil, err
 		}
@@ -1075,6 +1083,10 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 }
 
 func (db *AdminDB) listAttachmentSummaries(ctx context.Context, where string, args ...any) ([]v1.AdminReviewAttachmentSummary, error) {
+	return db.pageAttachmentSummaries(ctx, where, entityActivityLimit, 0, args...)
+}
+
+func (db *AdminDB) pageAttachmentSummaries(ctx context.Context, where string, limit, offset int, args ...any) ([]v1.AdminReviewAttachmentSummary, error) {
 	rows, err := db.db.Pool.Query(ctx, fmt.Sprintf(`
 		SELECT
 			a.id,
@@ -1087,12 +1099,15 @@ func (db *AdminDB) listAttachmentSummaries(ctx context.Context, where string, ar
 			a.reviewed,
 			a.blob_name,
 			a.ip_address::text,
-			a.created_at
+			a.created_at,
+			CASE WHEN rv.id IS NOT NULL THEN COALESCE(p.name, rv.professor_email) END,
+			left(rv.content, 300)
 		FROM professor.review_attachment a
 		LEFT JOIN professor.review rv ON rv.attachment = a.id
+		LEFT JOIN professor.professor p ON p.email = rv.professor_email
 		WHERE %s
-		ORDER BY a.created_at DESC
-		LIMIT %d`, where, entityActivityLimit), args...)
+		ORDER BY a.created_at DESC, a.id DESC
+		LIMIT %d OFFSET %d`, where, limit, offset), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1113,6 +1128,8 @@ func (db *AdminDB) listAttachmentSummaries(ctx context.Context, where string, ar
 			&attachment.BlobName,
 			&attachment.IPAddress,
 			&attachment.CreatedAt,
+			&attachment.ProfessorName,
+			&attachment.ReviewText,
 		); err != nil {
 			return nil, err
 		}

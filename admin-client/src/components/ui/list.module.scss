@@ -1,0 +1,157 @@
+// Rows of a list page. The whole row opens the details panel.
+.list {
+  border-top: 1px solid var(--color-border);
+}
+
+.item {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: 14px;
+  padding: 16px 4px;
+
+  > input[type="checkbox"] {
+    flex: none;
+    margin-top: 2px;
+  }
+
+  &[data-selected] {
+    background: var(--color-accent-soft);
+  }
+}
+
+.main {
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+
+  time,
+  .when {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+}
+
+.title {
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  user-select: text;
+  -webkit-user-select: text;
+
+  .main:hover & {
+    color: var(--color-link);
+    text-decoration: underline;
+  }
+}
+
+.meta {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 4px 14px;
+}
+
+.quote {
+  border-left: 3px solid var(--color-border-medium);
+  color: var(--color-text-muted);
+  padding-left: 12px;
+}
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+
+  th {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 12px;
+    text-align: left;
+  }
+
+  td {
+    border-top: 1px solid var(--color-border);
+    padding: 12px;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 4px;
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-surface-subtle);
+    }
+  }
+
+  small {
+    color: var(--color-text-muted);
+    display: block;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 700px) {
+    .optional {
+      display: none;
+    }
+  }
+}
+
+.bar {
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--radius);
+  bottom: 16px;
+  box-shadow: var(--shadow-popup);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 10px 10px 10px 18px;
+  position: sticky;
+  z-index: 3;
+
+  > strong {
+    flex: 1;
+  }
+}
+
+.checkbox {
+  accent-color: var(--color-action);
+  cursor: pointer;
+  height: 18px;
+  width: 18px;
+}
+
+.total {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  margin-bottom: 10px;
+}

@@ -1,0 +1,123 @@
+.dialog {
+  background: var(--color-surface);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--shadow-popup);
+  color: inherit;
+  margin: 12vh auto auto;
+  max-height: 72dvh;
+  max-width: min(640px, calc(100vw - 24px));
+  overflow: hidden;
+  padding: 0;
+  width: 100%;
+
+  &::backdrop {
+    background: var(--color-overlay);
+  }
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  @media (max-width: 700px) {
+    margin-top: 12px;
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+.input {
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-faint);
+  display: flex;
+  flex: none;
+  gap: 12px;
+  padding: 0 20px;
+
+  input {
+    background: none;
+    border: 0;
+    color: var(--color-text);
+    flex: 1;
+    font-size: 17px;
+    font-weight: 500;
+    min-height: 60px;
+    min-width: 0;
+    outline: none;
+
+    &::placeholder {
+      color: var(--color-text-faint);
+      font-weight: 400;
+    }
+
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+}
+
+.results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+
+  h3 {
+    color: var(--color-text-faint);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 10px 12px 4px;
+  }
+}
+
+.result {
+  align-items: center;
+  border-radius: 10px;
+  display: flex;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  text-align: left;
+  width: 100%;
+
+  svg {
+    color: var(--color-text-faint);
+    flex: none;
+  }
+
+  &[aria-selected="true"] {
+    background: var(--color-accent-soft);
+
+    svg {
+      color: var(--color-link);
+    }
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+
+  strong,
+  span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    font-weight: 700;
+  }
+
+  span {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+}
+
+.message {
+  color: var(--color-text-muted);
+  padding: 20px 12px;
+  text-align: center;
+}

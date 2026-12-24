@@ -85,10 +85,3 @@ type AdminCatalogCourseUpdateRequest struct {
 type AdminCatalogCourseResponse struct {
 	Course AdminCatalogCourse `json:"course"`
 }
-
-// AdminQueueCounts match the default queue of each admin page, for sidebar badges.
-type AdminQueueCounts struct {
-	Reviews           int64 `json:"reviews"`
-	CourseFiles       int64 `json:"course_files"`
-	ProfessorRequests int64 `json:"professor_requests"`
-}

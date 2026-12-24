@@ -1,496 +1,246 @@
 import {type ReactNode, useEffect, useMemo, useState} from "react";
-import {ArrowDownRight, ArrowUpRight, LoaderCircle, Minus, RefreshCw} from "lucide-react";
-import {Button} from "@/components/ui/button";
 import {LineChart, type LineSeries} from "@/components/admin/line_chart";
-import {cn} from "@/lib/utils";
-import {
-    type AdminStatsBucket,
-    type AdminStatsCounts,
-    type AdminStatsPoint,
-    type AdminStatsRangeKey,
-    type AdminStatsResponse,
-    getAdminStats,
-} from "@/lib/admin_api";
+import {DetailsLink} from "@/components/details/details_context";
+import {Button} from "@/components/ui/button";
+import {listStyles} from "@/components/ui/list";
+import {Empty, FilterTabs, Loading, Page} from "@/components/ui/page";
+import {Select} from "@/components/ui/select";
+import {type AdminStatsBucket, type AdminStatsCounts, type AdminStatsPoint, type AdminStatsRangeKey, type AdminStatsResponse, getAdminStats} from "@/lib/admin_api";
+import {errorMessage, formatNumber} from "@/lib/format";
 import {useUrlFilters} from "@/lib/url_state";
+import {cn} from "@/lib/utils";
 import styles from "./statistics.module.scss";
 
-const rangeOptions: { key: AdminStatsRangeKey; label: string; previous: string }[] = [
-    {key: "7d", label: "7 days", previous: "previous 7 days"},
-    {key: "30d", label: "30 days", previous: "previous 30 days"},
-    {key: "90d", label: "90 days", previous: "previous 90 days"},
-    {key: "12m", label: "12 months", previous: "previous 12 months"},
-    {key: "all", label: "All time", previous: ""},
+const ranges: { value: AdminStatsRangeKey; label: string; before: string }[] = [
+    {value: "7d", label: "7 days", before: "in the 7 days before"},
+    {value: "30d", label: "30 days", before: "in the 30 days before"},
+    {value: "90d", label: "90 days", before: "in the 90 days before"},
+    {value: "12m", label: "12 months", before: "in the year before"},
+    {value: "all", label: "All time", before: ""},
 ];
+const buckets = [{value: "day", label: "By day"}, {value: "week", label: "By week"}, {value: "month", label: "By month"}] as const;
+const defaults = {range: "30d", bucket: ""};
 
-const bucketOptions: { key: AdminStatsBucket; label: string }[] = [
-    {key: "day", label: "Daily"},
-    {key: "week", label: "Weekly"},
-    {key: "month", label: "Monthly"},
-];
-
-const series = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
-
-const actionLabels: Record<string, string> = {
-    approve: "Approved",
-    reject: "Rejected",
-    hide: "Hidden",
-    restore: "Restored",
-    dismiss: "Dismissed",
-    resolve: "Resolved",
-    mark_duplicate: "Marked duplicate",
-    delete: "Deleted",
-    note: "Note added",
-};
-
-const numberFormat = new Intl.NumberFormat("en-US");
-const formatNumber = (value: number) => numberFormat.format(Math.round(value));
+const [first, second, third, fourth] = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
 const formatPercent = (value: number) => `${value.toFixed(value >= 10 || value === 0 ? 0 : 1)}%`;
 
-const defaultView = {range: "30d", bucket: ""};
-
 export function StatisticsPage() {
-    const [view, setView] = useUrlFilters(defaultView);
+    const [view, setView] = useUrlFilters(defaults);
     const range = view.range as AdminStatsRangeKey;
     const bucket = (view.bucket || undefined) as AdminStatsBucket | undefined;
     const [data, setData] = useState<AdminStatsResponse | null>(null);
-    const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
-    const [reloadKey, setReloadKey] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [version, setVersion] = useState(0);
 
     useEffect(() => {
         const controller = new AbortController();
-        setLoadState("loading");
+        setLoading(true);
+        setError("");
         getAdminStats(controller.signal, {range, bucket})
-            .then(response => {
-                setData(response);
-                setLoadState("ready");
+            .then(setData)
+            .catch((err: unknown) => {
+                if (!controller.signal.aborted) setError(errorMessage(err, "Check your connection and try again."));
             })
-            .catch(() => {
-                if (!controller.signal.aborted) setLoadState("error");
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
             });
         return () => controller.abort();
-    }, [range, bucket, reloadKey]);
-
-    const activeBucket = data?.range.bucket ?? bucket ?? "day";
-    const rangeOption = rangeOptions.find(option => option.key === range) ?? rangeOptions[1];
-
-    const axis = useMemo(() => {
-        const points = data?.series ?? [];
-        return {
-            labels: points.map(point => axisLabel(point.start, activeBucket)),
-            tooltips: points.map(point => periodLabel(point.start, activeBucket)),
-        };
-    }, [data, activeBucket]);
-
-    function pick(label: string, color: string, value: (point: AdminStatsPoint) => number | null): LineSeries {
-        return {key: label, label, color, values: (data?.series ?? []).map(value)};
-    }
-
-    function ratio(numerator: keyof AdminStatsCounts, denominator: keyof AdminStatsCounts) {
-        return (point: AdminStatsPoint) => (point[denominator] > 0 ? (point[numerator] / point[denominator]) * 100 : null);
-    }
-
-    const current = data?.current;
-    const previous = data?.previous;
+    }, [bucket, range, version]);
 
     return (
-        <div className={styles.page}>
-            <section className={styles.intro}>
-                <div>
-                    <p className={styles.eyebrow}>Insights</p>
-                    <h1 className={styles.title}>Statistics</h1>
-                    <p className={styles.description}>
-                        Activity and moderation over time, in UAE time (GMT+4).
-                    </p>
-                </div>
-                <Button
-                    disabled={loadState === "loading"}
-                    type="button"
-                    variant="outline"
-                    onClick={() => setReloadKey(key => key + 1)}
-                >
-                    <RefreshCw size={16}/>
-                    Refresh
-                </Button>
-            </section>
-
-            <div className={styles.filters}>
-                <Segmented
-                    label="Time range"
-                    value={range}
-                    options={rangeOptions}
-                    onChange={key => setView({range: key, bucket: ""})}
-                />
-                <Segmented
-                    label="Group by"
-                    value={activeBucket}
-                    options={bucketOptions}
-                    onChange={key => setView({...view, bucket: key})}
-                />
-                {loadState === "loading" && data && <LoaderCircle className={styles.spin} size={16} aria-label="Updating"/>}
-            </div>
-
-            {loadState === "loading" && !data && (
-                <div className={styles.stateNotice}>
-                    <LoaderCircle className={styles.spin} size={18}/>
-                    <strong>Loading statistics</strong>
+        <Page
+            actions={<Select aria-label="Group by" options={buckets} value={data?.range.bucket ?? bucket ?? "day"} onValue={value => setView({...view, bucket: value})}/>}
+            description="Days start at midnight in the UAE. Today is still being counted."
+            title="Statistics"
+        >
+            <FilterTabs label="Period" tabs={ranges} value={range} onValue={value => setView({range: value, bucket: ""})}/>
+            {error && <Empty alert actions={<Button type="button" variant="outline" onClick={() => setVersion(current => current + 1)}>Try again</Button>} title="The statistics could not be loaded">{error}</Empty>}
+            {!data && loading && <Loading/>}
+            {data && !error && (
+                <div className={cn(styles.content, loading && styles.updating)}>
+                    <Statistics before={ranges.find(option => option.value === data.range.key)?.before ?? ""} data={data}/>
                 </div>
             )}
+        </Page>
+    );
+}
 
-            {loadState === "error" && (
-                <div className={styles.stateNotice}>
-                    <strong>Statistics could not be loaded</strong>
-                    <Button type="button" variant="outline" onClick={() => setReloadKey(key => key + 1)}>Retry</Button>
+function Statistics({data, before}: { data: AdminStatsResponse; before: string }) {
+    const {current, previous, totals, turnaround, range: {bucket}} = data;
+    const axis = useMemo(() => ({
+        labels: data.series.map(point => axisLabel(point.start, bucket)),
+        tooltipLabels: data.series.map(point => periodLabel(point.start, bucket)),
+    }), [bucket, data.series]);
+
+    const line = (label: string, color: string, value: (point: AdminStatsPoint) => number | null): LineSeries => ({key: label, label, color, values: data.series.map(value)});
+    const share = (part: keyof AdminStatsCounts) => (point: AdminStatsPoint) => point.reviews > 0 ? (point[part] / point.reviews) * 100 : null;
+    const shareOf = (part: number) => current.reviews ? formatPercent((part / current.reviews) * 100) : "–";
+    const total = (label: string, key: keyof AdminStatsCounts) => <Figure before={previous && before ? `${formatNumber(previous[key])} ${before}` : undefined} label={label} value={formatNumber(current[key])}/>;
+
+    return (
+        <>
+            <Section title="What students sent">
+                <div className={styles.figures}>
+                    {total("Reviews", "reviews")}
+                    {total("Replies", "replies")}
+                    {total("Votes on reviews", "ratings")}
+                    {total("Files", "course_files")}
+                    {total("Professor requests", "professor_requests")}
+                    {total("People who took part", "active_contributors")}
                 </div>
-            )}
+                <LineChart
+                    {...axis}
+                    series={[
+                        line("Reviews", first, point => point.reviews),
+                        line("Replies", second, point => point.replies),
+                        line("Files", third, point => point.course_files),
+                        line("Professor requests", fourth, point => point.professor_requests),
+                    ]}
+                    title="Sent by students"
+                />
+                <div className={styles.pair}>
+                    <LineChart {...axis} description="Anyone who sent a review, reply, vote, file or request." series={[line("People", first, point => point.active_contributors)]} title="People who took part"/>
+                    <LineChart {...axis} series={[line("Likes", first, point => point.helpful_ratings), line("Dislikes", second, point => point.ratings - point.helpful_ratings)]} title="Votes on reviews"/>
+                </div>
+            </Section>
 
-            {data && current && (
-                <div className={cn(styles.content, loadState === "loading" && styles.refetching)}>
-                    <section className={styles.kpis} aria-label="Selected period summary">
-                        <Kpi label="Reviews written" value={current.reviews} previous={previous?.reviews} compare={rangeOption.previous}/>
-                        <Kpi label="Active contributors" value={current.active_contributors} previous={previous?.active_contributors} compare={rangeOption.previous}/>
-                        <Kpi label="Review votes" value={current.ratings} previous={previous?.ratings} compare={rangeOption.previous}/>
-                        <Kpi label="Replies" value={current.replies} previous={previous?.replies} compare={rangeOption.previous}/>
-                        <Kpi label="Course files uploaded" value={current.course_files} previous={previous?.course_files} compare={rangeOption.previous}/>
-                        <Kpi label="Professor requests" value={current.professor_requests} previous={previous?.professor_requests} compare={rangeOption.previous}/>
-                        <Kpi label="Reports received" value={current.reports} previous={previous?.reports} compare={rangeOption.previous}/>
-                        <Kpi label="New accounts" value={current.signups} previous={previous?.signups} compare={rangeOption.previous}/>
-                    </section>
-
-                    <SectionHeading title="Activity"/>
-                    <div className={styles.chartGrid}>
-                        <LineChart
-                            className={styles.wide}
-                            title="New contributions"
-                            description="Everything students submitted, per period."
-                            labels={axis.labels}
-                            tooltipLabels={axis.tooltips}
-                            series={[
-                                pick("Reviews", series[0], p => p.reviews),
-                                pick("Replies", series[1], p => p.replies),
-                                pick("Course files", series[2], p => p.course_files),
-                                pick("Professor requests", series[3], p => p.professor_requests),
-                            ]}
-                        />
-                        <LineChart
-                            title="Active contributors"
-                            description="Distinct browsers that wrote a review, vote, reply, file or request."
-                            labels={axis.labels}
-                            tooltipLabels={axis.tooltips}
-                            series={[pick("Contributors", series[0], p => p.active_contributors)]}
-                        />
-                        <LineChart
-                            title="Review votes"
-                            description="Helpful and not helpful votes on reviews."
-                            labels={axis.labels}
-                            tooltipLabels={axis.tooltips}
-                            series={[
-                                pick("Helpful", series[0], p => p.helpful_ratings),
-                                pick("Not helpful", series[1], p => p.ratings - p.helpful_ratings),
-                            ]}
-                        />
-                    </div>
-
-                    <SectionHeading title="Review quality"/>
-                    <div className={styles.kpis}>
-                        <Stat label="Average score" value={current.reviews ? (current.review_score_sum / current.reviews).toFixed(2) : "—"} hint="out of 5"/>
-                        <Stat label="Recommended" value={current.reviews ? formatPercent((current.positive_reviews / current.reviews) * 100) : "—"} hint="of reviews in range"/>
-                        <Stat label="Student verified" value={current.reviews ? formatPercent((current.verified_reviews / current.reviews) * 100) : "—"} hint="of reviews in range"/>
-                        <Stat label="Deleted by author" value={formatNumber(current.deleted_reviews)} hint="of reviews in range"/>
-                    </div>
-                    <div className={styles.chartGrid}>
-                        <LineChart
-                            className={styles.wide}
-                            title="Review mix"
-                            description="Share of each period's reviews. Hidden means currently hidden by moderation."
-                            labels={axis.labels}
-                            tooltipLabels={axis.tooltips}
-                            maxValue={100}
-                            formatAxis={value => `${value}%`}
-                            formatValue={formatPercent}
-                            series={[
-                                pick("Recommended", series[0], ratio("positive_reviews", "reviews")),
-                                pick("Student verified", series[1], ratio("verified_reviews", "reviews")),
-                                pick("Hidden by moderation", series[2], ratio("hidden_reviews", "reviews")),
-                            ]}
-                        />
-                    </div>
-
-                    <SectionHeading title="Moderation"/>
-                    <div className={styles.chartGrid}>
-                        <LineChart
-                            className={styles.wide}
-                            title="Moderation workload"
-                            description="Reports coming in against reports resolved, plus all moderator decisions."
-                            labels={axis.labels}
-                            tooltipLabels={axis.tooltips}
-                            series={[
-                                pick("Reports received", series[0], p => p.reports),
-                                pick("Reports resolved", series[1], p => p.reports_resolved),
-                                pick("Moderator actions", series[2], p => p.moderation_actions),
-                            ]}
-                        />
-                    </div>
-                    <div className={styles.panelGrid}>
-                        <Panel title="Queue right now" description="Items waiting for a moderator.">
-                            <dl className={styles.facts}>
-                                <Fact label="Unreviewed reviews" value={formatNumber(data.backlog.unreviewed_reviews)} hint={`${formatNumber(data.backlog.unreviewed_recent_reviews)} from the last 30 days`}/>
-                                <Fact label="Unreviewed replies" value={formatNumber(data.backlog.unreviewed_replies)}/>
-                                <Fact label="Unreviewed course files" value={formatNumber(data.backlog.unreviewed_course_files)}/>
-                                <Fact label="Open reports" value={formatNumber(data.backlog.open_reports)}/>
-                                <Fact label="Pending professor requests" value={formatNumber(data.backlog.pending_professor_requests)}/>
-                            </dl>
-                        </Panel>
-                        <Panel title="Time to decision" description="Median time from submission to a moderator decision, for decisions made in this range.">
-                            <dl className={styles.facts}>
-                                <Fact label="Reviews" value={formatHours(data.turnaround.reviews_hours)}/>
-                                <Fact label="Course files" value={formatHours(data.turnaround.course_files_hours)}/>
-                                <Fact label="Reports" value={formatHours(data.turnaround.reports_hours)}/>
-                                <Fact label="Professor requests" value={formatHours(data.turnaround.professor_requests_hours)}/>
-                            </dl>
-                        </Panel>
-                        <Panel title="Moderator actions" description="Decisions logged in this range, by type.">
-                            <BarList
-                                items={data.moderation_actions.map(item => ({label: actionLabels[item.key] ?? item.key, value: item.count}))}
-                                empty="No moderator actions in this range."
-                            />
-                        </Panel>
-                    </div>
-
-                    <SectionHeading title="Where reviews go"/>
-                    <div className={styles.splitGrid}>
-                        <Panel title="Reviews by university" description="Reviews written in this range, top 8.">
-                            <BarList
-                                items={data.reviews_by_university.map(item => ({label: item.key, value: item.count}))}
-                                empty="No reviews in this range."
-                            />
-                        </Panel>
-                        <Panel title="Most reviewed professors" description="Reviews written in this range.">
-                            {data.top_professors.length === 0 ? (
-                                <p className={styles.empty}>No reviews in this range.</p>
-                            ) : (
-                                <table className={styles.table}>
-                                    <thead>
-                                        <tr>
-                                            <th>Professor</th>
-                                            <th>University</th>
-                                            <th>Reviews</th>
+            <Section title="Reviews">
+                <div className={styles.figures}>
+                    <Figure label="Average rating" value={current.reviews ? (current.review_score_sum / current.reviews).toFixed(1) : "–"}/>
+                    <Figure label="Recommend the professor" value={shareOf(current.positive_reviews)}/>
+                    <Figure label="From verified students" value={shareOf(current.verified_reviews)}/>
+                    <Figure label="Hidden now" value={shareOf(current.hidden_reviews)}/>
+                    <Figure label="Deleted by the student" value={formatNumber(current.deleted_reviews)}/>
+                </div>
+                <LineChart
+                    {...axis}
+                    formatAxis={value => `${value}%`}
+                    formatValue={formatPercent}
+                    maxValue={100}
+                    series={[line("Recommend", first, share("positive_reviews")), line("Verified student", second, share("verified_reviews")), line("Hidden now", third, share("hidden_reviews"))]}
+                    title="Share of reviews"
+                />
+                <div className={styles.pair}>
+                    <Panel title="Most reviewed professors">
+                        {data.top_professors.length === 0 ? <p className={styles.none}>No reviews in this period.</p> : (
+                            <table className={listStyles.table}>
+                                <tbody>
+                                    {data.top_professors.map(professor => (
+                                        <tr key={professor.email}>
+                                            <td><DetailsLink dir="auto" id={professor.email} type="professor">{professor.name}</DetailsLink><small>{professor.university}</small></td>
+                                            <td className={listStyles.number}>{formatNumber(professor.reviews)}</td>
                                         </tr>
-                                    </thead>
-                                    <tbody>
-                                        {data.top_professors.map(professor => (
-                                            <tr key={professor.email}>
-                                                <td>
-                                                    <strong>{professor.name}</strong>
-                                                    <span>{professor.email}</span>
-                                                </td>
-                                                <td>{professor.university}</td>
-                                                <td>{formatNumber(professor.reviews)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            )}
-                        </Panel>
-                    </div>
-
-                    <SectionHeading title="Traffic" note="Views and downloads are recorded per day from migration 000020 onward."/>
-                    <section className={styles.kpis}>
-                        <Kpi label="Professor page views" value={current.professor_views} previous={previous?.professor_views} compare={rangeOption.previous}/>
-                        <Kpi label="Course page views" value={current.course_views} previous={previous?.course_views} compare={rangeOption.previous}/>
-                        <Kpi label="File downloads" value={current.file_downloads} previous={previous?.file_downloads} compare={rangeOption.previous}/>
-                        <Kpi label="New visitor sessions" value={current.sessions} previous={previous?.sessions} compare={rangeOption.previous}/>
-                    </section>
-                    <div className={styles.chartGrid}>
-                        <LineChart
-                            className={styles.wide}
-                            title="Page views and downloads"
-                            description="Professor and course page views, and course file downloads."
-                            labels={axis.labels}
-                            tooltipLabels={axis.tooltips}
-                            series={[
-                                pick("Professor views", series[0], p => p.professor_views),
-                                pick("Course views", series[1], p => p.course_views),
-                                pick("File downloads", series[2], p => p.file_downloads),
-                            ]}
-                        />
-                        <LineChart
-                            className={styles.wide}
-                            title="New visitor sessions"
-                            description="New browser sessions. Session dates stopped being recorded in Aug 2025 and resume once migration 000019 is deployed."
-                            labels={axis.labels}
-                            tooltipLabels={axis.tooltips}
-                            series={[pick("Sessions", series[0], p => p.sessions)]}
-                        />
-                    </div>
-
-                    <SectionHeading title="All time" note="Includes views and downloads from before daily tracking started."/>
-                    <section className={styles.kpis}>
-                        <Stat label="Live reviews" value={formatNumber(data.totals.reviews)}/>
-                        <Stat label="Professors" value={formatNumber(data.totals.professors)}/>
-                        <Stat label="Courses" value={formatNumber(data.totals.courses)}/>
-                        <Stat label="Course files" value={formatNumber(data.totals.course_files)}/>
-                        <Stat label="Review votes" value={formatNumber(data.totals.ratings)}/>
-                        <Stat label="Accounts" value={formatNumber(data.totals.users)}/>
-                        <Stat label="Professor page views" value={formatNumber(data.totals.professor_views)}/>
-                        <Stat label="Course page views" value={formatNumber(data.totals.course_views)}/>
-                        <Stat label="File downloads" value={formatNumber(data.totals.file_downloads)}/>
-                    </section>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </Panel>
+                    <Panel title="Universities with the most reviews">
+                        <Bars items={data.reviews_by_university.map(item => ({label: item.key, value: item.count}))}/>
+                    </Panel>
                 </div>
-            )}
-        </div>
+            </Section>
+
+            <Section title="Decisions">
+                <div className={styles.figures}>
+                    <Figure label="Usual wait, reports" value={formatHours(turnaround.reports_hours)}/>
+                    <Figure label="Usual wait, files" value={formatHours(turnaround.course_files_hours)}/>
+                    <Figure label="Usual wait, professor requests" value={formatHours(turnaround.professor_requests_hours)}/>
+                </div>
+                <LineChart
+                    {...axis}
+                    series={[line("Reports received", first, point => point.reports), line("Reports closed", second, point => point.reports_resolved), line("Decisions made", third, point => point.moderation_actions)]}
+                    title="Reports and decisions"
+                />
+            </Section>
+
+            <Section title="Visitors">
+                <div className={styles.figures}>
+                    {total("New visitors", "sessions")}
+                    {total("New accounts", "signups")}
+                    {total("Professor page views", "professor_views")}
+                    {total("Course page views", "course_views")}
+                    {total("File downloads", "file_downloads")}
+                </div>
+                <div className={styles.pair}>
+                    <LineChart
+                        {...axis}
+                        description="Counted by day since November 2026."
+                        series={[line("Professor pages", first, point => point.professor_views), line("Course pages", second, point => point.course_views), line("File downloads", third, point => point.file_downloads)]}
+                        title="Views and downloads"
+                    />
+                    <LineChart {...axis} description="Not recorded between August 2025 and November 2026." series={[line("New visitors", first, point => point.sessions)]} title="New visitors"/>
+                </div>
+            </Section>
+
+            <Section title="SpaceRead in total">
+                <div className={styles.figures}>
+                    <Figure label="Public reviews" value={formatNumber(totals.reviews)}/>
+                    <Figure label="Professors" value={formatNumber(totals.professors)}/>
+                    <Figure label="Courses" value={formatNumber(totals.courses)}/>
+                    <Figure label="Files" value={formatNumber(totals.course_files)}/>
+                    <Figure label="Votes" value={formatNumber(totals.ratings)}/>
+                    <Figure label="Accounts" value={formatNumber(totals.users)}/>
+                    <Figure label="Page views" value={formatNumber(totals.professor_views + totals.course_views)}/>
+                    <Figure label="File downloads" value={formatNumber(totals.file_downloads)}/>
+                </div>
+            </Section>
+        </>
     );
 }
 
-function Segmented<T extends string>({label, value, options, onChange}: {
-    label: string;
-    value: T;
-    options: { key: T; label: string }[];
-    onChange: (value: T) => void;
-}) {
-    return (
-        <div className={styles.segmented} role="radiogroup" aria-label={label}>
-            {options.map(option => (
-                <button
-                    key={option.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={option.key === value}
-                    className={cn(styles.segment, option.key === value && styles.segmentActive)}
-                    onClick={() => onChange(option.key)}
-                >
-                    {option.label}
-                </button>
-            ))}
-        </div>
-    );
+function Section({title, children}: { title: string; children: ReactNode }) {
+    return <section className={styles.section}><h2>{title}</h2>{children}</section>;
 }
 
-function Kpi({label, value, previous, compare}: { label: string; value: number; previous?: number; compare: string }) {
-    const delta = previous === undefined ? null : changeOf(value, previous);
-    return (
-        <div className={styles.kpi}>
-            <p className={styles.kpiLabel}>{label}</p>
-            <p className={styles.kpiValue}>{formatNumber(value)}</p>
-            {delta && (
-                <p className={styles.kpiDelta} title={`${formatNumber(previous ?? 0)} in the ${compare}`}>
-                    {delta.direction === "up" && <ArrowUpRight size={14} aria-hidden/>}
-                    {delta.direction === "down" && <ArrowDownRight size={14} aria-hidden/>}
-                    {delta.direction === "flat" && <Minus size={14} aria-hidden/>}
-                    <strong>{delta.text}</strong>
-                    <span>vs {compare}</span>
-                </p>
-            )}
-        </div>
-    );
+function Panel({title, children}: { title: string; children: ReactNode }) {
+    return <section className={styles.panel}><h3>{title}</h3>{children}</section>;
 }
 
-function Stat({label, value, hint}: { label: string; value: string; hint?: string }) {
-    return (
-        <div className={styles.kpi}>
-            <p className={styles.kpiLabel}>{label}</p>
-            <p className={styles.kpiValue}>{value}</p>
-            {hint && <p className={styles.kpiHint}>{hint}</p>}
-        </div>
-    );
+function Figure({label, value, before}: { label: string; value: string; before?: string }) {
+    return <div className={styles.figure}><span>{label}</span><strong>{value}</strong>{before && <small>{before}</small>}</div>;
 }
 
-function SectionHeading({title, note}: { title: string; note?: string }) {
+function Bars({items}: { items: { label: string; value: number }[] }) {
+    if (items.length === 0) return <p className={styles.none}>No reviews in this period.</p>;
+    const max = Math.max(...items.map(item => item.value));
     return (
-        <div className={styles.sectionHeading}>
-            <h2>{title}</h2>
-            {note && <p>{note}</p>}
-        </div>
-    );
-}
-
-function Panel({title, description, className, children}: {
-    title: string;
-    description?: string;
-    className?: string;
-    children: ReactNode;
-}) {
-    return (
-        <section className={cn(styles.panel, className)}>
-            <h3>{title}</h3>
-            {description && <p className={styles.panelDescription}>{description}</p>}
-            {children}
-        </section>
-    );
-}
-
-function Fact({label, value, hint}: { label: string; value: string; hint?: string }) {
-    return (
-        <div className={styles.fact}>
-            <dt>
-                {label}
-                {hint && <span>{hint}</span>}
-            </dt>
-            <dd>{value}</dd>
-        </div>
-    );
-}
-
-function BarList({items, empty}: { items: { label: string; value: number }[]; empty: string }) {
-    if (items.length === 0) return <p className={styles.empty}>{empty}</p>;
-    const max = Math.max(...items.map(item => item.value), 1);
-    return (
-        <ul className={styles.barList}>
+        <ul className={styles.bars}>
             {items.map(item => (
                 <li key={item.label}>
-                    <div className={styles.barLabel}>
-                        <span>{item.label}</span>
-                        <strong>{formatNumber(item.value)}</strong>
-                    </div>
-                    <div className={styles.barTrack}>
-                        <div className={styles.barFill} style={{width: `${Math.max(1, (item.value / max) * 100)}%`}}/>
-                    </div>
+                    <div><span>{item.label}</span><strong>{formatNumber(item.value)}</strong></div>
+                    <div style={{width: `${Math.max(1, (item.value / max) * 100)}%`}}/>
                 </li>
             ))}
         </ul>
     );
 }
 
-function changeOf(value: number, previous: number) {
-    if (previous === 0) {
-        return value === 0 ? {direction: "flat" as const, text: "No change"} : {direction: "up" as const, text: "New"};
-    }
-    const pct = ((value - previous) / previous) * 100;
-    if (Math.abs(pct) < 0.5) return {direction: "flat" as const, text: "0%"};
-    return {
-        direction: pct > 0 ? "up" as const : "down" as const,
-        text: `${pct > 0 ? "+" : "−"}${Math.abs(pct) >= 10 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1)}%`,
-    };
+function formatHours(hours: number | null) {
+    if (hours === null) return "–";
+    if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+    return hours < 48 ? `${Math.round(hours)} hours` : `${Math.round(hours / 24)} days`;
 }
 
-function formatHours(hours: number | null) {
-    if (hours === null) return "—";
-    if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
-    if (hours < 48) return `${hours.toFixed(hours < 10 ? 1 : 0)} h`;
-    return `${(hours / 24).toFixed(1)} days`;
-}
+const day = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short"});
+const longDay = new Intl.DateTimeFormat("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric"});
+const month = new Intl.DateTimeFormat("en-GB", {month: "short", year: "numeric"});
 
 function parseDay(value: string) {
-    const [year, month, day] = value.split("-").map(Number);
-    return new Date(year, month - 1, day);
+    const [year, monthNumber, date] = value.split("-").map(Number);
+    return new Date(year, monthNumber - 1, date);
 }
 
-const shortDay = new Intl.DateTimeFormat("en-US", {month: "short", day: "numeric"});
-const longDay = new Intl.DateTimeFormat("en-US", {weekday: "short", month: "short", day: "numeric", year: "numeric"});
-const shortMonth = new Intl.DateTimeFormat("en-US", {month: "short", year: "numeric"});
-const longMonth = new Intl.DateTimeFormat("en-US", {month: "long", year: "numeric"});
-
 function axisLabel(start: string, bucket: AdminStatsBucket) {
-    const date = parseDay(start);
-    return bucket === "month" ? shortMonth.format(date) : shortDay.format(date);
+    return (bucket === "month" ? month : day).format(parseDay(start));
 }
 
 function periodLabel(start: string, bucket: AdminStatsBucket) {
     const date = parseDay(start);
-    if (bucket === "month") return longMonth.format(date);
-    if (bucket === "week") {
-        const end = new Date(date);
-        end.setDate(end.getDate() + 6);
-        return `Week of ${shortDay.format(date)} – ${shortDay.format(end)}, ${end.getFullYear()}`;
-    }
-    return longDay.format(date);
+    if (bucket === "month") return month.format(date);
+    if (bucket === "day") return longDay.format(date);
+    const end = new Date(date);
+    end.setDate(end.getDate() + 6);
+    return `${day.format(date)} – ${day.format(end)} ${end.getFullYear()}`;
 }

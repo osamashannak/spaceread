@@ -1,0 +1,38 @@
+.dialog {
+  background: var(--color-surface);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--shadow-popup);
+  color: inherit;
+  margin: auto;
+  max-height: calc(100dvh - 32px);
+  max-width: min(520px, calc(100vw - 32px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  width: 100%;
+
+  &::backdrop {
+    background: var(--color-overlay);
+  }
+
+  h2 {
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}

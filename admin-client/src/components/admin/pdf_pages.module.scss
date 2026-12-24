@@ -32,7 +32,7 @@
     scroll-margin: 16px;
 
     &[aria-current] {
-      outline: 4px solid hsl(var(--ring));
+      outline: 4px solid var(--color-brand);
       outline-offset: 2px;
     }
   }
@@ -60,15 +60,15 @@
 
 .number {
   background: rgb(255 255 255 / 90%);
-  border-radius: 4px;
+  border-radius: 6px;
   bottom: 8px;
-  color: hsl(var(--muted-foreground));
+  color: #3f4c5a;
   padding: 3px 6px;
   right: 8px;
 }
 
 .failed {
-  color: hsl(0 70% 42%);
+  color: #c42626;
   left: 16px;
   right: 16px;
   top: 16px;

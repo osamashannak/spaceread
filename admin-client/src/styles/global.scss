@@ -30,97 +30,188 @@
   font-display: swap;
 }
 
+// The same colour names as the public site's styles/global.scss, plus a few for the admin panel.
+// Use these names instead of writing a colour in a page's own styles, or that page will look
+// wrong in light or dark mode.
 :root {
-  color: hsl(204 33% 13%);
-  background: #fff;
-  font-family: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
 
-  --background: 0 0% 100%;
-  --foreground: 204 33% 13%;
-  --card: 0 0% 100%;
-  --card-foreground: 204 33% 13%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 204 33% 13%;
-  --primary: 200 96% 46%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 180 14% 97%;
-  --secondary-foreground: 204 33% 13%;
-  --muted: 180 14% 97%;
-  --muted-foreground: 207 15% 38%;
-  --accent: 203 92% 75%;
-  --accent-foreground: 204 33% 13%;
-  --destructive: 0 78% 61%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 0 0% 88%;
-  --input: 0 0% 88%;
-  --ring: 200 96% 46%;
-  --radius: 8px;
-  --ops-sidebar: 0 0% 100%;
-  --ops-sidebar-muted: 207 15% 38%;
-  --ops-sidebar-border: 0 0% 88%;
-  --ops-panel: 0 0% 100%;
-  --ops-panel-alt: 180 14% 97%;
-  --ops-line: 0 0% 90%;
-  --spaceread-blue: 200 96% 46%;
-  --spaceread-blue-soft: 203 92% 75%;
-  --spaceread-red: 0 78% 61%;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f5f7f9;
+  --color-fill: #e9eef2;
 
-  /* Chart series, assigned in this fixed order (validated for colorblind separation). */
+  --color-text: #0f1419;
+  --color-text-secondary: #3f4c5a;
+  --color-text-muted: #536471;
+  --color-text-faint: #6b7884;
+
+  --color-border: #e6ebef;
+  --color-border-medium: #d6dee5;
+  --color-border-strong: #bfccd6;
+  --color-focus: #87c8f5;
+
+  // Too light for text or for buttons with white text.
+  --color-brand: #049ae5;
+  // The background of any button with white text. For blue text use --color-link instead.
+  --color-action: #0470a8;
+  --color-action-hover: #035a87;
+  --color-link: #0470a8;
+  --color-link-hover: #035a87;
+  --color-accent-soft: #eaf6fd;
+  --color-accent-border: #c5e6f9;
+
+  // The background of a red button. For red text use --color-danger.
+  --color-danger-action: #c62828;
+  --color-danger-action-hover: #a61f1f;
+  --color-danger: #c42626;
+  --color-danger-soft: #fef0f0;
+  --color-danger-border: #f8cfcf;
+  --color-success: #15803d;
+  --color-success-soft: #ebf8f0;
+  --color-success-border: #c1e8cf;
+  --color-warning: #b33c0a;
+  --color-warning-soft: #fff6ec;
+  --color-warning-border: #fed7aa;
+
+  --color-star: #f5a800;
+  --color-overlay: rgba(15, 20, 25, 0.42);
+  --shadow-raised: 0 1px 2px rgba(15, 35, 55, 0.06);
+  --shadow-popup: 0 12px 36px rgba(15, 35, 55, 0.18), 0 0 0 1px rgba(15, 35, 55, 0.06);
+
+  // Chart lines, always used in this order so neighbours stay easy to tell apart.
   --series-1: #2a78d6;
   --series-2: #eb6834;
   --series-3: #1baf7a;
   --series-4: #eda100;
+
+  --radius: 14px;
+  --radius-control: 10px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #1f262e;
+  --color-surface: #28313a;
+  --color-surface-subtle: #28313a;
+  --color-fill: #394550;
+
+  --color-text: #e9eef2;
+  --color-text-secondary: #cbd5dd;
+  --color-text-muted: #abb8c3;
+  --color-text-faint: #97a5b2;
+
+  --color-border: #36414c;
+  --color-border-medium: #46535f;
+  --color-border-strong: #5f6e7c;
+  --color-focus: #4c97c6;
+
+  --color-brand: #1ea7ee;
+  --color-action-hover: #0a7ab5;
+  --color-link: #74c7f5;
+  --color-link-hover: #a0d8f9;
+  --color-accent-soft: #24404f;
+  --color-accent-border: #33637f;
+
+  --color-danger-action: #b93434;
+  --color-danger-action-hover: #cb4343;
+  --color-danger: #fb9a9a;
+  --color-danger-soft: #4a2c31;
+  --color-danger-border: #6e3d43;
+  --color-success: #5fe394;
+  --color-success-soft: #203f33;
+  --color-success-border: #2f6048;
+  --color-warning: #fdc58a;
+  --color-warning-soft: #46341d;
+  --color-warning-border: #83592c;
+
+  --color-overlay: rgba(10, 14, 18, 0.6);
+  --shadow-raised: none;
+  --shadow-popup: 0 0 0 1px #46535f, 0 12px 36px rgba(0, 0, 0, 0.45);
+
+  --series-1: #4f97ea;
+  --series-2: #e5703f;
+  --series-3: #22a878;
+  --series-4: #c98a0c;
 }
 
 * {
   box-sizing: border-box;
-  letter-spacing: 0;
-}
-
-html,
-body,
-#root {
-  min-height: 100vh;
+  margin: 0;
+  padding: 0;
 }
 
 html {
-  -ms-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
-  font-size: 15px;
 }
 
 body {
-  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  // Montserrat has no Arabic letters, so the fonts after it draw Arabic reviews.
+  font-family: Montserrat, "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans Arabic", Roboto, Helvetica, sans-serif;
+  font-size: 14px;
+  font-synthesis: none;
+  line-height: 1.5;
   min-width: 320px;
-  background: hsl(var(--background));
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 button,
-textarea,
 input,
-select {
+select,
+textarea {
+  color: inherit;
   font: inherit;
 }
 
 button {
+  background: none;
+  border: 0;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
+
+  &:disabled {
+    cursor: default;
+  }
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
 
-  &:hover {
-    text-decoration: none;
-  }
+ul,
+ol {
+  list-style: none;
+}
+
+img,
+svg,
+video {
+  display: block;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 ::selection {
-  background: hsl(var(--spaceread-blue) / 0.16);
+  background: rgb(4 154 229 / 25%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

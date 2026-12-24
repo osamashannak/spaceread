@@ -1,0 +1,78 @@
+.list li {
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  gap: 16px;
+  padding: 14px 0;
+
+  &:last-child {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  > time {
+    color: var(--color-text-muted);
+    flex: none;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    padding-top: 1px;
+    width: 72px;
+  }
+
+  > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  @media (max-width: 600px) {
+    gap: 10px;
+
+    > time {
+      width: 64px;
+    }
+  }
+}
+
+.what {
+  font-weight: 700;
+}
+
+.more {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.relative li {
+  > time {
+    white-space: nowrap;
+    width: 108px;
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.target {
+  display: flex;
+  gap: 10px;
+
+  > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > :first-child {
+    flex: none;
+    max-width: 60%;
+  }
+
+  > span {
+    color: var(--color-text-muted);
+    // Next to the name, whichever way it reads.
+    text-align: left;
+  }
+}

@@ -1,21 +1,50 @@
 .input {
-  background: #fff;
-  border: 1px solid hsl(var(--input));
-  border-radius: var(--radius);
-  color: hsl(var(--foreground));
-  font-size: 14px;
-  height: 38px;
-  outline: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-medium);
+  border-radius: var(--radius-control);
+  min-height: 40px;
+  min-width: 0;
   padding: 0 12px;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: border-color 0.12s ease;
   width: 100%;
 
   &::placeholder {
-    color: hsl(var(--muted-foreground));
+    color: var(--color-text-faint);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-border-strong);
   }
 
   &:focus-visible {
-    border-color: hsl(var(--ring));
-    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.16);
+    border-color: var(--color-brand);
+    outline: 3px solid rgb(4 154 229 / 20%);
+    outline-offset: 0;
   }
+
+  &:disabled {
+    background: var(--color-surface-subtle);
+    color: var(--color-text-muted);
+  }
+
+  @media (pointer: coarse) {
+    // iPhones zoom the page in when a smaller text box is tapped.
+    font-size: 16px;
+  }
+}
+
+textarea.input {
+  line-height: 1.5;
+  min-height: 76px;
+  padding: 9px 12px;
+  resize: vertical;
+}
+
+.select {
+  cursor: pointer;
+  font-weight: 500;
+  appearance: none;
+  background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237d8b97' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center;
+  padding-right: 34px;
+  text-overflow: ellipsis;
 }

@@ -3,34 +3,16 @@ package database
 import (
 	"context"
 	"fmt"
-	"os"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/osamashannak/uaeu-space/services/internal/coursescan"
 	scandb "github.com/osamashannak/uaeu-space/services/internal/coursescan/database"
-	"github.com/osamashannak/uaeu-space/services/pkg/database"
 )
 
-// Set TEST_DATABASE_URL to a migrated, disposable database to run this test.
 func TestIdenticalCopiesShareADecision(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL is not set")
-	}
 	ctx := context.Background()
-	config, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
-	pool, err := pgxpool.NewWithConfig(ctx, config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	db := &database.DB{Pool: pool}
+	db := testDB(t)
+	pool := db.Pool
 	admin, scans := New(db), scandb.New(db)
 
 	exec := func(sql string, args ...any) {
