@@ -41,10 +41,6 @@
 :global(body):has(.planner) {
   // Otherwise the top bar's height is added to a full screen.
   height: auto;
-
-  :global(header) > div > div {
-    background-color: var(--color-bg);
-  }
 }
 
 :global(body):has(.start) {

@@ -4,6 +4,7 @@ import {useAppSelector} from "../redux/hooks.ts";
 import CalendarIcon from "./calendar_icon.tsx";
 import {DarkModeRow} from "./theme_switch.tsx";
 import {PLANNER_OPEN} from "../lib/features.ts";
+import {plannerLink} from "../lib/planner_page.ts";
 import styles from "../styles/components/global/mobile_navigation.module.scss";
 
 type ActiveLinkProps = {
@@ -245,7 +246,7 @@ export default function MobileNavigation() {
                                 <ul className={styles.menuList}>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/professor">Professors</NavLink></li>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/course">Courses</NavLink></li>
-                                    {PLANNER_OPEN && <li><NavLink className={menuLinkClassName} viewTransition to="/schedule">Schedule planner</NavLink></li>}
+                                    {PLANNER_OPEN && <li><NavLink className={menuLinkClassName} {...plannerLink}>Schedule planner</NavLink></li>}
                                     <li>
                                         <NavLink className={menuLinkClassName} viewTransition to="/notifications">
                                             <span>Notifications</span>
@@ -302,7 +303,7 @@ export default function MobileNavigation() {
                 </NavLink>
 
                 {PLANNER_OPEN && (
-                    <NavLink className={tabClassName} viewTransition to="/schedule">
+                    <NavLink className={tabClassName} {...plannerLink}>
                         {({isActive}) => (
                             <>
                                 <CalendarIcon filled={isActive}/>

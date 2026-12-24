@@ -1,0 +1,31 @@
+@use "schedule/palette" as colors;
+
+.opening {
+  min-height: 100vh;
+
+  // Only when it takes a while.
+  > * {
+    animation: appear 200ms 600ms backwards;
+  }
+}
+
+:global(body):has(.start) {
+  background-color: colors.$sky;
+  color: #fff;
+
+  @media screen {
+    :global(:root[data-theme="dark"]) & {
+      background-color: colors.$night;
+    }
+  }
+}
+
+:global(#root):has(.opening) :global(footer) {
+  display: none;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

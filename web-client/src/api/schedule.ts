@@ -23,14 +23,24 @@ async function getJSON<T>(path: string): Promise<T | undefined> {
     }
 }
 
+let catalogCache: {loading: Promise<ScheduleCatalogAPI | null | undefined>; expiresAt: number} | undefined;
+
 /** Lists the courses offered in the next term, or null when those aren't known yet. */
 export const getScheduleCatalog = async (): Promise<ScheduleCatalogAPI | null | undefined> => {
-    try {
-        const response = await fetch(`${HOST}/schedule/courses`);
-        return response.ok ? await response.json() as ScheduleCatalogAPI : response.status === 404 ? null : undefined;
-    } catch {
-        return undefined;
+    if (!catalogCache || catalogCache.expiresAt <= Date.now()) {
+        catalogCache = {
+            loading: fetch(`${HOST}/schedule/courses`)
+                .then((response) => response.ok ? response.json() as Promise<ScheduleCatalogAPI> : response.status === 404 ? null : undefined)
+                .catch(() => undefined),
+            expiresAt: Date.now() + SECTIONS_TTL_MS,
+        };
     }
+    const {loading} = catalogCache;
+    const catalog = await loading;
+    if (!catalog && catalogCache.loading === loading) {
+        catalogCache = undefined;
+    }
+    return catalog;
 }
 
 /** Gets every section of the courses, and the ones that must be taken with them. */
@@ -55,9 +65,16 @@ export const getScheduleSections = async (term: string, courses: string[]): Prom
         }
     }
 
-    const sections = courses.flatMap((course) => sectionCache.get(key(course))?.sections ?? []);
-    return Array.from(new Map(sections.map((section) => [section.crn, section])).values());
+    return mergeSections(courses.flatMap((course) => sectionCache.get(key(course))?.sections ?? []));
 }
+
+/** The sections that are here already, or undefined when some still have to load. */
+export const getLoadedSections = (term: string, courses: string[]): ScheduleSectionAPI[] | undefined => {
+    const cached = courses.map((course) => sectionCache.get(`${term}:${course}`));
+    return cached.every((course) => course && course.expiresAt > Date.now()) ? mergeSections(cached.flatMap((course) => course?.sections ?? [])) : undefined;
+}
+
+const mergeSections = (sections: ScheduleSectionAPI[]) => Array.from(new Map(sections.map((section) => [section.crn, section])).values());
 
 const degreeCatalogs = new Map<number, Promise<DegreeCatalog>>();
 

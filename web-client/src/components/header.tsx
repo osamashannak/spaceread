@@ -9,6 +9,7 @@ import SmallPrint from "./small_print.tsx";
 import {DarkModeButton} from "./theme_switch.tsx";
 import {clearUser} from "../redux/slice/user_slice.ts";
 import {PLANNER_OPEN} from "../lib/features.ts";
+import {plannerLink} from "../lib/planner_page.ts";
 
 export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
     const [selected, setSelected] = useState<string>((window.location.pathname || "").toString().split('/')[1] || "");
@@ -122,7 +123,7 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                             </div>
                         </Link>
                         {PLANNER_OPEN && (
-                            <Link className={styles.navLink} viewTransition to={"/schedule"} title={"Schedule Planner"}>
+                            <Link className={styles.navLink} {...plannerLink} title={"Schedule Planner"}>
                                 <CalendarIcon filled={selected === "schedule"}/>
                                 <div className={styles.hide}>
                                     <span className={styles.navLinkText}>Schedule Planner</span>

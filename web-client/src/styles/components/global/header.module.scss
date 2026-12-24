@@ -15,7 +15,8 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  // Stays still while the page beside it changes.
+  // Stays still while the page beside it changes, even to one of another color.
+  background-color: var(--color-bg);
   view-transition-name: desktop-header;
 }
 

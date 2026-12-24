@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import styles from "../../styles/pages/schedule_maker.module.scss";
-import {getScheduleSections} from "../../api/schedule.ts";
+import {getLoadedSections, getScheduleSections} from "../../api/schedule.ts";
 import CoursePicker from "./course_picker.tsx";
 import CourseSheet from "./course_sheet.tsx";
 import Collapse from "./collapse.tsx";
@@ -61,7 +61,6 @@ type WeekScreenProps = {
 /** The week, with everything that can be done to it. It updates with every change. */
 export default function WeekScreen({wide, opening, onOpened, term, degree, catalog, offered, student, state, onChange, onWeek, onUndo, onRedo, onEdit}: WeekScreenProps) {
     const {selected, credits, preferences} = state;
-    const [loaded, setLoaded] = useState<{courses: string[]; sections: ScheduleSectionAPI[]; colors: Record<string, number>}>();
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [change, setChange] = useState<Change>();
@@ -81,6 +80,10 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
     const titles = useMemo(() => new Map(offered.courses.map(({tag, title}) => [tag, title])), [offered]);
     const creditsByTag = useMemo(() => new Map(offered.courses.map(({tag, credit_hours}) => [tag, credit_hours])), [offered]);
     const colorOf = useMemo(() => courseColors(selected, state.colors), [selected, state.colors]);
+    const [loaded, setLoaded] = useState<{courses: string[]; sections: ScheduleSectionAPI[]; colors: Record<string, number>} | undefined>(() => {
+        const sections = getLoadedSections(offered.term, selected);
+        return sections && {courses: selected, sections, colors: colorOf};
+    });
     const passed = useMemo(() => state.passed && new Set(state.passed), [state.passed]);
     const needs = useMemo(() => remainingNeeds({degree, catalog, offered, student, passed}), [degree, catalog, offered, student, passed]);
     const suggestions = useMemo(() => suggestionOrder(needs, passed), [needs, passed]);
@@ -327,7 +330,7 @@ export default function WeekScreen({wide, opening, onOpened, term, degree, catal
                         {plan?.conflict ? (
                             <ConflictMessage conflict={plan.conflict} onDrop={(courses) => select(selected.filter((tag) => !courses.includes(tag)))}/>
                         ) : (
-                            <Week schedule={schedule} total={plan?.total ?? 0} daysOff={plan?.daysOff ?? []} busy={slow || (filling && !selected.length)}
+                            <Week schedule={schedule} total={plan?.total ?? 0} daysOff={plan?.daysOff ?? []} empty={!selected.length} busy={slow || (filling && !selected.length)}
                                   change={change} titles={titles} colorOf={loaded?.colors ?? colorOf} preferences={preferences}
                                   onAdjust={adjust} onOpen={setOpen}/>
                         )}
@@ -383,6 +386,8 @@ type WeekProps = {
     schedule: Schedule | undefined;
     total: number;
     daysOff: number[];
+    /** Whether there are no courses. */
+    empty: boolean;
     /** Whether it takes long enough to say so. */
     busy: boolean;
     change: Change | undefined;
@@ -393,7 +398,7 @@ type WeekProps = {
     onOpen: (choice: Choice) => void;
 };
 
-function Week({schedule, total, daysOff, busy, change, titles, colorOf, preferences, onAdjust, onOpen}: WeekProps) {
+function Week({schedule, total, daysOff, empty, busy, change, titles, colorOf, preferences, onAdjust, onOpen}: WeekProps) {
     const {choices = [], warnings = [], unmetPreferences = []} = schedule ?? {};
     const {avoidEarly, bestProfessors, fewerDays, shortGaps, dayOff} = preferences;
     const [picking, setPicking] = useState(false);
@@ -431,7 +436,7 @@ function Week({schedule, total, daysOff, busy, change, titles, colorOf, preferen
                     </h2>
                     <p className={styles.result} aria-live={note ? "polite" : "off"}>
                         <span key={note ?? ""}>
-                            {note ?? (!schedule ? !busy && "Add a course and it shows up here."
+                            {note ?? (!schedule ? empty && !busy && "Add a course and it shows up here."
                                 : fixed ? "These courses only work one way."
                                     : rough ? "Tap what you want and watch it get better."
                                         : "Tap more to keep improving it.")}
