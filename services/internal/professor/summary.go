@@ -10,6 +10,9 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
 )
 
+// Every professor page shows the same popular professors, so browsers keep a list for five minutes.
+const summaryCacheControl = "private, max-age=300"
+
 func (s *Server) GetPopularProfessors() http.Handler {
 	return s.professorSummaries("university", strings.TrimSpace, s.db.GetPopularProfessors)
 }
@@ -46,6 +49,7 @@ func (s *Server) professorSummaries(
 
 		key := param + ":" + value
 		if cached, ok := s.summaryCache.Get(key); ok {
+			w.Header().Set("Cache-Control", summaryCacheControl)
 			jsonutil.MarshalResponse(w, http.StatusOK, cached)
 			return
 		}
@@ -63,6 +67,7 @@ func (s *Server) professorSummaries(
 		// Anyone can ask for made-up names, so empty answers would let the cache grow without end.
 		if len(professors) > 0 {
 			s.summaryCache.Set(key, professors)
+			w.Header().Set("Cache-Control", summaryCacheControl)
 		}
 		jsonutil.MarshalResponse(w, http.StatusOK, professors)
 	})
