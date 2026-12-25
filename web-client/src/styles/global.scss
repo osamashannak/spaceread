@@ -93,12 +93,9 @@
 :root {
   // The logo and the planner.
   --font-brand: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
-  font-family: Inter, "Segoe UI", Roboto, Helvetica, sans-serif;
-
-  // Set in index.html. Apple's font comes with the device, in English and Arabic.
-  &[data-apple] {
-    font-family: -apple-system, BlinkMacSystemFont, system-ui, Helvetica, sans-serif;
-  }
+  // The first two are Apple's own font, which only its devices know. Letters that Inter doesn't have, like
+  // Arabic ones, are drawn in the device's font.
+  font-family: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Roboto, Helvetica, sans-serif;
 
   // The mobile shell owns viewport clearance. Pages should only add their own
   // content spacing, not guess the height of fixed navigation.

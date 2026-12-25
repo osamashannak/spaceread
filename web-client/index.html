@@ -43,16 +43,16 @@
             src: url('./src/assets/fonts/montserrat-v26-latin-800.woff2') format('woff2');
         }
     </style>
-    <!-- Fetches this page's fonts right away, so it can be drawn in them from the start. Apple devices use the
-         one they come with instead of Inter. Above the style sheets, which hold up scripts after them.
-         See src/lib/fonts.ts. -->
+    <!-- Fetches this page's fonts right away, so it can be drawn in them from the start. Above the style sheets,
+         which hold up scripts after them. See src/lib/fonts.ts. -->
     <script>
         (function () {
-            var apple = /^(Mac|iP)/.test(navigator.platform);
             // The logo.
             var fonts = ["700 16px Montserrat"];
-            if (apple) document.documentElement.setAttribute("data-apple", "");
-            else fonts.push("400 16px Inter");
+            // Apple devices use the font they come with, see global.scss.
+            if (!/^(Mac|iP)/.test(navigator.platform)) {
+                fonts.push("400 16px Inter");
+            }
             if (/^\/schedule\/?$/.test(location.pathname)) {
                 fonts.push("400 16px Montserrat", "500 16px Montserrat", "600 16px Montserrat");
             }
