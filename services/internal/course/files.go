@@ -44,6 +44,8 @@ func (s *Server) GetCoursesWithFiles() http.Handler {
 func (s *Server) GetPopularCourseFiles() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if courses, ok := s.fileCounts(w, r, "popular", s.db.GetMostDownloadedCourses); ok {
+			// Every course page shows the same list, so browsers keep it for five minutes.
+			w.Header().Set("Cache-Control", "private, max-age=300")
 			jsonutil.MarshalResponse(w, http.StatusOK, courses)
 		}
 	})
