@@ -47,6 +47,9 @@ jobs:
       - name: 'Test the schedule planner'
         run: npm run test:planner
 
+      - name: 'Test the emojis and review length'
+        run: npm run test:emojis
+
       - name: 'Build Vite app'
         run: npm run build
         env:

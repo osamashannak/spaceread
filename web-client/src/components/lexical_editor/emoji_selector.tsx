@@ -2,18 +2,13 @@ import wrapperStyles from "../../styles/components/professor/review_form.module.
 import styles from "../../styles/components/global/emoji_selector.module.scss";
 import {useLexicalComposerContext} from "@lexical/react/LexicalComposerContext";
 import {$insertNodes, type LexicalEditor, TextNode} from "lexical";
-import {$createEmojiNode, EmojiNode} from "./emoji_node.ts";
+import {$createEmojiNode, EmojiNode, fitEmojiWidth} from "./emoji_node.ts";
 import {type WheelEvent, useEffect, useMemo, useState} from "react";
-import {getTwemojiSvgUrl} from "../../twemoji_config.ts";
-import type {EmojiCategory, EmojiEntry} from "../../generated/emoji_picker_data.ts";
-import {findFirstEmoji} from "../../lib/emoji.ts";
+import {findFirstEmoji, getEmojiUrl} from "../../lib/emoji.ts";
+import {type PickerData, type PickerGroup, readPickerData, searchEmojis, SKIN_TONES, withSkinTone} from "../../lib/emoji_picker.ts";
 
 const PAGE_SIZE = 96;
-
-type EmojiPickerData = {
-    EMOJI_CATEGORIES: readonly EmojiCategory[];
-    EMOJIS: readonly EmojiEntry[];
-};
+const SKIN_TONE_KEY = "emoji_skin_tone";
 
 function findAndTransformEmoji(node: TextNode): null | TextNode {
     const text = node.getTextContent();
@@ -22,8 +17,6 @@ function findAndTransformEmoji(node: TextNode): null | TextNode {
     if (!match) {
         return null;
     }
-
-    const imageUrl = getTwemojiSvgUrl(match.entry.assetUnified);
 
     let targetNode;
 
@@ -34,8 +27,8 @@ function findAndTransformEmoji(node: TextNode): null | TextNode {
     }
 
     const emojiNode = $createEmojiNode({
-        emoji: match.entry.emoji,
-        imageUrl
+        emoji: match.emoji,
+        imageUrl: getEmojiUrl(match.emoji),
     });
     const nextNode = targetNode.getNextSibling();
 
@@ -62,30 +55,19 @@ function useEmojis(editor: LexicalEditor): void {
             throw new Error('EmojisPlugin: EmojiNode not registered on editor');
         }
 
-        return editor.registerNodeTransform(TextNode, textNodeTransform);
+        const removeTransform = editor.registerNodeTransform(TextNode, textNodeTransform);
+        const removeListener = editor.registerMutationListener(EmojiNode, mutations => {
+            for (const [key, mutation] of mutations) {
+                const element = mutation === "destroyed" ? null : editor.getElementByKey(key);
+                if (element) fitEmojiWidth(element);
+            }
+        });
+
+        return () => {
+            removeTransform();
+            removeListener();
+        };
     }, [editor]);
-}
-
-function normalizeQuery(value: string) {
-    return value
-        .toLocaleLowerCase()
-        .normalize("NFKD")
-        .replace(/\p{M}/gu, "");
-}
-
-function matchesQuery(emoji: EmojiEntry, terms: string[]) {
-    const haystack = normalizeQuery([
-        emoji.emoji,
-        emoji.name,
-        emoji.subgroup,
-        ...emoji.keywords,
-    ].join(" "));
-
-    return terms.every(term => haystack.includes(term));
-}
-
-function getCategoryIcon(categoryKey: string, emojis: readonly EmojiEntry[]) {
-    return emojis.find(emoji => emoji.category === categoryKey);
 }
 
 function stopWheelPropagation(event: WheelEvent<HTMLDivElement>) {
@@ -102,63 +84,54 @@ function stopWheelPropagation(event: WheelEvent<HTMLDivElement>) {
 
 export default function EmojiSelector(props: {open?: boolean}) {
     const [editor] = useLexicalComposerContext();
-    const [emojiData, setEmojiData] = useState<EmojiPickerData | null>(null);
+    const [groups, setGroups] = useState<PickerGroup[] | null>(null);
     const [query, setQuery] = useState("");
-    const [activeCategory, setActiveCategory] = useState("");
+    const [activeGroup, setActiveGroup] = useState(0);
     const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+    const [skinTone, setSkinTone] = useState(() => localStorage.getItem(SKIN_TONE_KEY) ?? "");
+    const [choosingTone, setChoosingTone] = useState(false);
     const open = props.open ?? false;
 
     useEmojis(editor);
 
     useEffect(() => {
         setVisibleCount(PAGE_SIZE);
-    }, [activeCategory, query]);
+    }, [activeGroup, query]);
 
     useEffect(() => {
-        if (!open || emojiData) return;
+        if (!open || groups) return;
 
         let cancelled = false;
 
-        import("../../generated/emoji_picker_data.ts").then(module => {
-            if (cancelled) return;
-
-            setEmojiData({
-                EMOJI_CATEGORIES: module.EMOJI_CATEGORIES,
-                EMOJIS: module.EMOJIS,
-            });
-            setActiveCategory(module.EMOJI_CATEGORIES[0]?.key ?? "");
+        import("../../generated/emoji_picker.json").then(module => {
+            if (!cancelled) setGroups(readPickerData(module.default as PickerData));
         });
 
         return () => {
             cancelled = true;
         };
-    }, [emojiData, open]);
+    }, [groups, open]);
 
-    const filteredEmojis = useMemo(() => {
-        if (!emojiData) {
-            return [];
-        }
+    const foundEmojis = useMemo(() => {
+        if (!groups) return [];
 
-        const terms = normalizeQuery(query).trim().split(/\s+/).filter(Boolean);
+        return query.trim() ? searchEmojis(groups, query) : groups[activeGroup].emojis;
+    }, [activeGroup, groups, query]);
 
-        if (terms.length > 0) {
-            return emojiData.EMOJIS.filter(emoji => matchesQuery(emoji, terms));
-        }
+    const visibleEmojis = foundEmojis.slice(0, visibleCount);
 
-        return emojiData.EMOJIS.filter(emoji => emoji.category === activeCategory);
-    }, [activeCategory, emojiData, query]);
-
-    const visibleEmojis = filteredEmojis.slice(0, visibleCount);
-
-    function insertEmoji(emoji: EmojiEntry) {
+    function insertEmoji(emoji: string) {
         editor.update(() => {
-            $insertNodes([$createEmojiNode({
-                emoji: emoji.emoji,
-                imageUrl: getTwemojiSvgUrl(emoji.assetUnified)
-            })]);
+            $insertNodes([$createEmojiNode({emoji, imageUrl: getEmojiUrl(emoji)})]);
 
             editor.blur();
         });
+    }
+
+    function chooseSkinTone(tone: string) {
+        localStorage.setItem(SKIN_TONE_KEY, tone);
+        setSkinTone(tone);
+        setChoosingTone(false);
     }
 
     if (!open) {
@@ -182,34 +155,56 @@ export default function EmojiSelector(props: {open?: boolean}) {
                         type="search"
                         value={query}
                     />
+                    <button
+                        aria-expanded={choosingTone}
+                        aria-label="Skin tone"
+                        className={styles.categoryButton}
+                        onClick={() => setChoosingTone(choosing => !choosing)}
+                        title="Skin tone"
+                        type="button"
+                    >
+                        <img alt="" draggable={false} src={getEmojiUrl(withSkinTone("✋", skinTone))}/>
+                    </button>
                 </form>
 
-                {emojiData ? (
+                {choosingTone && (
+                    <div aria-label="Skin tone" className={styles.skinTones} role="group">
+                        {SKIN_TONES.map(({tone, name}) => (
+                            <button
+                                aria-label={name}
+                                aria-pressed={tone === skinTone}
+                                className={`${styles.categoryButton} ${tone === skinTone ? styles.categoryButtonActive : ""}`}
+                                key={name}
+                                onClick={() => chooseSkinTone(tone)}
+                                title={name}
+                                type="button"
+                            >
+                                <img alt="" draggable={false} src={getEmojiUrl(withSkinTone("✋", tone))}/>
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {groups ? (
                     <>
                         <div className={styles.categoryTabs} role="tablist" aria-label="Emoji categories">
-                            {emojiData.EMOJI_CATEGORIES.map(category => {
-                                const icon = getCategoryIcon(category.key, emojiData.EMOJIS);
-
-                                if (!icon) return null;
-
-                                return (
-                                    <button
-                                        aria-label={category.label}
-                                        aria-selected={activeCategory === category.key}
-                                        className={`${styles.categoryButton} ${activeCategory === category.key ? styles.categoryButtonActive : ""}`}
-                                        key={category.key}
-                                        onClick={() => {
-                                            setQuery("");
-                                            setActiveCategory(category.key);
-                                        }}
-                                        role="tab"
-                                        title={category.label}
-                                        type="button"
-                                    >
-                                        <img alt="" draggable={false} loading="lazy" src={getTwemojiSvgUrl(icon.assetUnified)}/>
-                                    </button>
-                                );
-                            })}
+                            {groups.map(({name, emojis}, index) => (
+                                <button
+                                    aria-label={name}
+                                    aria-selected={activeGroup === index}
+                                    className={`${styles.categoryButton} ${activeGroup === index ? styles.categoryButtonActive : ""}`}
+                                    key={name}
+                                    onClick={() => {
+                                        setQuery("");
+                                        setActiveGroup(index);
+                                    }}
+                                    role="tab"
+                                    title={name}
+                                    type="button"
+                                >
+                                    <img alt="" draggable={false} loading="lazy" src={getEmojiUrl(emojis[0].emoji)}/>
+                                </button>
+                            ))}
                         </div>
 
                         <div
@@ -218,25 +213,25 @@ export default function EmojiSelector(props: {open?: boolean}) {
                                 const body = event.currentTarget;
                                 const distanceFromBottom = body.scrollHeight - body.scrollTop - body.clientHeight;
 
-                                if (distanceFromBottom < 120 && visibleCount < filteredEmojis.length) {
-                                    setVisibleCount(count => Math.min(count + PAGE_SIZE, filteredEmojis.length));
+                                if (distanceFromBottom < 120 && visibleCount < foundEmojis.length) {
+                                    setVisibleCount(count => Math.min(count + PAGE_SIZE, foundEmojis.length));
                                 }
                             }}
                             onWheel={stopWheelPropagation}
                         >
                             {visibleEmojis.length > 0 ? (
                                 <div className={styles.grid}>
-                                    {visibleEmojis.map(emoji => (
+                                    {visibleEmojis.map(({emoji, name}) => (
                                         <button
-                                            aria-label={emoji.name}
+                                            aria-label={name}
                                             className={styles.emojiButton}
-                                            key={emoji.unified}
-                                            onClick={() => insertEmoji(emoji)}
+                                            key={emoji}
+                                            onClick={() => insertEmoji(withSkinTone(emoji, skinTone))}
                                             onMouseDown={event => event.preventDefault()}
-                                            title={emoji.name}
+                                            title={name}
                                             type="button"
                                         >
-                                            <img alt="" draggable={false} loading="lazy" src={getTwemojiSvgUrl(emoji.assetUnified)}/>
+                                            <img alt="" draggable={false} loading="lazy" src={getEmojiUrl(withSkinTone(emoji, skinTone))}/>
                                         </button>
                                     ))}
                                 </div>

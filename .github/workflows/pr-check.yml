@@ -50,3 +50,8 @@ jobs:
         if: matrix.client == 'web-client'
         run: npm run test:planner
         working-directory: web-client
+
+      - name: 'Test the emojis and review length'
+        if: matrix.client == 'web-client'
+        run: npm run test:emojis
+        working-directory: web-client

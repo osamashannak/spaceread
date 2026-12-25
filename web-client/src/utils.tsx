@@ -2,7 +2,6 @@ import icons from "./icons";
 import styles from "./styles/components/professor/review.module.scss";
 import tlds from "tlds";
 import {JSX} from "react";
-import {parseText as parseEmojiText} from "./lib/emoji.ts";
 
 export const URL_REGEX = new RegExp(
     "^" +
@@ -157,11 +156,6 @@ export const pluralize = (count: number, noun: string) => `${noun}${count !== 1 
 export const decodeHtmlEntities = (value: string) => {
     const parser = new DOMParser();
     return parser.parseFromString(value, "text/html").documentElement.textContent ?? value;
-}
-
-
-export const parseText = <T extends HTMLElement | string>(text: T): T => {
-    return parseEmojiText(text);
 }
 
 

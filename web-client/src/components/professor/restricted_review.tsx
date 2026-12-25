@@ -1,7 +1,8 @@
 import dayjs from "dayjs";
 import {GifPreview, ReviewAPI} from "../../typed/professor.ts";
 import styles from "../../styles/components/professor/review.module.scss";
-import {decodeHtmlEntities, formatRelativeTime, parseText} from "../../utils.tsx";
+import {decodeHtmlEntities, formatRelativeTime} from "../../utils.tsx";
+import {parseText} from "../../lib/emoji.ts";
 import {useEffect, useState} from "react";
 import ReviewRating from "./review_rating.tsx";
 import ReplySection from "./reply_section.tsx";

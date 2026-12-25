@@ -10,8 +10,19 @@
 }
 
 .searchForm {
+  align-items: center;
   border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: 6px;
   padding: 10px;
+}
+
+.skinTones {
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  padding: 8px 10px;
 }
 
 .searchInput {
@@ -35,10 +46,10 @@
 .categoryTabs {
   border-bottom: 1px solid var(--color-border);
   display: flex;
-  gap: 4px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  padding: 8px 10px;
+  // All nine tabs just fit.
+  padding: 8px 6px;
   scrollbar-width: none;
 }
 

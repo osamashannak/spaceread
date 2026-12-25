@@ -1,149 +1,110 @@
-import {EMOJI_MATCHES, type EmojiMatchEntry} from "../generated/emoji_match_data.ts";
+import {EMOJI_LIST} from "../generated/emoji_list.ts";
 import {getTwemojiSvgUrl} from "../twemoji_config.ts";
 
 type EmojiTextMatch = {
-    entry: EmojiMatchEntry;
+    emoji: string;
     index: number;
     endIndex: number;
 };
 
-const HTML_ESCAPE_MAP: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;",
-};
+const JOINER = "\u200D";
+const EMOJI_STYLE = "\uFE0F";
 
-const candidatesByFirstCharacter = new Map<string, EmojiMatchEntry[]>();
+// Anything shaped like an emoji: 1️⃣, 🇦🇪, 🏴󠁧󠁢󠁷󠁬󠁳󠁿, 👍🏽 or 👩‍🏫. The list decides whether it really is one.
+const EMOJI_SHAPE = /[#*0-9]\uFE0F?\u20E3|[\u{1F1E6}-\u{1F1FF}]{2}|\u{1F3F4}[\u{E0020}-\u{E007F}]+|[©®\u203C-\u3299\u{1F000}-\u{1FAFF}](?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])?(?:\u200D[\u203C-\u3299\u{1F000}-\u{1FAFF}](?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])?)*/gu;
 
-for (const emoji of EMOJI_MATCHES) {
-    const firstCharacter = Array.from(emoji.emoji)[0];
-    const candidates = candidatesByFirstCharacter.get(firstCharacter) ?? [];
+const withoutStyle = (text: string) => text.replace(/\uFE0F/g, "");
 
-    candidates.push(emoji);
-    candidates.sort((a, b) => b.emoji.length - a.emoji.length);
-    candidatesByFirstCharacter.set(firstCharacter, candidates);
+// Some keyboards leave out the invisible style character, so emojis are looked up without it.
+const emojisByText = new Map(EMOJI_LIST.split(" ").map(emoji => [withoutStyle(emoji), emoji]));
+
+function findEmoji(text: string) {
+    const emoji = emojisByText.get(withoutStyle(text));
+
+    // On its own, a symbol like ❤ or ™ is normal text until the style character makes it an emoji.
+    return emoji === text + EMOJI_STYLE && !text.includes(JOINER) ? undefined : emoji;
 }
 
-function escapeHtml(value: string) {
-    return value.replace(/[&<>"']/g, character => HTML_ESCAPE_MAP[character]);
+/** The longest emoji at the start of the text. When a combination doesn't exist, its first part still counts. */
+function findLongestEmoji(shape: string) {
+    const parts = shape.split(JOINER);
+
+    for (let count = parts.length; count > 0; count--) {
+        const text = parts.slice(0, count).join(JOINER);
+        const emoji = findEmoji(text);
+
+        if (emoji) return {emoji, length: text.length};
+    }
+
+    const [first] = shape;
+    const emoji = findEmoji(first);
+
+    return emoji ? {emoji, length: first.length} : null;
 }
 
-function emojiImageHtml(entry: EmojiMatchEntry) {
-    return `<img class="emoji" draggable="false" alt="${escapeHtml(entry.emoji)}" src="${escapeHtml(getTwemojiSvgUrl(entry.assetUnified))}">`;
-}
+export function findFirstEmoji(text: string, from = 0): EmojiTextMatch | null {
+    EMOJI_SHAPE.lastIndex = from;
 
-function createEmojiImage(entry: EmojiMatchEntry) {
-    const image = document.createElement("img");
+    for (let shape = EMOJI_SHAPE.exec(text); shape; shape = EMOJI_SHAPE.exec(text)) {
+        const found = findLongestEmoji(shape[0]);
 
-    image.alt = entry.emoji;
-    image.className = "emoji";
-    image.draggable = false;
-    image.src = getTwemojiSvgUrl(entry.assetUnified);
-
-    return image;
-}
-
-export function findFirstEmoji(text: string): EmojiTextMatch | null {
-    for (let index = 0; index < text.length;) {
-        const codePoint = text.codePointAt(index);
-
-        if (codePoint === undefined) {
-            return null;
+        if (found) {
+            return {emoji: found.emoji, index: shape.index, endIndex: shape.index + found.length};
         }
 
-        const character = String.fromCodePoint(codePoint);
-        const candidates = candidatesByFirstCharacter.get(character);
-
-        if (candidates) {
-            const match = candidates.find(candidate => text.startsWith(candidate.emoji, index));
-
-            if (match) {
-                return {
-                    entry: match,
-                    index,
-                    endIndex: index + match.emoji.length,
-                };
-            }
-        }
-
-        index += character.length;
+        const [first] = shape[0];
+        EMOJI_SHAPE.lastIndex = shape.index + first.length;
     }
 
     return null;
 }
 
-function splitEmojiText(text: string) {
-    const parts: Array<string | EmojiMatchEntry> = [];
-    let index = 0;
+/** The name of an emoji's picture. Twemoji keeps the style character only in joined emojis. */
+export function getEmojiCode(emoji: string) {
+    // The one picture that doesn't follow the rule.
+    if (emoji === "👁️‍🗨️") return "1f441-200d-1f5e8";
 
-    while (index < text.length) {
-        const match = findFirstEmoji(text.slice(index));
+    const text = emoji.includes(JOINER) ? emoji : withoutStyle(emoji);
 
-        if (!match) {
-            parts.push(text.slice(index));
-            break;
-        }
-
-        const startIndex = index + match.index;
-        const endIndex = index + match.endIndex;
-
-        if (startIndex > index) {
-            parts.push(text.slice(index, startIndex));
-        }
-
-        parts.push(match.entry);
-        index = endIndex;
-    }
-
-    return parts;
+    return Array.from(text, character => character.codePointAt(0)!.toString(16)).join("-");
 }
 
-function parseTextNode(node: Text) {
-    const text = node.textContent ?? "";
-    const parts = splitEmojiText(text);
+export const getEmojiUrl = (emoji: string) => getTwemojiSvgUrl(getEmojiCode(emoji));
 
-    if (parts.length === 1 && typeof parts[0] === "string") {
-        return;
-    }
+function createEmojiImage(emoji: string) {
+    const image = document.createElement("img");
 
-    const fragment = document.createDocumentFragment();
+    image.alt = emoji;
+    image.className = "emoji";
+    image.draggable = false;
+    image.src = getEmojiUrl(emoji);
 
-    for (const part of parts) {
-        fragment.appendChild(typeof part === "string" ? document.createTextNode(part) : createEmojiImage(part));
-    }
-
-    node.replaceWith(fragment);
+    return image;
 }
 
-function canParseTextNode(node: Node) {
-    const parentElement = node.parentElement;
+function replaceEmojis(node: Text) {
+    const text = node.data;
+    const parts: Array<string | HTMLImageElement> = [];
+    let end = 0;
 
-    if (!parentElement) {
-        return false;
+    for (let match = findFirstEmoji(text); match; match = findFirstEmoji(text, end)) {
+        parts.push(text.slice(end, match.index), createEmojiImage(match.emoji));
+        end = match.endIndex;
     }
 
-    return !parentElement.closest("script, style, textarea, img.emoji");
+    if (parts.length > 0) {
+        node.replaceWith(...parts.filter(Boolean), text.slice(end));
+    }
 }
 
-export function parseText<T extends HTMLElement | string>(value: T): T {
-    if (typeof value === "string") {
-        return splitEmojiText(value)
-            .map(part => typeof part === "string" ? escapeHtml(part) : emojiImageHtml(part))
-            .join("") as T;
-    }
-
-    const walker = document.createTreeWalker(value, NodeFilter.SHOW_TEXT, {
-        acceptNode: node => canParseTextNode(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
-    });
+/** Replaces the emojis in an element's text with pictures, so they look the same on every device. */
+export function parseText(element: HTMLElement) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const textNodes: Text[] = [];
 
     while (walker.nextNode()) {
         textNodes.push(walker.currentNode as Text);
     }
 
-    textNodes.forEach(parseTextNode);
-
-    return value;
+    textNodes.forEach(replaceEmojis);
 }

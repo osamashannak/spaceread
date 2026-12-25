@@ -1,6 +1,7 @@
 import styles from "../../styles/components/professor/review.module.scss";
 import dayjs from "dayjs";
-import {formatRelativeTime, parseText} from "../../utils.tsx";
+import {formatRelativeTime} from "../../utils.tsx";
+import {parseText} from "../../lib/emoji.ts";
 import {ReviewReplyAPI} from "../../typed/professor.ts";
 import {useEffect, useRef, useState} from "react";
 import ReplyLike from "./reply_like.tsx";

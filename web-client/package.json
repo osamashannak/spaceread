@@ -19,6 +19,7 @@
     "discovery:verify": "node scripts/verify-discovery.mjs",
     "test:discovery": "node --test scripts/generate-sitemap.test.mjs scripts/verify-discovery.test.mjs",
     "test:planner": "node --test scripts/schedule-planner.test.mjs scripts/schedule-needs.test.mjs scripts/schedule-degree.test.mjs scripts/sync-degrees.test.mjs scripts/sync-old-degrees.test.mjs",
+    "test:emojis": "node --test scripts/emojis.test.mjs",
     "sync-degrees": "node scripts/sync-degrees.mjs",
     "sync-emojis": "node scripts/sync-emojis.mjs"
   },

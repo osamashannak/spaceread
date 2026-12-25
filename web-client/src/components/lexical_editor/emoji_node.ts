@@ -9,9 +9,8 @@
 import type {EditorConfig, LexicalNode, NodeKey, SerializedTextNode, Spread,} from 'lexical';
 import {TextNode} from 'lexical';
 
-const FIXED_WIDTH_EMOJIS = new Set<string>([
-    '\u{1FAE9}',
-]);
+// How wide an emoji is in the editor, in em. The same as in a posted review.
+const EMOJI_WIDTH = 1.2;
 
 export type SerializedEmojiNode = Spread<
     {
@@ -95,22 +94,10 @@ function applyEmojiWrapperStyle(dom: HTMLElement, imageUrl: string, emojiText: s
     dom.style.backgroundImage = `url(${imageUrl})`;
     dom.style.backgroundPosition = 'center center';
     dom.style.backgroundRepeat = 'no-repeat';
-    dom.style.backgroundSize = '1em';
+    dom.style.backgroundSize = `${EMOJI_WIDTH}em`;
     dom.style.caretColor = 'var(--color-text)';
     dom.style.color = 'transparent';
-    dom.style.removeProperty('-webkit-text-fill-color');
-
-    resetFixedWidthEmojiStyle(dom);
-
-    if (FIXED_WIDTH_EMOJIS.has(emojiText)) {
-        dom.style.display = 'inline-block';
-        dom.style.height = '1.2em';
-        dom.style.lineHeight = '1';
-        dom.style.margin = '0 .075em';
-        dom.style.overflow = 'hidden';
-        dom.style.verticalAlign = '-0.2em';
-        dom.style.width = '1.2em';
-    }
+    dom.style.margin = '0 .075em';
 }
 
 function applyEmojiTextStyle(dom: HTMLElement): void {
@@ -119,14 +106,26 @@ function applyEmojiTextStyle(dom: HTMLElement): void {
     dom.style.setProperty('-webkit-text-fill-color', 'transparent');
 }
 
-function resetFixedWidthEmojiStyle(dom: HTMLElement): void {
-    dom.style.removeProperty('display');
-    dom.style.removeProperty('height');
-    dom.style.removeProperty('line-height');
-    dom.style.removeProperty('margin');
-    dom.style.removeProperty('overflow');
-    dom.style.removeProperty('vertical-align');
-    dom.style.removeProperty('width');
+/**
+ * Gives an emoji in the editor the width of its picture. The invisible text under the picture is drawn with the
+ * device's own emojis, which can be wider, and much wider if the device doesn't know the emoji.
+ */
+export function fitEmojiWidth(dom: HTMLElement): void {
+    const text = dom.firstElementChild as HTMLElement | null;
+    if (text === null) return;
+
+    dom.style.padding = '';
+    text.style.fontSize = '';
+    text.style.lineHeight = '';
+
+    const width = text.getBoundingClientRect().width / parseFloat(getComputedStyle(dom).fontSize);
+
+    if (width > EMOJI_WIDTH) {
+        text.style.fontSize = `${EMOJI_WIDTH / width}em`;
+        text.style.lineHeight = '1';
+    } else if (width > 0) {
+        dom.style.padding = `0 ${(EMOJI_WIDTH - width) / 2}em`;
+    }
 }
 
 export function $isEmojiNode(
