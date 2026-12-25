@@ -27,7 +27,7 @@ export function fontsReady() {
     return Promise.race([load(pageFonts), timeout]).catch(() => undefined);
 }
 
-/** Apple devices only need all of these for the planner. */
+/** Only the planner uses all of these. */
 export function loadPlannerFonts() {
     if (!document.fonts?.load) return Promise.resolve();
 

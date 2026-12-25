@@ -91,9 +91,9 @@
 }
 
 :root {
-  // The logo and the planner keep it on every device.
+  // The logo and the planner.
   --font-brand: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
-  font-family: var(--font-brand);
+  font-family: Inter, "Segoe UI", Roboto, Helvetica, sans-serif;
 
   // Set in index.html. Apple's font comes with the device, in English and Arabic.
   &[data-apple] {

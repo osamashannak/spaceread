@@ -4,6 +4,15 @@
     <style>
         @font-face {
             font-display: swap;
+            font-family: 'Inter';
+            font-style: normal;
+            font-weight: 100 900;
+            src: url('./src/assets/fonts/inter-latin-variable.woff2') format('woff2');
+        }
+
+        /* The logo and the planner. */
+        @font-face {
+            font-display: swap;
             font-family: 'Montserrat';
             font-style: normal;
             font-weight: 400;
@@ -35,20 +44,21 @@
         }
     </style>
     <!-- Fetches this page's fonts right away, so it can be drawn in them from the start. Apple devices use the
-         one they come with, except for the logo and the planner. Above the style sheets, which hold up scripts
-         after them. See src/lib/fonts.ts. -->
+         one they come with instead of Inter. Above the style sheets, which hold up scripts after them.
+         See src/lib/fonts.ts. -->
     <script>
         (function () {
             var apple = /^(Mac|iP)/.test(navigator.platform);
-            var planner = /^\/schedule\/?$/.test(location.pathname);
-            // The logo only needs the boldest.
-            var weights = apple && !planner ? [700] : [400, 500, 600, 700];
+            // The logo.
+            var fonts = ["700 16px Montserrat"];
             if (apple) document.documentElement.setAttribute("data-apple", "");
-            window.pageFonts = weights.map(function (weight) {
-                return weight + " 16px Montserrat";
-            });
+            else fonts.push("400 16px Inter");
+            if (/^\/schedule\/?$/.test(location.pathname)) {
+                fonts.push("400 16px Montserrat", "500 16px Montserrat", "600 16px Montserrat");
+            }
+            window.pageFonts = fonts;
             if (document.fonts && document.fonts.load) {
-                window.pageFonts.forEach(function (font) {
+                fonts.forEach(function (font) {
                     document.fonts.load(font).catch(function () {});
                 });
             }
