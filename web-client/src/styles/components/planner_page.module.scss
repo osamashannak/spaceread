@@ -1,6 +1,7 @@
 @use "schedule/palette" as colors;
 
 .opening {
+  font-family: var(--font-brand);
   min-height: 100vh;
 
   // Only when it takes a while.

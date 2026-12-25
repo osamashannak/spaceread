@@ -91,7 +91,14 @@
 }
 
 :root {
-  font-family: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
+  // The logo and the planner keep it on every device.
+  --font-brand: Montserrat, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
+  font-family: var(--font-brand);
+
+  // Set in index.html. Apple's font comes with the device, in English and Arabic.
+  &[data-apple] {
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, Helvetica, sans-serif;
+  }
 
   // The mobile shell owns viewport clearance. Pages should only add their own
   // content spacing, not guess the height of fixed navigation.

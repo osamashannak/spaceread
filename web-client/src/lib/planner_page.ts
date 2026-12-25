@@ -1,5 +1,6 @@
 import type {ComponentType} from "react";
 import type {Catalogs} from "./schedule/opening.ts";
+import {loadPlannerFonts} from "./fonts.ts";
 
 // How long to stay on the page before, so the planner opens complete instead of empty.
 const PATIENCE_MS = 1000;
@@ -18,7 +19,7 @@ export const importPlanner = async () => {
 
 /** Gets the planner ready before it opens. Undefined when that takes too long, and the planner loads the rest itself. */
 export async function openPlanner(): Promise<Catalogs> {
-    const ready = Promise.all([import("./schedule/opening.ts").then(({prepare}) => prepare()), importPlanner()]).then(([catalogs]) => catalogs);
+    const ready = Promise.all([import("./schedule/opening.ts").then(({prepare}) => prepare()), importPlanner(), loadPlannerFonts()]).then(([catalogs]) => catalogs);
     const late = new Promise<undefined>((resolve) => setTimeout(resolve, PATIENCE_MS));
     return Promise.race([ready, late]).catch(() => undefined);
 }
@@ -30,7 +31,7 @@ export function warmPlanner() {
         return;
     }
     // Opening the planner tries again when this fails.
-    const load = () => void Promise.all([import("./schedule/opening.ts").then(({prepareFiles}) => prepareFiles()), importPlanner()]).catch(() => undefined);
+    const load = () => void Promise.all([import("./schedule/opening.ts").then(({prepareFiles}) => prepareFiles()), importPlanner(), loadPlannerFonts()]).catch(() => undefined);
     // Safari can't say when it's idle.
     const whenIdle = () => typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(load) : window.setTimeout(load, 1000);
     if (document.readyState === "complete") {

@@ -1,11 +1,6 @@
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
-    <!-- Fetched right away, so the page can be drawn in its own font from the start. See src/lib/fonts.ts. -->
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-regular.woff2"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-500.woff2"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-700.woff2"/>
-    <link rel="preload" as="font" type="font/woff2" crossorigin href="./src/assets/fonts/montserrat-v26-latin-800.woff2"/>
     <style>
         @font-face {
             font-display: swap;
@@ -39,6 +34,26 @@
             src: url('./src/assets/fonts/montserrat-v26-latin-800.woff2') format('woff2');
         }
     </style>
+    <!-- Fetches this page's fonts right away, so it can be drawn in them from the start. Apple devices use the
+         one they come with, except for the logo and the planner. Above the style sheets, which hold up scripts
+         after them. See src/lib/fonts.ts. -->
+    <script>
+        (function () {
+            var apple = /^(Mac|iP)/.test(navigator.platform);
+            var planner = /^\/schedule\/?$/.test(location.pathname);
+            // The logo only needs the boldest.
+            var weights = apple && !planner ? [700] : [400, 500, 600, 700];
+            if (apple) document.documentElement.setAttribute("data-apple", "");
+            window.pageFonts = weights.map(function (weight) {
+                return weight + " 16px Montserrat";
+            });
+            if (document.fonts && document.fonts.load) {
+                window.pageFonts.forEach(function (font) {
+                    document.fonts.load(font).catch(function () {});
+                });
+            }
+        })();
+    </script>
 
     <style>
         body {
@@ -57,6 +72,7 @@
             align-items: center;
             color: var(--color-brand);
             display: flex;
+            font-family: Montserrat, sans-serif;
             font-size: 26px;
             font-weight: 800;
             gap: 10px;
@@ -126,14 +142,6 @@
                 document.querySelector('meta[name="theme-color"]').setAttribute("content", "#1f262e");
             }
         })();
-    </script>
-    <!-- On a refresh the fonts are in the browser's cache. Taking them out now has them ready when the code runs. -->
-    <script>
-        if (document.fonts && document.fonts.load) {
-            [400, 500, 600, 700].forEach(function (weight) {
-                document.fonts.load(weight + " 16px Montserrat").catch(function () {});
-            });
-        }
     </script>
     <meta name="mobile-web-app-capable" content="yes">
 
