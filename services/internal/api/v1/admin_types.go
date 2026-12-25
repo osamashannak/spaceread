@@ -582,6 +582,18 @@ type AdminReviewAttachmentSummary struct {
 	ReviewDeleted bool    `json:"review_deleted"`
 }
 
+type AdminReviewAttachmentsDeleteRequest struct {
+	IDs []string `json:"ids"`
+}
+
+type AdminReviewAttachmentsDeleteResponse struct {
+	DeletedIDs []string `json:"deleted_ids"`
+	// InUseIDs are photos on a review, which can only be hidden.
+	InUseIDs []string `json:"in_use_ids"`
+	// FailedIDs are photos whose stored file couldn't be deleted. They are kept.
+	FailedIDs []string `json:"failed_ids"`
+}
+
 type AdminProfessorRequestSummary struct {
 	ID                     int64      `json:"id,string"`
 	ProfessorName          string     `json:"professor_name"`

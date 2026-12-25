@@ -80,7 +80,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /review-replies/{replyID}/review", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.MarkReviewReplyReviewed())))
 	mux.Handle("POST /review-replies/{replyID}/note", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SaveReviewReplyNote())))
 	mux.Handle("POST /review-attachments/{attachmentID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetAttachmentVisibility())))
-	mux.Handle("DELETE /review-attachments/{attachmentID}", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.DeleteAttachment())))
+	mux.Handle("POST /review-attachments/delete", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.DeleteAttachments())))
 
 	return middleware.CORS(mux)
 }

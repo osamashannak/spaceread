@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -1177,47 +1178,93 @@ func (db *AdminDB) SetAttachmentVisibility(ctx context.Context, decision Attachm
 	}, nil
 }
 
-// ErrAttachmentInUse is returned when a photo to delete is on a review, even a deleted one.
-var ErrAttachmentInUse = errors.New("attachment is on a review")
+// maxFileDeletes is how many stored files are deleted at the same time.
+const maxFileDeletes = 8
 
-// DeleteAttachment deletes a photo that isn't on a review. deleteFile removes the
-// stored file. If it fails the photo is kept, so that it can be tried again.
-func (db *AdminDB) DeleteAttachment(ctx context.Context, attachmentID int64, actorUserID *int64, deleteFile func(ctx context.Context, blobName string) error) error {
-	return pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
-		var (
-			blobName      string
-			previousState []byte
-			inUse         bool
-		)
-		err := tx.QueryRow(ctx, `
-			SELECT a.blob_name, to_jsonb(a), EXISTS (SELECT 1 FROM professor.review r WHERE r.attachment = a.id)
+// AttachmentDeleteResult has the ID of every photo in exactly one list.
+type AttachmentDeleteResult struct {
+	Deleted []int64 // including photos that were already gone
+	InUse   []int64 // on a review, even a deleted one
+	Failed  []int64 // the stored file couldn't be deleted
+}
+
+// DeleteAttachments deletes photos that aren't on a review. deleteFile removes a stored
+// file, and is called from several goroutines. A photo whose file couldn't be deleted
+// is kept, so that it can be tried again.
+func (db *AdminDB) DeleteAttachments(ctx context.Context, attachmentIDs []int64, actorUserID *int64, deleteFile func(ctx context.Context, blobName string) error) (*AttachmentDeleteResult, error) {
+	type photo struct {
+		id       int64
+		blobName string
+		inUse    bool
+		err      error
+	}
+	result := &AttachmentDeleteResult{}
+	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `
+			SELECT a.id, a.blob_name, EXISTS (SELECT 1 FROM professor.review r WHERE r.attachment = a.id)
 			FROM professor.review_attachment a
-			WHERE a.id = $1
-			FOR UPDATE`, attachmentID).Scan(&blobName, &previousState, &inUse)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
+			WHERE a.id = ANY($1::bigint[])
+			ORDER BY a.id
+			FOR UPDATE`, attachmentIDs)
 		if err != nil {
 			return err
 		}
-		if inUse {
-			return ErrAttachmentInUse
+		photos, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*photo, error) {
+			var p photo
+			return &p, row.Scan(&p.id, &p.blobName, &p.inUse)
+		})
+		if err != nil {
+			return err
 		}
 
-		if _, err := tx.Exec(ctx, `DELETE FROM professor.review_attachment WHERE id = $1`, attachmentID); err != nil {
-			return err
+		var wait sync.WaitGroup
+		slots := make(chan struct{}, maxFileDeletes)
+		for _, p := range photos {
+			if p.inUse {
+				continue
+			}
+			wait.Add(1)
+			slots <- struct{}{}
+			go func() {
+				defer wait.Done()
+				p.err = deleteFile(ctx, p.blobName)
+				<-slots
+			}()
 		}
-		if err := insertActionLog(ctx, tx, actionLogInput{
-			ActorUserID:   actorUserID,
-			TargetType:    "review_attachment",
-			TargetID:      strconv.FormatInt(attachmentID, 10),
-			Action:        "delete",
-			PreviousState: previousState,
-		}); err != nil {
-			return err
+		wait.Wait()
+
+		kept := map[int64]bool{}
+		for _, p := range photos {
+			switch {
+			case p.inUse:
+				kept[p.id] = true
+				result.InUse = append(result.InUse, p.id)
+			case p.err != nil:
+				kept[p.id] = true
+				result.Failed = append(result.Failed, p.id)
+			}
 		}
-		return deleteFile(ctx, blobName)
+		for _, id := range attachmentIDs {
+			if !kept[id] {
+				kept[id] = true // in case an ID was sent twice
+				result.Deleted = append(result.Deleted, id)
+			}
+		}
+
+		// Logged in one statement, so the activity log shows it as one decision.
+		_, err = tx.Exec(ctx, `
+			WITH deleted AS (
+				DELETE FROM professor.review_attachment WHERE id = ANY($1::bigint[]) RETURNING *
+			)
+			INSERT INTO moderation.action_log (actor_user_id, target_type, target_id, action, previous_state)
+			SELECT $2::bigint, 'review_attachment', deleted.id::text, 'delete', to_jsonb(deleted) FROM deleted`,
+			append([]int64{}, result.Deleted...), actorUserID)
+		return err
 	})
+	if err != nil {
+		return nil, fmt.Errorf("delete attachments: %w", err)
+	}
+	return result, nil
 }
 
 func (db *AdminDB) SaveReviewNote(ctx context.Context, decision ReviewNoteDecision) (*DecisionResult, error) {

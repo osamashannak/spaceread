@@ -942,9 +942,17 @@ export async function listAdminReviewPhotos(query: FeedQuery & { all_uploads?: b
     return adminFetch<{ attachments: AdminReviewAttachmentSummary[]; has_more: boolean }>(`/review-attachments?${queryString(query)}`, {signal});
 }
 
-/** Deletes a photo and its stored file for good. The server refuses photos that are on a review. */
-export async function deleteAdminReviewPhoto(id: string) {
-    return adminFetch<void>(`/review-attachments/${encodeURIComponent(id)}`, {method: "DELETE"});
+export type AdminDeleteReviewPhotosResponse = {
+    deleted_ids: string[];
+    /** On a review, so they can only be hidden. */
+    in_use_ids: string[];
+    /** The stored file couldn't be deleted, so they were kept. */
+    failed_ids: string[];
+};
+
+/** Deletes photos and their stored files for good. */
+export async function deleteAdminReviewPhotos(ids: string[]) {
+    return adminFetch<AdminDeleteReviewPhotosResponse>("/review-attachments/delete", {method: "POST", body: JSON.stringify({ids})});
 }
 
 export async function createAdminReason(body: { label: string; policy_area: string }) {

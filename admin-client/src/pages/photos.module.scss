@@ -1,3 +1,15 @@
+.toolbar {
+  margin-bottom: 14px;
+
+  label {
+    align-items: center;
+    cursor: pointer;
+    display: inline-flex;
+    font-weight: 500;
+    gap: 10px;
+  }
+}
+
 .grid {
   display: grid;
   gap: 24px 16px;
@@ -13,6 +25,30 @@
     flex-direction: column;
     gap: 8px;
     min-width: 0;
+    position: relative;
+  }
+
+  li[data-selected] .photo {
+    outline: 3px solid var(--color-action);
+    outline-offset: 2px;
+  }
+}
+
+// Larger than the checkbox, so that it is easy to press on a phone.
+.select {
+  cursor: pointer;
+  display: grid;
+  height: 44px;
+  place-items: center;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  z-index: 1;
+
+  input {
+    box-shadow: 0 0 0 3px var(--color-surface);
+    border-radius: 3px;
   }
 }
 

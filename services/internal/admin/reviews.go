@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -535,26 +536,59 @@ func (s *Server) SetAttachmentVisibility() http.Handler {
 	})
 }
 
-// DeleteAttachment deletes a photo and its stored file for good. Photos on a review can only be hidden.
-func (s *Server) DeleteAttachment() http.Handler {
+// maxDeletedAttachments is how many photos one request can delete.
+const maxDeletedAttachments = 500
+
+// DeleteAttachments deletes photos and their stored files for good. Photos on a review can only be hidden.
+func (s *Server) DeleteAttachments() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
-		attachmentID, ok := parsePathID(w, r, "attachmentID")
-		if !ok {
+		var request v1.AdminReviewAttachmentsDeleteRequest
+		code, err := jsonutil.Unmarshal(w, r, &request)
+		if err != nil {
+			jsonutil.MarshalResponse(w, code, v1.ErrorResponse{Error: code, Message: err.Error()})
 			return
+		}
+		if len(request.IDs) == 0 || len(request.IDs) > maxDeletedAttachments {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("choose between 1 and %d photos", maxDeletedAttachments))
+			return
+		}
+		ids := make([]int64, 0, len(request.IDs))
+		for _, value := range request.IDs {
+			id, err := strconv.ParseInt(value, 10, 64)
+			if err != nil || id <= 0 {
+				writeError(w, http.StatusBadRequest, "invalid photo id")
+				return
+			}
+			ids = append(ids, id)
 		}
 
-		err := s.db.DeleteAttachment(ctx, attachmentID, s.actorUserID(ctx), s.photoStorage.DeleteObject)
-		if errors.Is(err, admindb.ErrAttachmentInUse) {
-			writeError(w, http.StatusConflict, "This photo is on a review, so it can only be hidden.")
-			return
-		}
+		result, err := s.db.DeleteAttachments(ctx, ids, s.actorUserID(ctx), func(ctx context.Context, blobName string) error {
+			err := s.photoStorage.DeleteObject(ctx, blobName)
+			if err != nil {
+				logging.FromContext(ctx).Errorf("failed to delete the file of photo %s: %v", blobName, err)
+			}
+			return err
+		})
 		if err != nil {
-			s.writeDecisionError(w, r, err, "failed to delete photo")
+			logging.FromContext(ctx).Errorf("failed to delete photos: %v", err)
+			writeError(w, http.StatusInternalServerError, "failed to delete photos")
 			return
 		}
-		w.WriteHeader(http.StatusNoContent)
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminReviewAttachmentsDeleteResponse{
+			DeletedIDs: formatIDs(result.Deleted),
+			InUseIDs:   formatIDs(result.InUse),
+			FailedIDs:  formatIDs(result.Failed),
+		})
 	})
+}
+
+func formatIDs(ids []int64) []string {
+	formatted := make([]string, 0, len(ids))
+	for _, id := range ids {
+		formatted = append(formatted, strconv.FormatInt(id, 10))
+	}
+	return formatted
 }
 
 func (s *Server) SaveReviewNote() http.Handler {

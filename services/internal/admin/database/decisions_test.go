@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -43,10 +44,10 @@ func testProfessors(t *testing.T, db *database.DB) (exec func(sql string)) {
 		}
 	}
 	clean := func() {
-		exec(`DELETE FROM moderation.action_log WHERE target_id IN ('980001', '980002', '980011', '980012', '980021', '980022', '980023', 'admin-a@test', 'admin-b@test')`)
+		exec(`DELETE FROM moderation.action_log WHERE target_id IN ('980001', '980002', '980011', '980012', '980021', '980022', '980023', '980024', 'admin-a@test', 'admin-b@test')`)
 		exec(`DELETE FROM professor.review_report WHERE review_id IN (980001, 980002)`)
 		exec(`DELETE FROM professor.review WHERE id IN (980001, 980002)`)
-		exec(`DELETE FROM professor.review_attachment WHERE id IN (980021, 980022, 980023)`)
+		exec(`DELETE FROM professor.review_attachment WHERE id IN (980021, 980022, 980023, 980024)`)
 		exec(`DELETE FROM professor.professor_course_history WHERE email IN ('admin-a@test', 'admin-b@test')`)
 		exec(`DELETE FROM professor.professor WHERE email IN ('admin-a@test', 'admin-b@test')`)
 		exec(`DELETE FROM analytics.daily_count WHERE target IN ('admin-a@test', 'admin-b@test')`)
@@ -193,48 +194,84 @@ func TestAllUploadsIncludesPhotosWithoutAReview(t *testing.T) {
 	}
 }
 
-func TestDeleteAttachment(t *testing.T) {
+func TestDeleteAttachments(t *testing.T) {
 	ctx := context.Background()
 	db := testDB(t)
 	testPhotos(t, db)
-	admin := New(db)
-
-	var files []string
-	deleteFile := func(_ context.Context, blobName string) error {
-		files = append(files, blobName)
-		return nil
-	}
-	count := func(sql string) (n int) {
-		t.Helper()
-		if err := db.Pool.QueryRow(ctx, sql).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
-	}
-	const photos = `SELECT count(*) FROM professor.review_attachment WHERE id BETWEEN 980021 AND 980023`
-	const logged = `SELECT count(*) FROM moderation.action_log WHERE target_type = 'review_attachment' AND target_id = '980023'
-		AND action = 'delete' AND previous_state->>'blob_name' = 'admin-test-3'`
-
-	for _, id := range []int64{980021, 980022} {
-		if err := admin.DeleteAttachment(ctx, id, nil, deleteFile); !errors.Is(err, ErrAttachmentInUse) {
-			t.Fatalf("photo %d on a review: got %v", id, err)
-		}
-	}
-	unavailable := errors.New("storage is unavailable")
-	if err := admin.DeleteAttachment(ctx, 980023, nil, func(context.Context, string) error { return unavailable }); !errors.Is(err, unavailable) {
-		t.Fatalf("file not deleted: got %v", err)
-	}
-	if len(files) != 0 || count(photos) != 3 || count(logged) != 0 {
-		t.Fatalf("nothing should have changed: files %v, %d photos, %d logged", files, count(photos), count(logged))
-	}
-
-	if err := admin.DeleteAttachment(ctx, 980023, nil, deleteFile); err != nil {
+	// A second photo that was never posted.
+	if _, err := db.Pool.Exec(ctx, `INSERT INTO professor.review_attachment (id, mime_type, size, width, height, visible, blob_name)
+		VALUES (980024, 'image/png', 1, 1, 1, true, 'admin-test-4')`); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(files, []string{"admin-test-3"}) || count(photos) != 2 || count(logged) != 1 {
-		t.Fatalf("got files %v, %d photos, %d logged", files, count(photos), count(logged))
+	admin := New(db)
+
+	var mutex sync.Mutex
+	var files []string
+	broken := "admin-test-4"
+	remove := func(ids ...int64) AttachmentDeleteResult {
+		t.Helper()
+		files = nil
+		result, err := admin.DeleteAttachments(ctx, ids, nil, func(_ context.Context, blobName string) error {
+			if blobName == broken {
+				return errors.New("storage is unavailable")
+			}
+			mutex.Lock()
+			defer mutex.Unlock()
+			files = append(files, blobName)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return *result
 	}
-	if err := admin.DeleteAttachment(ctx, 980023, nil, deleteFile); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("second delete: got %v", err)
+	left := func() (ids []int64) {
+		t.Helper()
+		if err := db.Pool.QueryRow(ctx, `SELECT array_agg(id ORDER BY id) FROM professor.review_attachment WHERE id BETWEEN 980021 AND 980029`).Scan(&ids); err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+
+	// Photos on a review are never touched, and one failure doesn't stop the others.
+	got := remove(980021, 980022, 980023, 980024)
+	want := AttachmentDeleteResult{Deleted: []int64{980023}, InUse: []int64{980021, 980022}, Failed: []int64{980024}}
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(files, []string{"admin-test-3"}) || !reflect.DeepEqual(left(), []int64{980021, 980022, 980024}) {
+		t.Fatalf("got %+v, files %v, left %v", got, files, left())
+	}
+
+	// Trying again finishes the job. A photo that is already gone counts as deleted.
+	broken = ""
+	got = remove(980024, 980023, 980024)
+	if !reflect.DeepEqual(got, AttachmentDeleteResult{Deleted: []int64{980024, 980023}}) || !reflect.DeepEqual(files, []string{"admin-test-4"}) || !reflect.DeepEqual(left(), []int64{980021, 980022}) {
+		t.Fatalf("second try: got %+v, files %v, left %v", got, files, left())
+	}
+	var logged string
+	if err := db.Pool.QueryRow(ctx, `SELECT string_agg(previous_state->>'blob_name', ' ' ORDER BY id) FROM moderation.action_log
+		WHERE target_type = 'review_attachment' AND action = 'delete' AND target_id IN ('980021', '980022', '980023', '980024')`).Scan(&logged); err != nil {
+		t.Fatal(err)
+	}
+	if logged != "admin-test-3 admin-test-4" {
+		t.Fatalf("logged %q", logged)
+	}
+}
+
+func TestPhotosDeletedTogetherAreOneActivity(t *testing.T) {
+	ctx := context.Background()
+	db := testDB(t)
+	testPhotos(t, db)
+	if _, err := db.Pool.Exec(ctx, `UPDATE professor.review SET attachment = NULL WHERE id IN (980001, 980002)`); err != nil {
+		t.Fatal(err)
+	}
+	admin := New(db)
+	if _, err := admin.DeleteAttachments(ctx, []int64{980021, 980022, 980023}, nil, func(context.Context, string) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	entries, _, err := admin.ListActivity(ctx, ListActivityOptions{Limit: 1, TargetTypes: []string{"review_attachment"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Action != "delete" || entries[0].Count != 3 {
+		t.Fatalf("got %+v", entries)
 	}
 }
