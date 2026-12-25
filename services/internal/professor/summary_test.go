@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -14,8 +15,8 @@ import (
 
 func TestSummariesAreKeptByBrowsers(t *testing.T) {
 	loads := 0
-	server := &Server{summaryCache: cache.New[[]v1.ProfessorSummary](time.Hour)}
-	handler := server.professorSummaries("university", strings.TrimSpace, func(_ context.Context, name string) ([]v1.ProfessorSummary, error) {
+	lists := cache.New[[]v1.ProfessorSummary](time.Hour)
+	handler := new(Server).professorSummaries(lists, "university", strings.TrimSpace, func(_ context.Context, name string) ([]v1.ProfessorSummary, error) {
 		loads++
 		switch name {
 		case "known":
@@ -41,6 +42,31 @@ func TestSummariesAreKeptByBrowsers(t *testing.T) {
 		handler.ServeHTTP(recorder, httptest.NewRequest("GET", "/professor/popular"+test.query, nil))
 		if got := recorder.Header().Get("Cache-Control"); got != test.cacheControl || recorder.Code != test.status || loads != test.loads {
 			t.Errorf("%q: Cache-Control %q, status %d, %d loads, want %q, %d, %d", test.query, got, recorder.Code, loads, test.cacheControl, test.status, test.loads)
+		}
+	}
+}
+
+func TestOnlyAlternativesAreKeptForTwelveHours(t *testing.T) {
+	server, err := NewServer(nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := server.Routes()
+
+	for _, test := range []struct{ path, param, lifetime string }{
+		{"/professor/popular", "university", "1h0m0s"},
+		{"/professor/teaching", "course", "1h0m0s"},
+		{"/professor/alternatives", "email", "12h0m0s"},
+	} {
+		// Each cache answers with its own lifetime.
+		for _, lists := range []*cache.Cache[[]v1.ProfessorSummary]{server.summaryCache, server.alternativeCache} {
+			lifetime := time.Duration(reflect.ValueOf(lists).Elem().FieldByName("ttl").Int())
+			lists.Set(test.param+":1", []v1.ProfessorSummary{{Name: lifetime.String()}})
+		}
+		recorder := httptest.NewRecorder()
+		routes.ServeHTTP(recorder, httptest.NewRequest("GET", test.path+"?"+test.param+"=1", nil))
+		if got := recorder.Body.String(); !strings.Contains(got, `"`+test.lifetime+`"`) {
+			t.Errorf("%s: want a list kept for %s, got %s", test.path, test.lifetime, got)
 		}
 	}
 }

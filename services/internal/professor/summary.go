@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
+	"github.com/osamashannak/uaeu-space/services/pkg/cache"
 	"github.com/osamashannak/uaeu-space/services/pkg/jsonutil"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
 )
@@ -14,22 +15,24 @@ import (
 const summaryCacheControl = "private, max-age=300"
 
 func (s *Server) GetPopularProfessors() http.Handler {
-	return s.professorSummaries("university", strings.TrimSpace, s.db.GetPopularProfessors)
+	return s.professorSummaries(s.summaryCache, "university", strings.TrimSpace, s.db.GetPopularProfessors)
 }
 
 func (s *Server) GetCourseProfessors() http.Handler {
-	return s.professorSummaries("course", func(tag string) string {
+	return s.professorSummaries(s.summaryCache, "course", func(tag string) string {
 		return strings.ToUpper(strings.TrimSpace(tag))
 	}, s.db.GetCourseProfessors)
 }
 
+// Every professor has their own list, so few are asked for twice within an hour and they are kept for longer.
 func (s *Server) GetAlternativeProfessors() http.Handler {
-	return s.professorSummaries("email", func(email string) string {
+	return s.professorSummaries(s.alternativeCache, "email", func(email string) string {
 		return strings.ToLower(strings.TrimSpace(email))
 	}, s.db.GetAlternativeProfessors)
 }
 
 func (s *Server) professorSummaries(
+	lists *cache.Cache[[]v1.ProfessorSummary],
 	param string,
 	normalize func(string) string,
 	load func(context.Context, string) ([]v1.ProfessorSummary, error),
@@ -48,7 +51,7 @@ func (s *Server) professorSummaries(
 		}
 
 		key := param + ":" + value
-		if cached, ok := s.summaryCache.Get(key); ok {
+		if cached, ok := lists.Get(key); ok {
 			w.Header().Set("Cache-Control", summaryCacheControl)
 			jsonutil.MarshalResponse(w, http.StatusOK, cached)
 			return
@@ -66,7 +69,7 @@ func (s *Server) professorSummaries(
 
 		// Anyone can ask for made-up names, so empty answers would let the cache grow without end.
 		if len(professors) > 0 {
-			s.summaryCache.Set(key, professors)
+			lists.Set(key, professors)
 			w.Header().Set("Cache-Control", summaryCacheControl)
 		}
 		jsonutil.MarshalResponse(w, http.StatusOK, professors)
