@@ -1,10 +1,12 @@
 import wrapperStyles from "../../styles/components/professor/review_form.module.scss";
 import styles from "../../styles/components/global/emoji_selector.module.scss";
 import {useLexicalComposerContext} from "@lexical/react/LexicalComposerContext";
-import {$insertNodes, type LexicalEditor, TextNode} from "lexical";
+import {$createTextNode, $insertNodes, type LexicalEditor, TextNode} from "lexical";
 import {$createEmojiNode, EmojiNode, fitEmojiWidth} from "./emoji_node.ts";
 import {type WheelEvent, useEffect, useMemo, useState} from "react";
-import {findFirstEmoji, getEmojiUrl} from "../../lib/emoji.ts";
+import {findFirstPicture, getEmojiUrl} from "../../lib/emoji.ts";
+import {hasSystemEmoji} from "../../lib/system_emoji.ts";
+import Emoji from "../emoji.tsx";
 import {type PickerData, type PickerGroup, readPickerData, searchEmojis, SKIN_TONES, withSkinTone} from "../../lib/emoji_picker.ts";
 
 const PAGE_SIZE = 96;
@@ -12,7 +14,7 @@ const SKIN_TONE_KEY = "emoji_skin_tone";
 
 function findAndTransformEmoji(node: TextNode): null | TextNode {
     const text = node.getTextContent();
-    const match = findFirstEmoji(text);
+    const match = findFirstPicture(text);
 
     if (!match) {
         return null;
@@ -122,7 +124,7 @@ export default function EmojiSelector(props: {open?: boolean}) {
 
     function insertEmoji(emoji: string) {
         editor.update(() => {
-            $insertNodes([$createEmojiNode({emoji, imageUrl: getEmojiUrl(emoji)})]);
+            $insertNodes([hasSystemEmoji(emoji) ? $createTextNode(emoji) : $createEmojiNode({emoji, imageUrl: getEmojiUrl(emoji)})]);
 
             editor.blur();
         });
@@ -163,7 +165,7 @@ export default function EmojiSelector(props: {open?: boolean}) {
                         title="Skin tone"
                         type="button"
                     >
-                        <img alt="" draggable={false} src={getEmojiUrl(withSkinTone("✋", skinTone))}/>
+                        <Emoji emoji={withSkinTone("✋", skinTone)} size={22}/>
                     </button>
                 </form>
 
@@ -179,7 +181,7 @@ export default function EmojiSelector(props: {open?: boolean}) {
                                 title={name}
                                 type="button"
                             >
-                                <img alt="" draggable={false} src={getEmojiUrl(withSkinTone("✋", tone))}/>
+                                <Emoji emoji={withSkinTone("✋", tone)} size={22}/>
                             </button>
                         ))}
                     </div>
@@ -202,7 +204,7 @@ export default function EmojiSelector(props: {open?: boolean}) {
                                     title={name}
                                     type="button"
                                 >
-                                    <img alt="" draggable={false} loading="lazy" src={getEmojiUrl(emojis[0].emoji)}/>
+                                    <Emoji emoji={emojis[0].emoji} size={22} lazy/>
                                 </button>
                             ))}
                         </div>
@@ -231,7 +233,7 @@ export default function EmojiSelector(props: {open?: boolean}) {
                                             title={name}
                                             type="button"
                                         >
-                                            <img alt="" draggable={false} loading="lazy" src={getEmojiUrl(withSkinTone(emoji, skinTone))}/>
+                                            <Emoji emoji={withSkinTone(emoji, skinTone)} size={24} lazy/>
                                         </button>
                                     ))}
                                 </div>

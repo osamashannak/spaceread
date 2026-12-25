@@ -1,5 +1,6 @@
 import {EMOJI_LIST} from "../generated/emoji_list.ts";
 import {getTwemojiSvgUrl} from "../twemoji_config.ts";
+import {hasSystemEmoji} from "./system_emoji.ts";
 
 type EmojiTextMatch = {
     emoji: string;
@@ -59,6 +60,17 @@ export function findFirstEmoji(text: string, from = 0): EmojiTextMatch | null {
     return null;
 }
 
+/** Like findFirstEmoji, but skips the ones that the device shows itself. */
+export function findFirstPicture(text: string, from = 0) {
+    let match = findFirstEmoji(text, from);
+
+    while (match && hasSystemEmoji(match.emoji)) {
+        match = findFirstEmoji(text, match.endIndex);
+    }
+
+    return match;
+}
+
 /** The name of an emoji's picture. Twemoji keeps the style character only in joined emojis. */
 export function getEmojiCode(emoji: string) {
     // The one picture that doesn't follow the rule.
@@ -67,6 +79,13 @@ export function getEmojiCode(emoji: string) {
     const text = emoji.includes(JOINER) ? emoji : withoutStyle(emoji);
 
     return Array.from(text, character => character.codePointAt(0)!.toString(16)).join("-");
+}
+
+/** The emoji that a picture's name stands for. */
+export function emojiFromCode(code: string) {
+    const text = String.fromCodePoint(...code.split("-").map(part => parseInt(part, 16)));
+
+    return emojisByText.get(withoutStyle(text)) ?? text;
 }
 
 export const getEmojiUrl = (emoji: string) => getTwemojiSvgUrl(getEmojiCode(emoji));
@@ -87,7 +106,7 @@ function replaceEmojis(node: Text) {
     const parts: Array<string | HTMLImageElement> = [];
     let end = 0;
 
-    for (let match = findFirstEmoji(text); match; match = findFirstEmoji(text, end)) {
+    for (let match = findFirstPicture(text); match; match = findFirstPicture(text, end)) {
         parts.push(text.slice(end, match.index), createEmojiImage(match.emoji));
         end = match.endIndex;
     }
@@ -97,7 +116,7 @@ function replaceEmojis(node: Text) {
     }
 }
 
-/** Replaces the emojis in an element's text with pictures, so they look the same on every device. */
+/** Replaces the emojis in an element's text with pictures, except on Apple devices. */
 export function parseText(element: HTMLElement) {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const textNodes: Text[] = [];

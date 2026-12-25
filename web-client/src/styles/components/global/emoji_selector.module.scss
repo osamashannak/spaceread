@@ -83,12 +83,6 @@
   outline-offset: 2px;
 }
 
-.categoryButton img {
-  display: block;
-  height: 22px;
-  width: 22px;
-}
-
 .body {
   max-height: 340px;
   overscroll-behavior: contain;
@@ -118,12 +112,6 @@
 
 .emojiButton:hover {
   background: rgba(4, 154, 229, 0.1);
-}
-
-.emojiButton img {
-  display: block;
-  height: 24px;
-  width: 24px;
 }
 
 .state {

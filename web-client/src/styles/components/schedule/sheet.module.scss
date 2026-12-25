@@ -114,7 +114,7 @@
   grid-template-columns: 34px 1fr;
   margin-top: 18px;
 
-  img {
+  [data-emoji] {
     display: block;
     margin-top: 1px;
   }
@@ -197,7 +197,7 @@
     font-weight: 700;
   }
 
-  img {
+  [data-emoji] {
     vertical-align: -3px;
   }
 }

@@ -635,7 +635,7 @@
     max-width: calc(100% - 16px);
   }
 
-  img {
+  [data-emoji] {
     flex-shrink: 0;
   }
 
@@ -1191,7 +1191,7 @@
     width: 100%;
   }
 
-  img {
+  [data-emoji] {
     flex-shrink: 0;
   }
 }

@@ -1,5 +1,7 @@
 import {getDegreeCatalog, getScheduleCatalog, getScheduleSections} from "../../api/schedule.ts";
 import {getTwemojiSvgUrl} from "../../twemoji_config.ts";
+import {emojiFromCode} from "../emoji.ts";
+import {hasSystemEmoji} from "../system_emoji.ts";
 import {CURRENT_CATALOG, updateCodes, withoutInternships} from "./catalogs.ts";
 import {withPlaceholders} from "./open_courses.ts";
 import {loadPlanner} from "./storage.ts";
@@ -34,6 +36,8 @@ export async function loadCatalogs(since: number | null) {
 export type Catalogs = Awaited<ReturnType<typeof loadCatalogs>>;
 
 function loadPicture(code: string) {
+    if (hasSystemEmoji(emojiFromCode(code))) return;
+
     const picture = pictures.get(code) ?? new Image();
     picture.src ||= getTwemojiSvgUrl(code);
     pictures.set(code, picture);

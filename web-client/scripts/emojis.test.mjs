@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EMOJI_LIST } from '../src/generated/emoji_list.ts';
-import { findFirstEmoji, getEmojiCode } from '../src/lib/emoji.ts';
+import { emojiFromCode, findFirstEmoji, getEmojiCode } from '../src/lib/emoji.ts';
 import { readPickerData, searchEmojis, SKIN_TONES, withSkinTone } from '../src/lib/emoji_picker.ts';
 import { readEmojis, searchWords } from './sync-emojis.mjs';
 
@@ -49,6 +49,10 @@ test('picture names', () => {
   assert.equal(getEmojiCode('1️⃣'), '31-20e3');
   assert.equal(getEmojiCode('❤️‍🔥'), '2764-fe0f-200d-1f525');
   assert.equal(getEmojiCode('👁️‍🗨️'), '1f441-200d-1f5e8');
+});
+
+test('a picture name leads back to its emoji', () => {
+  for (const emoji of emojis) assert.equal(emojiFromCode(getEmojiCode(emoji)), emoji);
 });
 
 test('the picker shows each emoji once, without skin tones', () => {

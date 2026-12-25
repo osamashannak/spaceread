@@ -1,6 +1,7 @@
-import {getTwemojiSvgUrl} from "../../twemoji_config.ts";
+import SiteEmoji from "../emoji.tsx";
+import {emojiFromCode} from "../../lib/emoji.ts";
 
-/** An emoji that looks the same on every device. Without a label it's only decoration. */
-export default function Emoji({code, label = "", size = 20}: {code: string; label?: string; size?: number}) {
-    return <img src={getTwemojiSvgUrl(code)} alt={label} width={size} height={size} draggable={false}/>;
+/** An emoji by the name of its picture. Without a label it's only decoration. */
+export default function Emoji({code, label, size = 20}: {code: string; label?: string; size?: number}) {
+    return <SiteEmoji emoji={emojiFromCode(code)} label={label} size={size}/>;
 }

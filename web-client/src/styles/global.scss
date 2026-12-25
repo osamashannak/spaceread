@@ -213,6 +213,17 @@ button {
   -webkit-user-select: none;
 }
 
+// See components/emoji.tsx.
+.system-emoji {
+  display: inline-block;
+  font-family: "Apple Color Emoji", sans-serif;
+  font-style: normal;
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 img.emoji {
   height: 1.2em;
   width: 1.2em;
