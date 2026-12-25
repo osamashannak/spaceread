@@ -60,61 +60,50 @@ func (db *ProfessorDB) GetProfessor(ctx context.Context, email string) (*model.P
 	return &prof, nil
 }
 
+// GetSimilarProfessors returns the three professors that the most students from
+// the given sessions also reviewed.
 func (db *ProfessorDB) GetSimilarProfessors(ctx context.Context, sessions []int64, professorEmail, university string) ([]v1.SimilarProfessor, error) {
+	similarProfessors := make([]v1.SimilarProfessor, 0)
+	if len(sessions) == 0 {
+		return similarProfessors, nil
+	}
+
+	// This runs on most professor pages, so it groups the reviews before it looks up any professor.
 	rows, err := db.Db.Pool.Query(ctx, `
-				WITH profs AS (
-				SELECT 
-					p.email,
-					p.name,
-					p.college
-				FROM professor.professor p
-				JOIN professor.review r ON r.professor_email = p.email
-				WHERE r.session_id = ANY($1::bigint[]) 
-				AND p.email != $2
-				AND p.university = $3
-				AND p.visible = true
-				AND r.visible = true
+		WITH shared AS (
+			SELECT r.professor_email, COUNT(DISTINCT r.session_id) AS students
+			FROM professor.review r
+			WHERE r.session_id = ANY($1::bigint[])
+				AND r.professor_email != $2
+				AND r.visible
 				AND r.deleted_at IS NULL
 				AND r.created_at >= NOW() - INTERVAL '2 years'
-				GROUP BY p.email, p.name, p.college
-				ORDER BY COUNT(DISTINCT r.session_id) DESC
-				LIMIT 3
-			)
-			SELECT 
-				p.email AS professor_email,
-				p.name AS professor_name,
-				p.college AS professor_college,
-				COUNT(r.id) AS reviews_count,
-				COALESCE(AVG(r.score), 0) AS score,
-				rTop.content AS review_preview
-			FROM profs p
-			-- FIX: Added visibility and deleted checks here
-			JOIN professor.review r ON r.professor_email = p.email
+			GROUP BY r.professor_email
+		),
+		similar_professors AS (
+			SELECT p.email, p.name, p.college
+			FROM shared
+			JOIN professor.professor p ON p.email = shared.professor_email
+			WHERE p.university = $3 AND p.visible
+			ORDER BY shared.students DESC, p.email
+			LIMIT 3
+		)
+		SELECT p.email, p.name, p.college, totals.reviews, totals.score
+		FROM similar_professors p
+		CROSS JOIN LATERAL (
+			SELECT COUNT(*) AS reviews, COALESCE(AVG(r.score), 0) AS score
+			FROM professor.review r
+			WHERE r.professor_email = p.email
+				AND r.visible
+				AND r.deleted_at IS NULL
 				AND r.created_at >= NOW() - INTERVAL '2 years'
-				AND r.visible = true  
-				AND r.deleted_at IS NULL 
-			LEFT JOIN LATERAL (
-				SELECT r1.content
-				FROM professor.review r1
-				LEFT JOIN professor.review_rating rr ON rr.review_id = r1.id
-				WHERE r1.professor_email = p.email
-				AND r1.visible = true
-				AND r1.deleted_at IS NULL
-				AND r1.created_at >= NOW() - INTERVAL '2 years'
-				GROUP BY r1.id, r1.content
-				ORDER BY SUM(CASE WHEN rr.value THEN 1 ELSE 0 END) 
-						- SUM(CASE WHEN rr.value = false THEN 1 ELSE 0 END) DESC,
-							LENGTH(r1.content) DESC
-				LIMIT 1
-			) rTop ON true
-			GROUP BY p.email, p.name, p.college, rTop.content;`, sessions, professorEmail, university)
+		) totals
+		ORDER BY p.email`, sessions, professorEmail, university)
 
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-
-	similarProfessors := make([]v1.SimilarProfessor, 0)
 
 	for rows.Next() {
 		var sp v1.SimilarProfessor
@@ -125,7 +114,6 @@ func (db *ProfessorDB) GetSimilarProfessors(ctx context.Context, sessions []int6
 			&sp.ProfessorCollege,
 			&sp.ReviewsCount,
 			&sp.Score,
-			&sp.ReviewPreview,
 		); err != nil {
 			return nil, err
 		}
@@ -133,7 +121,7 @@ func (db *ProfessorDB) GetSimilarProfessors(ctx context.Context, sessions []int6
 		similarProfessors = append(similarProfessors, sp)
 	}
 
-	return similarProfessors, nil
+	return similarProfessors, rows.Err()
 }
 
 func (db *ProfessorDB) incrementProfessorViews(ctx context.Context, email string) error {

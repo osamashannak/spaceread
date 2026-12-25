@@ -13,24 +13,30 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 )
 
-// Set TEST_DATABASE_URL to a migrated, disposable database to run this test.
-func TestProfessorSummaries(t *testing.T) {
+// testStore connects the way the API does. Set TEST_DATABASE_URL to a migrated,
+// disposable database to run the tests that use it.
+func testStore(t *testing.T) (*ProfessorDB, *pgxpool.Pool) {
+	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL is not set")
 	}
-	ctx := context.Background()
 	config, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
-	pool, err := pgxpool.NewWithConfig(ctx, config)
+	pool, err := pgxpool.NewWithConfig(context.Background(), config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
-	store := New(&database.DB{Pool: pool})
+	t.Cleanup(pool.Close)
+	return New(&database.DB{Pool: pool}), pool
+}
+
+func TestProfessorSummaries(t *testing.T) {
+	store, pool := testStore(t)
+	ctx := context.Background()
 
 	exec := func(sql string, args ...any) {
 		t.Helper()

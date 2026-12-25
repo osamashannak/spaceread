@@ -50,7 +50,8 @@ type SimilarProfessor struct {
 	ProfessorCollege string  `json:"professor_college"`
 	ReviewsCount     int     `json:"reviews_count"`
 	Score            float64 `json:"score"`
-	ReviewPreview    string  `json:"review_preview"`
+	// Always empty. Pages opened before 22 December 2026 crash without it.
+	ReviewPreview string `json:"review_preview"`
 }
 
 type Review struct {
