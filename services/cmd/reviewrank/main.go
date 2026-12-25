@@ -20,7 +20,7 @@ import (
 type config struct {
 	Database    database.Config
 	BatchSize   int           `env:"REVIEW_RANK_BATCH_SIZE, default=100"`
-	ReviewDelay time.Duration `env:"REVIEW_RANK_REVIEW_DELAY, default=200ms"`
+	ReviewDelay time.Duration `env:"REVIEW_RANK_REVIEW_DELAY, default=0s"`
 	BatchDelay  time.Duration `env:"REVIEW_RANK_BATCH_DELAY, default=0s"`
 }
 
