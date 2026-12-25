@@ -1,6 +1,6 @@
 import type {ReactNode} from "react";
-import SearchDirectory from "./search_directory.tsx";
 import SearchSuggestions from "./search_suggestions.tsx";
+import SubjectCards from "./subject_cards.tsx";
 import styles from "../styles/pages/search_page.module.scss";
 
 type SearchPageProps = {
@@ -23,7 +23,7 @@ export default function SearchPage({type, title, search, planner, children}: Sea
             </section>
             {planner}
             <SearchSuggestions type={type}/>
-            <SearchDirectory type={type}/>
+            {type === "course" && <SubjectCards/>}
         </div>
     );
 }
