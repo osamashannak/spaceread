@@ -19,6 +19,7 @@ type Server struct {
 	generator *snowflake.Generator
 	cache     *cache.Cache[*jsonutil.Compressed]
 	catalogs  *cache.Cache[v1.ScheduleCatalogResponse]
+	schedules *cache.Cache[loadedSchedule]
 	fileCache *cache.Cache[[]v1.CourseFileCount]
 	storage   *blobstorage.BlobStorage
 	gateway   *gateway.Gateway
@@ -32,6 +33,7 @@ func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *b
 		generator: generator,
 		cache:     cache.New[*jsonutil.Compressed](24 * time.Hour),
 		catalogs:  cache.New[v1.ScheduleCatalogResponse](scheduleCatalogTTL),
+		schedules: cache.New[loadedSchedule](24 * time.Hour),
 		fileCache: cache.New[[]v1.CourseFileCount](time.Hour),
 		storage:   storage,
 		gateway:   gateway,

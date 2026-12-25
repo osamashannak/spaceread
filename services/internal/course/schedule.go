@@ -29,6 +29,13 @@ const (
 	startSyncTimeout   = 5 * time.Second
 )
 
+// loadedSchedule is what a term's sections looked like at a version of the saved schedule.
+type loadedSchedule struct {
+	version string
+	courses []v1.ScheduleCourse
+	rules   []json.RawMessage
+}
+
 var courseTagPattern = regexp.MustCompile(`^[A-Z]{2,5}[0-9]{3,4}[A-Z]?$`)
 
 // GetScheduleCatalog lists the courses offered in a term, the next one by default.
@@ -67,23 +74,32 @@ func (s *Server) GetScheduleCatalog() http.Handler {
 		defer s.refreshSchedule(ctx, terms[0].Code)()
 
 		code := terms[index].Code
-		sections, err := s.db.GetScheduleCatalog(ctx, code)
-		if err != nil {
-			logger.Errorf("failed to get schedule catalog for term %s: %v", code, err)
-			writeScheduleError(w, http.StatusInternalServerError, "an error occurred. please try again later.")
-			return
-		}
-
 		response := v1.ScheduleCatalogResponse{Term: code}
 		for _, term := range terms {
 			response.Terms = append(response.Terms, v1.ScheduleTerm{Code: term.Code, Name: term.Name})
 		}
+		version := ""
 		for _, term := range saved {
 			if term.Code == code {
 				response.UpdatedAt = term.SyncedAt.UTC().Format(time.RFC3339)
+				version = term.Version
 			}
 		}
-		response.Courses, response.Rules = scheduleCourses(sections)
+
+		// The sections are over a megabyte, so they are only loaded again after they changed.
+		loaded, ok := s.schedules.Get(code)
+		if !ok || loaded.version != version {
+			sections, err := s.db.GetScheduleCatalog(ctx, code)
+			if err != nil {
+				logger.Errorf("failed to get schedule catalog for term %s: %v", code, err)
+				writeScheduleError(w, http.StatusInternalServerError, "an error occurred. please try again later.")
+				return
+			}
+			loaded = loadedSchedule{version: version}
+			loaded.courses, loaded.rules = scheduleCourses(sections)
+			s.schedules.Set(code, loaded)
+		}
+		response.Courses, response.Rules = loaded.courses, loaded.rules
 
 		s.catalogs.Set(requested, response)
 		writeCompressedJSON(w, r, response)

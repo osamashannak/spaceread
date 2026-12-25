@@ -13,10 +13,16 @@ import (
 type ScheduleTerm struct {
 	models.Term
 	SyncedAt time.Time
+	// Version changes whenever the term's sections do.
+	Version string
 }
 
 func (db *CourseDB) GetScheduleTerms(ctx context.Context) ([]ScheduleTerm, error) {
-	rows, err := db.Db.Pool.Query(ctx, `SELECT code, name, synced_at FROM schedule.term`)
+	// A sync saves the sections first and then their rules, a few at a time.
+	rows, err := db.Db.Pool.Query(ctx, `
+		SELECT code, name, synced_at, concat_ws(' ', synced_at, (
+			SELECT max(details_checked_at) FROM schedule.section WHERE term = code))
+		FROM schedule.term`)
 	if err != nil {
 		return nil, err
 	}
@@ -25,7 +31,7 @@ func (db *CourseDB) GetScheduleTerms(ctx context.Context) ([]ScheduleTerm, error
 	var terms []ScheduleTerm
 	for rows.Next() {
 		var term ScheduleTerm
-		if err := rows.Scan(&term.Code, &term.Name, &term.SyncedAt); err != nil {
+		if err := rows.Scan(&term.Code, &term.Name, &term.SyncedAt, &term.Version); err != nil {
 			return nil, err
 		}
 		terms = append(terms, term)
