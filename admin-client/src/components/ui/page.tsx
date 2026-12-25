@@ -4,6 +4,7 @@ import {LoaderCircle, Search} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {formatNumber} from "@/lib/format";
+import {keptScroll} from "@/lib/scroll_memory";
 import {cn} from "@/lib/utils";
 import styles from "./page.module.scss";
 
@@ -98,8 +99,22 @@ export function Empty({title, children, actions, alert}: { title: string; childr
     );
 }
 
-export function Loading({label = "Loading"}: { label?: string }) {
-    return <div className={styles.loading} role="status"><Spinner size={24}/><span hidden>{label}</span></div>;
+// About as tall as the real ones, so that little moves when those arrive.
+const shapes = {rows: 108, table: 66, activity: 74, cards: 220, photos: 60, charts: 340, buttons: 0};
+
+/** Boxes in the shape of what is loading. After a refresh there are enough of them to stay in the same place. */
+export function Loading({shape = "rows", boxes}: { shape?: keyof typeof shapes; boxes?: number }) {
+    const [shown] = useState(() => boxes ?? Math.ceil((keptScroll() + window.innerHeight) / shapes[shape]));
+    return (
+        <div aria-label="Loading" className={styles.loading} data-shape={shape} role="status">
+            {Array.from({length: shown}, (_, index) => <div key={index}/>)}
+        </div>
+    );
+}
+
+/** A box in place of one number or a few words. */
+export function Blank({width}: { width: string }) {
+    return <span className={styles.blank} style={{width}}/>;
 }
 
 export function Spinner({size = 16}: { size?: number }) {
@@ -119,10 +134,14 @@ export function LoadMore({loading, onClick}: { loading: boolean; onClick: () => 
 }
 
 /** What a list shows while loading, after an error, or when it is empty. Null once there is something to show. */
-export function ListState({list, empty}: { list: { status: "loading" | "ready" | "error"; error: string; items: unknown[]; reload: () => void }; empty: ReactNode }) {
+export function ListState({list, empty, shape}: {
+    list: { status: "loading" | "ready" | "error"; error: string; items: unknown[]; reload: () => void };
+    empty: ReactNode;
+    shape?: keyof typeof shapes;
+}) {
     if (list.status === "error" && list.items.length === 0) {
         return <Empty alert actions={<Button type="button" variant="outline" onClick={list.reload}>Try again</Button>} title="This could not be loaded">{list.error}</Empty>;
     }
     if (list.items.length > 0) return null;
-    return list.status === "loading" ? <Loading/> : empty;
+    return list.status === "loading" ? <Loading shape={shape}/> : empty;
 }

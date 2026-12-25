@@ -2,9 +2,13 @@ import {type ReactNode, createContext, useCallback, useContext, useEffect, useMe
 import {useLocation} from "react-router-dom";
 import {type AdminQueueCounts, type AdminReason, type AdminSessionResponse, getAdminQueueCounts, listAdminReasons} from "@/lib/admin_api";
 import {useChanges} from "@/lib/changes";
+import {readSaved, save} from "@/lib/saved";
 
 const refreshEveryMs = 60_000;
 const identitiesKey = "admin-show-identities";
+// Both are shown again right after a refresh, until the new ones are here.
+const countsKey = "admin-counts";
+const reasonsKey = "admin-reasons";
 
 type AdminData = {
     user: AdminSessionResponse["user"];
@@ -31,21 +35,20 @@ export function useAdminData() {
 /** What every page needs: who is signed in, how much is waiting, and the reasons for decisions. */
 export function AdminDataProvider({user, children}: { user: AdminSessionResponse["user"]; children: ReactNode }) {
     const counts = useQueueCounts();
-    const [allReasons, setAllReasons] = useState<AdminReason[]>([]);
-    const [showIdentities, setShowIdentitiesState] = useState(() => readFlag(identitiesKey));
+    const [allReasons, setAllReasons] = useState(() => readSaved<AdminReason[]>("tab", reasonsKey) ?? []);
+    const [showIdentities, setShowIdentitiesState] = useState(() => Boolean(readSaved("device", identitiesKey)));
 
     const reloadReasons = useCallback(() => {
-        listAdminReasons().then(response => setAllReasons(response.reasons)).catch(() => undefined);
+        listAdminReasons().then(({reasons}) => {
+            save("tab", reasonsKey, reasons);
+            setAllReasons(reasons);
+        }).catch(() => undefined);
     }, []);
     useEffect(reloadReasons, [reloadReasons]);
 
     const setShowIdentities = useCallback((show: boolean) => {
         setShowIdentitiesState(show);
-        try {
-            if (show) localStorage.setItem(identitiesKey, "1"); else localStorage.removeItem(identitiesKey);
-        } catch {
-            // Storage can be blocked; the choice then lasts until the page is closed.
-        }
+        save("device", identitiesKey, show ? 1 : null);
     }, []);
 
     const value = useMemo<AdminData>(() => ({
@@ -65,7 +68,7 @@ export function AdminDataProvider({user, children}: { user: AdminSessionResponse
 /** Loaded again on every page, every minute, and shortly after each decision. */
 function useQueueCounts() {
     const {pathname} = useLocation();
-    const [counts, setCounts] = useState<AdminQueueCounts | null>(null);
+    const [counts, setCounts] = useState(() => readSaved<AdminQueueCounts>("tab", countsKey));
     const [version, setVersion] = useState(0);
     const timer = useRef(0);
 
@@ -79,7 +82,10 @@ function useQueueCounts() {
         const load = () => {
             if (document.hidden) return;
             // The last known counts are better than none, so a failure changes nothing.
-            getAdminQueueCounts(controller.signal).then(setCounts).catch(() => undefined);
+            getAdminQueueCounts(controller.signal).then(latest => {
+                save("tab", countsKey, latest);
+                setCounts(latest);
+            }).catch(() => undefined);
         };
         load();
         const interval = window.setInterval(load, refreshEveryMs);
@@ -91,12 +97,4 @@ function useQueueCounts() {
 
     useEffect(() => () => window.clearTimeout(timer.current), []);
     return counts;
-}
-
-function readFlag(key: string) {
-    try {
-        return localStorage.getItem(key) === "1";
-    } catch {
-        return false;
-    }
 }

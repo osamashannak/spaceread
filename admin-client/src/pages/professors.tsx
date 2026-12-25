@@ -37,7 +37,7 @@ export function ProfessorsPage() {
                 <Select aria-label="Status" options={statuses} value={filters.visible as typeof statuses[number]["value"]} onValue={visible => setFilters({...filters, visible})}/>
                 <Select aria-label="Order" options={sorts} value={filters.sort as typeof sorts[number]["value"]} onValue={sort => setFilters({...filters, sort})}/>
             </Filters>
-            <ListState empty={<Empty title="No professors found"/>} list={list}/>
+            <ListState empty={<Empty title="No professors found"/>} list={list} shape="table"/>
             {list.items.length > 0 && (
                 <>
                     <p className={styles.total}>{count(list.total ?? list.items.length, "professor")}</p>

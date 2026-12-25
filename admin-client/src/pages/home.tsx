@@ -4,10 +4,12 @@ import {ArrowRight} from "lucide-react";
 import {ActivityList} from "@/components/activity/activity_list";
 import {useLoaded} from "@/components/details/use_loaded";
 import {Button} from "@/components/ui/button";
-import {Empty, Loading, Page} from "@/components/ui/page";
+import {Blank, Empty, Loading, Page} from "@/components/ui/page";
 import {type AdminOverview, type AdminOverviewActivity, type AdminQueueCounts, getAdminOverview, listAdminActivity} from "@/lib/admin_api";
+import {useAdminData} from "@/layouts/admin_data";
 import {useChanges} from "@/lib/changes";
 import {age, count, formatNumber, timeAgo} from "@/lib/format";
+import {keptScroll} from "@/lib/scroll_memory";
 import styles from "./home.module.scss";
 
 const queues: { key: keyof AdminQueueCounts; to: string; label: string }[] = [
@@ -31,31 +33,29 @@ export function HomePage() {
         return {overview, entries: activity.entries};
     });
     useChanges(reload);
+    const {counts} = useAdminData();
 
     return (
         <Page title="Home">
-            {!data && (error
-                ? <Empty alert actions={<Button type="button" variant="outline" onClick={reload}>Try again</Button>} title="This could not be loaded">{error}</Empty>
-                : <Loading/>)}
-            {data && (
+            {!data && error ? <Empty alert actions={<Button type="button" variant="outline" onClick={reload}>Try again</Button>} title="This could not be loaded">{error}</Empty> : (
                 <>
                     <nav aria-label="Waiting for a decision" className={styles.queues}>
                         {queues.map(({key, to, label}) => {
-                            const waiting = data.overview.queues[key];
-                            const oldest = data.overview.oldest[key];
+                            const waiting = data?.overview.queues[key] ?? counts?.[key];
+                            const oldest = data?.overview.oldest[key];
                             return (
                                 <Link className={styles.queue} data-empty={waiting === 0 || undefined} key={key} to={to}>
                                     <span>{label}<ArrowRight aria-hidden="true" size={17}/></span>
-                                    <strong>{formatNumber(waiting)}</strong>
-                                    <small>{waiting === 0 ? "Nothing waiting" : oldest && `Oldest has waited ${age(oldest)}`}</small>
+                                    <strong>{waiting === undefined ? <Blank width="1.6em"/> : formatNumber(waiting)}</strong>
+                                    <small>{!data ? <Blank width="150px"/> : waiting === 0 ? "Nothing waiting" : oldest && `Oldest has waited ${age(oldest)}`}</small>
                                 </Link>
                             );
                         })}
                     </nav>
-                    <div className={styles.columns}>
+                    <div className={styles.columns} style={{minHeight: data ? undefined : keptScroll() + window.innerHeight}}>
                         <div>
                             <Section link={<Link to="/activity">Activity log</Link>} title="Latest decisions">
-                                {data.entries.length > 0 ? <ActivityList entries={data.entries} relative/> : <Empty title="No decisions yet"/>}
+                                {!data ? <Loading boxes={6} shape="activity"/> : data.entries.length > 0 ? <ActivityList entries={data.entries} relative/> : <Empty title="No decisions yet"/>}
                             </Section>
                         </div>
                         <div>
@@ -64,12 +64,12 @@ export function HomePage() {
                                     {weekly.map(({key, label}) => (
                                         <div key={key}>
                                             <dt>{label}</dt>
-                                            <dd><strong>{formatNumber(data.overview.last_week[key])}</strong><span>{formatNumber(data.overview.week_prior[key])} the week before</span></dd>
+                                            <dd>{data ? <><strong>{formatNumber(data.overview.last_week[key])}</strong><span>{formatNumber(data.overview.week_prior[key])} the week before</span></> : <Blank width="140px"/>}</dd>
                                         </div>
                                     ))}
                                 </dl>
                             </Section>
-                            <Section title="Files and schedules"><Health overview={data.overview}/></Section>
+                            <Section title="Files and schedules">{data ? <Health overview={data.overview}/> : <ul className={styles.rows}>{[1, 2, 3].map(row => <li key={row}><Blank width="170px"/><Blank width="120px"/></li>)}</ul>}</Section>
                         </div>
                     </div>
                 </>

@@ -31,7 +31,7 @@ export function CoursesPage() {
                 <SearchBox placeholder="Search code or name" value={filters.search} onSearch={search => setFilters({...filters, search})}/>
                 <Select aria-label="Order" options={sorts} value={filters.sort as Sort} onValue={sort => setFilters({...filters, sort})}/>
             </Filters>
-            <ListState empty={<Empty title="No courses found"/>} list={list}/>
+            <ListState empty={<Empty title="No courses found"/>} list={list} shape="table"/>
             {list.items.length > 0 && (
                 <>
                     <p className={styles.total}>{count(list.total ?? list.items.length, "course")}</p>

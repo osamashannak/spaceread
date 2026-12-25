@@ -102,7 +102,7 @@ export function PanelFrame({title, subtitle, state, identities, actions, childre
             <div className={styles.body}>
                 {!state ? children
                     : state.error ? <Empty alert actions={<Button type="button" variant="outline" onClick={state.reload}>Try again</Button>} title="This could not be loaded">{state.error}</Empty>
-                    : <Loading/>}
+                    : <Loading boxes={5}/>}
             </div>
         </>
     );

@@ -64,7 +64,7 @@ export function FakeVotesPage() {
                 <Select aria-label="Votes" options={values} value={value as Value} onValue={next => change({value: next})}/>
                 <Select aria-label="Order" options={groupSorts} value={filters.sort as GroupSort} onValue={sort => setFilters({...filters, sort})}/>
             </Filters>
-            <ListState empty={<Empty title="No repeated votes found"/>} list={list}/>
+            <ListState empty={<Empty title="No repeated votes found"/>} list={list} shape="cards"/>
             {groups.length > 0 && (
                 <>
                     <div className={styles.toolbar}>

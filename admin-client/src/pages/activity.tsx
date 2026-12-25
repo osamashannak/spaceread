@@ -36,7 +36,7 @@ export function ActivityPage() {
     return (
         <Page narrow description="Every decision admins have made." title="Activity log">
             <FilterTabs label="Show" tabs={tabs} value={type} onValue={value => setParam(value === "all" ? "" : value)}/>
-            <ListState empty={<Empty title="Nothing here yet"/>} list={list}/>
+            <ListState empty={<Empty title="Nothing here yet"/>} list={list} shape="activity"/>
             {[...days].map(([day, entries]) => (
                 <section className={styles.day} key={day}>
                     <h2>{day}</h2>

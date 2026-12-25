@@ -7,7 +7,7 @@ import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Dialog} from "@/components/ui/dialog";
 import {ListItem, listStyles} from "@/components/ui/list";
-import {Empty, ErrorNotice, Filters, ListState, LoadMore, Page, SearchBox} from "@/components/ui/page";
+import {Blank, Empty, ErrorNotice, Filters, ListState, LoadMore, Page, SearchBox} from "@/components/ui/page";
 import {Select} from "@/components/ui/select";
 import {useToast} from "@/components/ui/toast";
 import {useAdminData} from "@/layouts/admin_data";
@@ -86,10 +86,10 @@ export function ReviewsPage() {
                 <Select aria-label="Posted" options={periods} value={filters.from as typeof periods[number]["value"]} onValue={from => change({from})}/>
                 <Select aria-label="Order" options={sorts} value={filters.sort as typeof sorts[number]["value"]} onValue={sort => change({sort})}/>
             </Filters>
+            {(items.length > 0 || list.status === "loading") && <p className={listStyles.total}>{items.length > 0 ? count(list.total ?? items.length, "review") : <Blank width="90px"/>}</p>}
             <ListState empty={<Empty title="No reviews match">Try fewer filters.</Empty>} list={list}/>
             {items.length > 0 && (
                 <>
-                    <p className={listStyles.total}>{count(list.total ?? items.length, "review")}</p>
                     <ul className={listStyles.list}>
                         {items.map(review => (
                             <ListItem

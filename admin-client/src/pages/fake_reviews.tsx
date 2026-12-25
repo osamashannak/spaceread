@@ -27,7 +27,7 @@ export function FakeReviewsPage() {
     const [filters, setFilters] = useUrlFilters(defaults);
     const {search, certainty} = filters;
     const list = useList<Pair>(JSON.stringify({search, certainty}), async (_, signal) => {
-        const {pairs} = await listAdminSuspiciousReviewPairs(signal, {search, min_score: certainty, similarity_threshold: "0.5", visible: "both", professor_email: "", include_content_only: "false"});
+        const {pairs} = await listAdminSuspiciousReviewPairs(signal, {search, min_score: certainty, similarity_threshold: "0.5", visible: "both", professor_email: ""});
         return {items: pairs, hasMore: false};
     }, pair => `${pair.review_1.id}|${pair.review_2.id}`);
     const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -93,7 +93,7 @@ export function FakeReviewsPage() {
                 <Select aria-label="How likely" options={certainties} value={certainty as Certainty} onValue={next => change({certainty: next})}/>
                 <Select aria-label="Order" options={groupSorts} value={filters.sort as GroupSort} onValue={sort => setFilters({...filters, sort})}/>
             </Filters>
-            <ListState empty={<Empty title="No repeated reviews found"/>} list={list}/>
+            <ListState empty={<Empty title="No repeated reviews found"/>} list={list} shape="cards"/>
             {error && <ErrorNotice>{error}</ErrorNotice>}
             {groups.length > 0 && (
                 <>

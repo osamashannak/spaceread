@@ -16,6 +16,39 @@
       document.documentElement.setAttribute("data-theme", theme);
     })();
   </script>
+  <!-- To change the font, replace Inter here and below, and in src/styles/global.scss. -->
+  <style>
+    @font-face {
+      font-display: swap;
+      font-family: "Inter";
+      font-style: normal;
+      font-weight: 100 900;
+      src: url("./src/assets/fonts/inter-latin-variable.woff2") format("woff2");
+    }
+
+    /* Only the logo. */
+    @font-face {
+      font-display: swap;
+      font-family: "Montserrat";
+      font-style: normal;
+      font-weight: 800;
+      src: url("./src/assets/fonts/montserrat-v26-latin-800.woff2") format("woff2");
+    }
+  </style>
+  <!-- Starts loading the fonts before the rest of the code. See src/lib/fonts.ts. -->
+  <script>
+    (function () {
+      var fonts = ["800 16px Montserrat"];
+      // Apple devices use the font they come with.
+      if (!/^(Mac|iP)/.test(navigator.platform)) fonts.push("400 16px Inter");
+      window.pageFonts = fonts;
+      if (document.fonts && document.fonts.load) {
+        fonts.forEach(function (font) {
+          document.fonts.load(font).catch(function () {});
+        });
+      }
+    })();
+  </script>
   <title>SpaceRead Admin</title>
 </head>
 <body>

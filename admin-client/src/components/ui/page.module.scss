@@ -151,10 +151,130 @@
 }
 
 .loading {
-  color: var(--color-text-faint);
-  display: flex;
-  justify-content: center;
-  padding: 56px;
+  animation: pulse 1.8s ease-in-out infinite;
+
+  // Each box is a row with a title and a line of text.
+  > div {
+    border-bottom: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: 108px;
+    justify-content: center;
+
+    &::before,
+    &::after {
+      background: var(--color-fill);
+      border-radius: 6px;
+      content: "";
+      height: 14px;
+      max-width: 100%;
+      width: 220px;
+    }
+
+    &::after {
+      width: 78%;
+    }
+  }
+
+  &[data-shape="table"] > div,
+  &[data-shape="activity"] > div {
+    align-items: center;
+    flex-direction: row;
+    height: 66px;
+    justify-content: space-between;
+
+    &::after {
+      width: 64px;
+    }
+  }
+
+  &[data-shape="activity"] > div {
+    height: 74px;
+  }
+
+  &[data-shape="cards"],
+  &[data-shape="charts"] {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+
+    > div {
+      border: 1px solid var(--color-border-medium);
+      border-radius: var(--radius);
+      height: 200px;
+      justify-content: flex-start;
+      padding: 22px 20px;
+    }
+  }
+
+  &[data-shape="charts"] > div {
+    height: 320px;
+
+    &::after {
+      background: var(--color-surface-subtle);
+      flex: 1;
+      width: 100%;
+    }
+  }
+
+  &[data-shape="photos"] {
+    display: grid;
+    gap: 24px 16px;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+
+    @media (max-width: 520px) {
+      gap: 18px 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    > div {
+      border: 0;
+      gap: 12px;
+      height: auto;
+      justify-content: flex-start;
+
+      &::before {
+        aspect-ratio: 1;
+        border-radius: 12px;
+        height: auto;
+        width: 100%;
+      }
+
+      &::after {
+        margin-bottom: 62px;
+        width: 70%;
+      }
+    }
+  }
+
+  &[data-shape="buttons"] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    > div {
+      background: var(--color-fill);
+      border: 0;
+      border-radius: var(--radius-control);
+      height: 40px;
+
+      &::before,
+      &::after {
+        content: none;
+      }
+    }
+  }
+}
+
+.blank {
+  animation: pulse 1.8s ease-in-out infinite;
+  background: var(--color-fill);
+  border-radius: 6px;
+  display: inline-block;
+  height: 0.8em;
+  max-width: 100%;
+  vertical-align: -0.05em;
 }
 
 .spin {
@@ -173,6 +293,12 @@
   color: var(--color-danger);
   font-weight: 500;
   padding: 10px 14px;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
 }
 
 @keyframes spin {

@@ -54,7 +54,7 @@ export function PhotosPage() {
                 setSelected(new Set());
                 setShow(value);
             }}/>
-            <ListState empty={<Empty title="No photos found"/>} list={list}/>
+            <ListState empty={<Empty title="No photos found"/>} list={list} shape="photos"/>
             {deletable.length > 0 && (
                 <div className={styles.toolbar}>
                     <label>

@@ -93,7 +93,7 @@ export function RequestsPage() {
                 onValue={value => change({tab: value})}
             />
             <Filters><SearchBox placeholder="Search name, email, university or ID" value={filters.search} onSearch={search => change({search})}/></Filters>
-            <ListState empty={<Empty title={filters.search ? "No requests found" : "No requests waiting"}/>} list={list}/>
+            <ListState empty={<Empty title={filters.search ? "No requests found" : "No requests waiting"}/>} list={list} shape="cards"/>
             {selectable.length > 0 && (
                 <div className={styles.toolbar}>
                     <label>

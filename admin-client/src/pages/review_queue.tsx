@@ -213,8 +213,22 @@ export function ReviewQueuePage({kind}: { kind: keyof typeof queues }) {
 
     const undoButton = <Button disabled={busy || past.length === 0} data-undo type="button" variant="ghost" onClick={undo}><Undo2 size={16}/> Undo <Key>Z</Key></Button>;
 
+    const header = (
+        <header className={styles.top}>
+            <h1>{config.title}</h1>
+            <Select aria-label="Order" options={config.sorts} value={sort} onValue={value => setSort(value === config.sorts[0].value ? "" : value)}/>
+        </header>
+    );
+
     if (!review) {
-        if (loading) return <div className={queueStyles.done}><Loading/></div>;
+        if (loading) {
+            return (
+                <div className={queueStyles.queue}>
+                    <div className={queueStyles.content}><div className={styles.inner}>{header}<Loading boxes={4}/></div></div>
+                    <div className={queueStyles.side}><Loading boxes={4} shape="buttons"/></div>
+                </div>
+            );
+        }
         const [title, text] = error ? ["The reviews could not be loaded", error] : skipped > 0 ? ["Only skipped reviews are left", "Look at them again, or come back later."] : config.empty;
         return (
             <div className={queueStyles.done} data-queue>
@@ -239,10 +253,7 @@ export function ReviewQueuePage({kind}: { kind: keyof typeof queues }) {
         <div className={queueStyles.queue} data-queue>
             <div className={queueStyles.content} ref={contentRef}>
                 <div className={styles.inner}>
-                    <header className={styles.top}>
-                        <h1>{config.title}</h1>
-                        <Select aria-label="Order" options={config.sorts} value={sort} onValue={value => setSort(value === config.sorts[0].value ? "" : value)}/>
-                    </header>
+                    {header}
 
                     <article aria-live="polite" className={styles.review} key={review.id}>
                         <div className={styles.about}>

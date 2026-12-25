@@ -3,7 +3,7 @@ import {LineChart, type LineSeries} from "@/components/admin/line_chart";
 import {DetailsLink} from "@/components/details/details_context";
 import {Button} from "@/components/ui/button";
 import {listStyles} from "@/components/ui/list";
-import {Empty, FilterTabs, Loading, Page} from "@/components/ui/page";
+import {Blank, Empty, FilterTabs, Loading, Page} from "@/components/ui/page";
 import {Select} from "@/components/ui/select";
 import {type AdminStatsBucket, type AdminStatsCounts, type AdminStatsPoint, type AdminStatsRangeKey, type AdminStatsResponse, getAdminStats} from "@/lib/admin_api";
 import {errorMessage, formatNumber} from "@/lib/format";
@@ -56,7 +56,16 @@ export function StatisticsPage() {
         >
             <FilterTabs label="Period" tabs={ranges} value={range} onValue={value => setView({range: value, bucket: ""})}/>
             {error && <Empty alert actions={<Button type="button" variant="outline" onClick={() => setVersion(current => current + 1)}>Try again</Button>} title="The statistics could not be loaded">{error}</Empty>}
-            {!data && loading && <Loading/>}
+            {!data && loading && (
+                <div className={styles.content}>
+                    <Section title="What students sent">
+                        <div className={styles.figures}>
+                            {["Reviews", "Replies", "Votes on reviews", "Files", "Professor requests", "People who took part"].map(label => <Figure before={<Blank width="120px"/>} key={label} label={label} value={<Blank width="70px"/>}/>)}
+                        </div>
+                        <Loading shape="charts"/>
+                    </Section>
+                </div>
+            )}
             {data && !error && (
                 <div className={cn(styles.content, loading && styles.updating)}>
                     <Statistics before={ranges.find(option => option.value === data.range.key)?.before ?? ""} data={data}/>
@@ -198,7 +207,7 @@ function Panel({title, children}: { title: string; children: ReactNode }) {
     return <section className={styles.panel}><h3>{title}</h3>{children}</section>;
 }
 
-function Figure({label, value, before}: { label: string; value: string; before?: string }) {
+function Figure({label, value, before}: { label: string; value: ReactNode; before?: ReactNode }) {
     return <div className={styles.figure}><span>{label}</span><strong>{value}</strong>{before && <small>{before}</small>}</div>;
 }
 

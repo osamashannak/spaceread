@@ -1,31 +1,43 @@
 import {useCallback, useEffect, useState, type ReactNode} from "react";
 import {Button} from "@/components/ui/button";
-import {Loading} from "@/components/ui/page";
+import {Spinner} from "@/components/ui/page";
 import {AdminApiError, getAdminSession, type AdminSessionResponse} from "@/lib/admin_api";
 import {adminAuthLostEvent, adminLoginUrl} from "@/lib/admin_auth";
+import {readSaved, save} from "@/lib/saved";
 import logo from "@/assets/logo.svg";
 import styles from "./admin_access_gate.module.scss";
 
+type User = AdminSessionResponse["user"];
 type GateState =
     | { status: "checking" }
-    | { status: "ready"; session: AdminSessionResponse }
+    | { status: "ready"; user: User }
     | { status: "unauthenticated" }
     | { status: "forbidden" }
     | { status: "error"; message: string };
 
-/** Shows the panel only to signed-in admins. The server checks this again on every request. */
-export function AdminAccessGate({children}: { children: (user: AdminSessionResponse["user"]) => ReactNode }) {
-    const [gate, setGate] = useState<GateState>({status: "checking"});
+const userKey = "admin-user";
+
+/**
+ * Shows the panel only to signed-in admins. Whoever was signed in last sees it right away, while their
+ * access is checked. There is nothing in it until then, because the server checks every request itself.
+ */
+export function AdminAccessGate({children}: { children: (user: User) => ReactNode }) {
+    const [gate, setGate] = useState<GateState>(() => {
+        const user = readSaved<User>("device", userKey);
+        return user ? {status: "ready", user} : {status: "checking"};
+    });
 
     const checkAccess = useCallback(async (signal?: AbortSignal) => {
-        setGate({status: "checking"});
-
         try {
-            const session = await getAdminSession(signal);
-            setGate({status: "ready", session});
+            const {user} = await getAdminSession(signal);
+            save("device", userKey, user);
+            setGate({status: "ready", user});
         } catch (error) {
             if (error instanceof DOMException && error.name === "AbortError") return;
-            setGate(gateStateFromError(error));
+            const next = gateStateFromError(error);
+            if (next.status !== "error") save("device", userKey, null);
+            // Without a connection, the page that is open says so itself.
+            setGate(current => current.status === "ready" && next.status === "error" ? current : next);
         }
     }, []);
 
@@ -38,6 +50,7 @@ export function AdminAccessGate({children}: { children: (user: AdminSessionRespo
     useEffect(() => {
         const onAuthLost = (event: Event) => {
             const status = (event as CustomEvent<{ status?: number }>).detail?.status;
+            save("device", userKey, null);
             setGate(status === 403 ? {status: "forbidden"} : {status: "unauthenticated"});
         };
 
@@ -45,8 +58,8 @@ export function AdminAccessGate({children}: { children: (user: AdminSessionRespo
         return () => window.removeEventListener(adminAuthLostEvent, onAuthLost);
     }, []);
 
-    if (gate.status === "ready") return <>{children(gate.session.user)}</>;
-    if (gate.status === "checking") return <div className={styles.checking}><Loading label="Checking access"/></div>;
+    if (gate.status === "ready") return <>{children(gate.user)}</>;
+    if (gate.status === "checking") return <div aria-label="Checking access" className={styles.checking} role="status"><Spinner size={24}/></div>;
 
     if (gate.status === "unauthenticated") {
         return <AccessScreen title="Sign in to continue" message="Use your SpaceRead admin account." action={<Button asChild><a href={adminLoginUrl()}>Sign in</a></Button>}/>;
@@ -60,7 +73,10 @@ export function AdminAccessGate({children}: { children: (user: AdminSessionRespo
             />
         );
     }
-    return <AccessScreen title="Couldn't check your access" message={gate.message} action={<Button type="button" onClick={() => void checkAccess()}>Try again</Button>}/>;
+    return <AccessScreen title="Couldn't check your access" message={gate.message} action={<Button type="button" onClick={() => {
+        setGate({status: "checking"});
+        void checkAccess();
+    }}>Try again</Button>}/>;
 }
 
 function AccessScreen({title, message, action}: { title: string; message: string; action: ReactNode }) {

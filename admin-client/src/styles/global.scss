@@ -1,35 +1,3 @@
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-v26-latin-regular.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-v26-latin-500.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-v26-latin-700.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat-v26-latin-800.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-}
-
 // The same colour names as the public site's styles/global.scss, plus a few for the admin panel.
 // Use these names instead of writing a colour in a page's own styles, or that page will look
 // wrong in light or dark mode.
@@ -150,8 +118,9 @@ html {
 body {
   background: var(--color-bg);
   color: var(--color-text);
-  // Montserrat has no Arabic letters, so the fonts after it draw Arabic reviews.
-  font-family: Montserrat, "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans Arabic", Roboto, Helvetica, sans-serif;
+  // The first two are Apple's own font, which only its devices know. Letters that Inter doesn't have, like
+  // Arabic ones, are drawn in the device's font.
+  font-family: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", Roboto, Helvetica, sans-serif;
   font-size: 14px;
   font-synthesis: none;
   line-height: 1.5;

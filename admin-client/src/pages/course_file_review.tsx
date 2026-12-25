@@ -332,7 +332,14 @@ export function CourseFileReviewPage() {
     );
 
     if (!file) {
-        if (loading) return <div className={queueStyles.done}><Loading/></div>;
+        if (loading) {
+            return (
+                <div className={queueStyles.queue}>
+                    <div className={styles.viewer}><div className={styles.preview}/></div>
+                    <div className={queueStyles.side}><Loading boxes={1}/><Loading boxes={4} shape="buttons"/></div>
+                </div>
+            );
+        }
         return (
             <div className={queueStyles.done} data-queue>
                 <Empty

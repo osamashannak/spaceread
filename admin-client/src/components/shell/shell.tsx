@@ -1,4 +1,4 @@
-import {type ReactNode, useEffect, useRef, useState} from "react";
+import {type ReactNode, useEffect, useLayoutEffect, useRef, useState} from "react";
 import {Link, useLocation} from "react-router-dom";
 import {Menu, Moon, Search, Sun, X} from "lucide-react";
 import {type NavItem, navigation} from "@/components/shell/navigation";
@@ -9,6 +9,7 @@ import {isCovered, isTyping} from "@/components/ui/dialog";
 import {useAdminData} from "@/layouts/admin_data";
 import {count, formatNumber} from "@/lib/format";
 import {publicSiteUrl} from "@/lib/public_site";
+import {keepScroll, keptScroll} from "@/lib/scroll_memory";
 import {toggleTheme, useTheme} from "@/lib/theme";
 import logo from "@/assets/logo.svg";
 import styles from "./shell.module.scss";
@@ -21,9 +22,20 @@ export function Shell({covered, children}: { covered: boolean; children: ReactNo
     const [menuOpen, setMenuOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const mainRef = useRef<HTMLElement>(null);
+    const shownPath = useRef(pathname);
     const theme = useTheme();
 
+    useLayoutEffect(() => {
+        const main = mainRef.current!;
+        main.scrollTop = keptScroll();
+        const keep = () => keepScroll(main.scrollTop);
+        window.addEventListener("pagehide", keep);
+        return () => window.removeEventListener("pagehide", keep);
+    }, []);
+
     useEffect(() => {
+        if (shownPath.current === pathname) return;
+        shownPath.current = pathname;
         setMenuOpen(false);
         mainRef.current?.scrollTo({top: 0, behavior: "instant"});
     }, [pathname]);
