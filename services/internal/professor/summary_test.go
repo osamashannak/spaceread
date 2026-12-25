@@ -44,3 +44,20 @@ func TestSummariesAreKeptByBrowsers(t *testing.T) {
 		}
 	}
 }
+
+func TestListsAboutOneUniversityAreKeptApart(t *testing.T) {
+	server := &Server{summaryCache: cache.New[[]v1.ProfessorSummary](time.Hour)}
+	get := func(path, name string) string {
+		handler := server.professorSummaries("university", strings.TrimSpace, func(context.Context, string) ([]v1.ProfessorSummary, error) {
+			return []v1.ProfessorSummary{{Name: name}}, nil
+		})
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest("GET", path+"?university=known", nil))
+		return recorder.Body.String()
+	}
+
+	get("/professor/popular", "Popular")
+	if got := get("/professor/colleges", "Best in a college"); !strings.Contains(got, "Best in a college") {
+		t.Errorf("got another list: %s", got)
+	}
+}

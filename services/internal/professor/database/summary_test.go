@@ -111,6 +111,12 @@ func TestProfessorSummaries(t *testing.T) {
 
 	got, err := store.GetPopularProfessors(ctx, "Summary University")
 	check("popular", got, err, "perfect 5.0 3, steady 4.8 50, asked 4.0 3")
+	exec(`UPDATE professor.professor SET college = 'College of Law' WHERE email = 'perfect@summary.test'`)
+	got, err = store.GetCollegeProfessors(ctx, "Summary University")
+	check("colleges", got, err, "steady 4.8 50, asked 4.0 3, perfect 5.0 3")
+	if len(got) == 3 && got[2].College != "Law" {
+		t.Errorf("college: got %q, want Law", got[2].College)
+	}
 	got, err = store.GetCourseProfessors(ctx, "SUMTEST1")
 	check("teaching", got, err, "steady 4.8 50, asked 4.0 3, harsh 1.0 6")
 	got, err = store.GetAlternativeProfessors(ctx, "asked@summary.test")

@@ -17,6 +17,10 @@ func (s *Server) GetPopularProfessors() http.Handler {
 	return s.professorSummaries("university", strings.TrimSpace, s.db.GetPopularProfessors)
 }
 
+func (s *Server) GetCollegeProfessors() http.Handler {
+	return s.professorSummaries("university", strings.TrimSpace, s.db.GetCollegeProfessors)
+}
+
 func (s *Server) GetCourseProfessors() http.Handler {
 	return s.professorSummaries("course", func(tag string) string {
 		return strings.ToUpper(strings.TrimSpace(tag))
@@ -47,7 +51,8 @@ func (s *Server) professorSummaries(
 			return
 		}
 
-		key := param + ":" + value
+		// Two lists can be about the same university.
+		key := r.URL.Path + ":" + value
 		if cached, ok := s.summaryCache.Get(key); ok {
 			w.Header().Set("Cache-Control", summaryCacheControl)
 			jsonutil.MarshalResponse(w, http.StatusOK, cached)
