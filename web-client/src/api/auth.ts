@@ -85,10 +85,6 @@ export async function getAccountSettings() {
 
     try {
         response = await fetch(HOST + "/gate/account/settings", {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/json"
-            },
             credentials: "include"
         })
     } catch (error) {

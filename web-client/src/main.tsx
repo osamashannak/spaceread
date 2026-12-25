@@ -21,12 +21,9 @@ Sentry.init({
     integrations: [
         Sentry.browserTracingIntegration()
     ],
-    tracePropagationTargets: [
-        /^https:\/\/professor\.api\.spaceread\.net\/.*/,
-        // Without the tracing headers, browsers don't ask the server for permission before loading the classes.
-        /^https:\/\/course\.api\.spaceread\.net\/(?!schedule\/).*/,
-        /^https:\/\/auth\.api\.spaceread\.net\/.*/
-    ],
+    // The services don't read the tracing headers, and with them browsers ask the server for permission before
+    // every request.
+    tracePropagationTargets: [],
     tracesSampleRate: 0.1
 });
 
