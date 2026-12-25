@@ -58,16 +58,20 @@ func inspect(fileName string, contents []byte) []Finding {
 // These names are matched anywhere in the file, so even unusual layouts can't
 // hide them. The names are long enough not to appear in binary data by chance.
 var blockedPDFNames = map[string]Finding{
-	"JavaScript":    {Code: "pdf_javascript", Message: "PDF contains JavaScript"},
-	"Launch":        {Code: "pdf_launch", Message: "PDF can launch another program or file"},
-	"EmbeddedFile":  {Code: "pdf_embedded_file", Message: "PDF contains an attached file"},
-	"EmbeddedFiles": {Code: "pdf_embedded_file", Message: "PDF contains an attached file"},
-	"RichMedia":     {Code: "pdf_rich_media", Message: "PDF contains embedded rich media"},
-	"XFA":           {Code: "pdf_xfa", Message: "PDF contains a dynamic XFA form"},
+	"JavaScript": {Code: "pdf_javascript", Message: "PDF contains JavaScript"},
+	"Launch":     {Code: "pdf_launch", Message: "PDF can launch another program or file"},
+	"RichMedia":  {Code: "pdf_rich_media", Message: "PDF contains embedded rich media"},
+	"XFA":        {Code: "pdf_xfa", Message: "PDF contains a dynamic XFA form"},
 }
 
 func inspectPDF(contents []byte, found *findings) {
-	encrypted := false
+	encrypted, attached := false, false
+	var attachments []pdfAttachment
+	defer func() {
+		if attached {
+			found.add("pdf_embedded_file", describePDFAttachments(contents, attachments))
+		}
+	}()
 	var candidates []pdfStreamCandidate
 	forEachPDFName(contents, func(name string, end int) {
 		if blocked, ok := blockedPDFNames[name]; ok {
@@ -76,6 +80,8 @@ func inspectPDF(contents []byte, found *findings) {
 		switch name {
 		case "Encrypt":
 			encrypted = true
+		case "EmbeddedFile", "EmbeddedFiles":
+			attached = true
 		case "ObjStm", "First":
 			if len(candidates) <= maxPDFObjectStreams {
 				candidates = append(candidates, pdfStreamCandidate{end: end, typed: name == "ObjStm"})
@@ -90,6 +96,7 @@ func inspectPDF(contents []byte, found *findings) {
 	unreadable := func() {
 		found.add("pdf_unreadable", "Part of the PDF could not be read, so it can't be fully checked")
 	}
+	attachments = rawPDFAttachments(contents)
 	if len(candidates) > maxPDFObjectStreams {
 		unreadable()
 		return
@@ -135,11 +142,17 @@ func inspectPDF(contents []byte, found *findings) {
 			return
 		}
 		remaining -= int64(len(inflated))
+		described := false
 		forEachPDFName(inflated, func(name string, _ int) {
 			if blocked, ok := blockedPDFNames[name]; ok {
 				found.add(blocked.Code, blocked.Message)
 			}
+			attached = attached || name == "EmbeddedFile" || name == "EmbeddedFiles"
+			described = described || name == "EF"
 		})
+		if described && len(attachments) < maxPDFAttachments {
+			attachments = append(attachments, readPDFAttachments(inflated)...)
+		}
 	}
 }
 
@@ -256,6 +269,12 @@ func inspectOffice(contents []byte, depth int, found *findings) {
 		unreadable()
 		return
 	}
+	activeX := false
+	defer func() {
+		if activeX && !onlyQuizButtons(archive) {
+			found.add("active_content", "Office file contains ActiveX controls")
+		}
+	}()
 	for _, part := range archive.File {
 		name := strings.ToLower(part.Name)
 		if strings.HasSuffix(name, "/") {
@@ -265,8 +284,8 @@ func inspectOffice(contents []byte, depth int, found *findings) {
 		switch {
 		case strings.HasPrefix(base, "vbaproject") || base == "vbadata.xml":
 			found.add("macros", "Office file contains macros")
-		case strings.Contains(name, "/activex/"):
-			found.add("active_content", "Office file contains ActiveX controls")
+		case strings.Contains(name, activeXFolder):
+			activeX = true
 		case name == "[content_types].xml":
 			types, err := readPart(part)
 			if err != nil {
@@ -277,9 +296,7 @@ func inspectOffice(contents []byte, depth int, found *findings) {
 			if bytes.Contains(lower, []byte("vbaproject")) || bytes.Contains(lower, []byte("macroenabled")) {
 				found.add("macros", "Office file contains macros")
 			}
-			if bytes.Contains(lower, []byte("activex")) {
-				found.add("active_content", "Office file contains ActiveX controls")
-			}
+			activeX = activeX || bytes.Contains(lower, []byte("activex"))
 		case strings.HasSuffix(name, ".rels"):
 			if err := inspectRelationships(part, found); err != nil {
 				unreadable()
