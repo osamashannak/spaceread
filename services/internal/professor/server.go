@@ -14,6 +14,7 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
 	"github.com/osamashannak/uaeu-space/services/pkg/google/recaptcha"
 	"github.com/osamashannak/uaeu-space/services/pkg/google/translate"
+	"github.com/osamashannak/uaeu-space/services/pkg/jsonutil"
 	"github.com/osamashannak/uaeu-space/services/pkg/openai/moderation"
 	"github.com/osamashannak/uaeu-space/services/pkg/ses"
 	"github.com/osamashannak/uaeu-space/services/pkg/snowflake"
@@ -34,7 +35,7 @@ type Server struct {
 	moderation       contentModerator
 	vision           *vision.AzureVision
 	translate        *translate.Translate
-	cache            *cache.Cache[[]v1.ProfessorInList]
+	cache            *cache.Cache[*jsonutil.Compressed]
 	similarProfCache *cache.Cache[[]v1.SimilarProfessor]
 	courseCache      *cache.Cache[[]v1.CourseInList]
 	summaryCache     *cache.Cache[[]v1.ProfessorSummary]
@@ -59,7 +60,7 @@ func NewServer(db *database.ProfessorDB,
 		moderation:       moderation,
 		vision:           vision,
 		translate:        translate,
-		cache:            cache.New[[]v1.ProfessorInList](12 * time.Hour),
+		cache:            cache.New[*jsonutil.Compressed](12 * time.Hour),
 		similarProfCache: cache.New[[]v1.SimilarProfessor](7 * 24 * time.Hour),
 		courseCache:      cache.New[[]v1.CourseInList](7 * 24 * time.Hour),
 		summaryCache:     cache.New[[]v1.ProfessorSummary](time.Hour),

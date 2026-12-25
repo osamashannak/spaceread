@@ -23,11 +23,15 @@ func (s *Server) GetAll() http.Handler {
 
 		if cached, ok := s.cache.Get(university); ok {
 			logger.Debugf("returning cached professors for university: %s", university)
-			jsonutil.MarshalResponse(w, http.StatusOK, cached)
+			cached.Send(w, r)
 			return
 		}
 
+		var list *jsonutil.Compressed
 		professors, err := s.db.GetProfessors(ctx, university)
+		if err == nil {
+			list, err = jsonutil.Compress(professors)
+		}
 		if err != nil {
 			logger.Errorf("failed to get professors for university %s: %v", university, err)
 			errorResponse := v1.ErrorResponse{
@@ -39,9 +43,9 @@ func (s *Server) GetAll() http.Handler {
 		}
 
 		logger.Debugf("caching professors for university: %s", university)
-		s.cache.Set(university, professors)
+		s.cache.Set(university, list)
 
-		jsonutil.MarshalResponse(w, http.StatusOK, professors)
+		list.Send(w, r)
 	})
 }
 

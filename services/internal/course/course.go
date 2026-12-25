@@ -94,13 +94,17 @@ func (s *Server) GetCourseList() http.Handler {
 
 		if cached, ok := s.cache.Get("courses"); ok {
 			logger.Debugf("returning cached courses list")
-			jsonutil.MarshalResponse(w, http.StatusOK, cached)
+			cached.Send(w, r)
 			return
 		}
 
 		logger.Debugf("caching courses list")
 
+		var list *jsonutil.Compressed
 		courses, err := s.db.GetCourses(ctx)
+		if err == nil {
+			list, err = jsonutil.Compress(courses)
+		}
 
 		if err != nil {
 			logger.Errorf("failed to get courses list")
@@ -112,9 +116,9 @@ func (s *Server) GetCourseList() http.Handler {
 			return
 		}
 
-		s.cache.Set("courses", courses)
+		s.cache.Set("courses", list)
 
-		jsonutil.MarshalResponse(w, http.StatusOK, courses)
+		list.Send(w, r)
 
 	})
 }
