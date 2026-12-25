@@ -22,6 +22,12 @@ jobs:
       contents: 'read'
       id-token: 'write'
 
+    # Every build shares this folder, so files that didn't change keep their address and
+    # returning visitors don't download them again. Nothing is deleted from it: pages that
+    # are still open need the files of older builds.
+    env:
+      ASSETS_PATH: 'web'
+
     defaults:
       run:
         working-directory: web-client
@@ -53,7 +59,7 @@ jobs:
       - name: 'Build Vite app'
         run: npm run build
         env:
-          VITE_APP_VERSION: '${{ env.VERSION }}'
+          VITE_APP_VERSION: '${{ env.ASSETS_PATH }}'
 
       - name: 'Generate sitemap and per-page HTML from public catalogs'
         run: npm run sitemap:generate
@@ -64,15 +70,24 @@ jobs:
           role-to-assume: arn:aws:iam::734946078607:role/github-action
           aws-region: me-central-1
 
-      - name: Upload versioned build
+      # The names in assets/ contain a hash of the content, so a file never changes under its name.
+      - name: Upload hashed files
         run: |
-          aws s3 sync dist "s3://static.spaceread.net/${VERSION}" \
+          aws s3 cp dist/assets "s3://static.spaceread.net/${ASSETS_PATH}/assets" --recursive --only-show-errors \
+            --cache-control "public, max-age=31536000, immutable"
+
+      # Icons and other files that keep their name when they change.
+      - name: Upload other files
+        run: |
+          aws s3 cp dist "s3://static.spaceread.net/${ASSETS_PATH}" --recursive --only-show-errors \
+            --cache-control "public, max-age=3600" \
+            --exclude "assets/*" \
             --exclude "index.html" \
             --exclude "robots.txt" \
             --exclude "sitemap.xml" \
             --exclude "pages/*"
 
-      # Pages reference this build's versioned assets, uploaded in the previous step.
+      # Pages reference this build's files, uploaded in the previous steps.
       - name: Upload per-page HTML and discovery files to the main site origin
         run: bash scripts/publish-discovery.sh
 
