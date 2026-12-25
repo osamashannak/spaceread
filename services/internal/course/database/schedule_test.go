@@ -106,16 +106,32 @@ func TestScheduleQueries(t *testing.T) {
 	if len(catalog) != 4 || catalog[0].Prerequisites[0].CourseTag != "TEST100" || catalog[0].Corequisites[0].CourseTag != "TEST202" || len(catalog[0].Restrictions) != 1 || len(catalog[1].Restrictions) != 0 {
 		t.Errorf("unexpected catalog: %+v", catalog)
 	}
-	terms, err := store.GetScheduleTerms(ctx)
-	if err != nil {
-		t.Fatal(err)
+	version := func() string {
+		t.Helper()
+		terms, err := store.GetScheduleTerms(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, saved := range terms {
+			if saved.Code == term && saved.Name == "Test term" {
+				return saved.Version
+			}
+		}
+		t.Fatalf("term is missing: %+v", terms)
+		return ""
 	}
-	found := false
-	for _, saved := range terms {
-		found = found || saved.Code == term && saved.Name == "Test term"
+	saved := version()
+	if saved == "" || version() != saved {
+		t.Error("the version should stay the same while nothing changes")
 	}
-	if !found {
-		t.Errorf("term is missing: %+v", terms)
+	exec(`UPDATE schedule.section SET details_checked_at = now() WHERE term = $1 AND crn = '2'`, term)
+	withDetails := version()
+	if withDetails == saved {
+		t.Error("new details should change the version")
+	}
+	exec(`UPDATE schedule.term SET synced_at = now() WHERE code = $1`, term)
+	if version() == withDetails {
+		t.Error("new sections should change the version")
 	}
 
 	refreshes := func(age, sinceStarted string, moving bool) bool {
