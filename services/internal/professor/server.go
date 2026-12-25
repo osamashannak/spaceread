@@ -39,6 +39,7 @@ type Server struct {
 	similarProfCache *cache.Cache[[]v1.SimilarProfessor]
 	courseCache      *cache.Cache[[]v1.CourseInList]
 	summaryCache     *cache.Cache[[]v1.ProfessorSummary]
+	alternativeCache *cache.Cache[[]v1.ProfessorSummary]
 	storage          *blobstorage.BlobStorage
 	gateway          *gateway.Gateway
 	sesClient        *ses.Client
@@ -64,6 +65,7 @@ func NewServer(db *database.ProfessorDB,
 		similarProfCache: cache.New[[]v1.SimilarProfessor](7 * 24 * time.Hour),
 		courseCache:      cache.New[[]v1.CourseInList](7 * 24 * time.Hour),
 		summaryCache:     cache.New[[]v1.ProfessorSummary](time.Hour),
+		alternativeCache: cache.New[[]v1.ProfessorSummary](12 * time.Hour),
 		storage:          storage,
 		gateway:          gateway,
 		sesClient:        sesClient,
