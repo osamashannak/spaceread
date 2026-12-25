@@ -1,11 +1,13 @@
 import {useState} from "react";
+import {Trash2} from "lucide-react";
 import {DetailsLink} from "@/components/details/details_context";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
-import {Empty, ErrorNotice, FilterTabs, ListState, LoadMore, Page} from "@/components/ui/page";
+import {Dialog} from "@/components/ui/dialog";
+import {Empty, ErrorNotice, FilterTabs, ListState, LoadMore, Page, Spinner} from "@/components/ui/page";
 import {useToast} from "@/components/ui/toast";
 import {ZoomImage} from "@/components/ui/zoom_image";
-import {type AdminReviewAttachmentSummary, listAdminReviewPhotos, setReviewAttachmentVisibility} from "@/lib/admin_api";
+import {type AdminReviewAttachmentSummary, deleteAdminReviewPhoto, listAdminReviewPhotos, setReviewAttachmentVisibility} from "@/lib/admin_api";
 import {announce, useChanges} from "@/lib/changes";
 import {errorMessage, timeAgo} from "@/lib/format";
 import {useList} from "@/lib/use_list";
@@ -36,17 +38,18 @@ export function PhotosPage() {
         <Page title="Photos">
             <FilterTabs label="Show" tabs={tabs} value={tab} onValue={value => setShow(value)}/>
             <ListState empty={<Empty title="No photos found"/>} list={list}/>
-            <ul className={styles.grid}>{list.items.map(photo => <PhotoCard key={photo.id} photo={photo}/>)}</ul>
+            <ul className={styles.grid}>{list.items.map(photo => <PhotoCard key={photo.id} photo={photo} onDeleted={() => list.remove([photo.id])}/>)}</ul>
             {list.items.length > 0 && list.error && <ErrorNotice>{list.error}</ErrorNotice>}
             {list.hasMore && <LoadMore loading={list.loadingMore} onClick={list.loadMore}/>}
         </Page>
     );
 }
 
-function PhotoCard({photo}: { photo: Photo }) {
+function PhotoCard({photo, onDeleted}: { photo: Photo; onDeleted: () => void }) {
     const toast = useToast();
     const [busy, setBusy] = useState(false);
     const [missing, setMissing] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     // Only these are shown to anyone, so only these can be hidden.
     const posted = photo.review_id && !photo.review_deleted;
 
@@ -88,6 +91,49 @@ function PhotoCard({photo}: { photo: Photo }) {
                     <Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => void decide(!photo.visible)}>{photo.visible ? "Hide photo" : "Make public"}</Button>
                 </div>
             )}
+            {!photo.review_id && (
+                <div className={styles.actions}>
+                    <Button size="sm" type="button" variant="outline" onClick={() => setDeleting(true)}><Trash2 size={15}/> Delete</Button>
+                </div>
+            )}
+            {deleting && <DeleteDialog photo={photo} onClose={() => setDeleting(false)} onDeleted={onDeleted}/>}
         </li>
+    );
+}
+
+function DeleteDialog({photo, onClose, onDeleted}: { photo: Photo; onClose: () => void; onDeleted: () => void }) {
+    const toast = useToast();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const recent = Date.now() - Date.parse(photo.created_at) < 3_600_000;
+
+    async function remove() {
+        setBusy(true);
+        setError("");
+        try {
+            await deleteAdminReviewPhoto(photo.id);
+            toast("Photo deleted");
+            onDeleted();
+        } catch (err) {
+            setError(errorMessage(err));
+            setBusy(false);
+        }
+    }
+
+    return (
+        <Dialog
+            actions={(
+                <>
+                    <Button autoFocus disabled={busy} type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+                    <Button disabled={busy} type="button" variant="destructive" onClick={() => void remove()}>{busy ? <Spinner/> : <Trash2 size={16}/>} Delete</Button>
+                </>
+            )}
+            title="Delete this photo?"
+            onClose={() => !busy && onClose()}
+        >
+            <p>It will be removed from SpaceRead’s storage. This can’t be undone.</p>
+            {recent && <p>It was uploaded less than an hour ago, so someone may still be writing a review with it.</p>}
+            {error && <ErrorNotice>{error}</ErrorNotice>}
+        </Dialog>
     );
 }

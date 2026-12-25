@@ -13,14 +13,16 @@ type Server struct {
 	gateway           *gateway.Gateway
 	courseFileStorage CourseFileStorage
 	previewStorage    ObjectReader
+	photoStorage      ObjectDeleter
 }
 
-func NewServer(db *database.AdminDB, gatewayClient *gateway.Gateway, courseFileStorage CourseFileStorage, previewStorage ObjectReader) (*Server, error) {
+func NewServer(db *database.AdminDB, gatewayClient *gateway.Gateway, courseFileStorage CourseFileStorage, previewStorage ObjectReader, photoStorage ObjectDeleter) (*Server, error) {
 	return &Server{
 		db:                db,
 		gateway:           gatewayClient,
 		courseFileStorage: courseFileStorage,
 		previewStorage:    previewStorage,
+		photoStorage:      photoStorage,
 	}, nil
 }
 
@@ -78,6 +80,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /review-replies/{replyID}/review", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.MarkReviewReplyReviewed())))
 	mux.Handle("POST /review-replies/{replyID}/note", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SaveReviewReplyNote())))
 	mux.Handle("POST /review-attachments/{attachmentID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetAttachmentVisibility())))
+	mux.Handle("DELETE /review-attachments/{attachmentID}", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.DeleteAttachment())))
 
 	return middleware.CORS(mux)
 }

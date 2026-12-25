@@ -43,7 +43,7 @@ func testProfessors(t *testing.T, db *database.DB) (exec func(sql string)) {
 		}
 	}
 	clean := func() {
-		exec(`DELETE FROM moderation.action_log WHERE target_id IN ('980001', '980002', '980011', '980012', 'admin-a@test', 'admin-b@test')`)
+		exec(`DELETE FROM moderation.action_log WHERE target_id IN ('980001', '980002', '980011', '980012', '980021', '980022', '980023', 'admin-a@test', 'admin-b@test')`)
 		exec(`DELETE FROM professor.review_report WHERE review_id IN (980001, 980002)`)
 		exec(`DELETE FROM professor.review WHERE id IN (980001, 980002)`)
 		exec(`DELETE FROM professor.review_attachment WHERE id IN (980021, 980022, 980023)`)
@@ -156,15 +156,21 @@ func TestOneMatchMarksTheWholeRequestGroup(t *testing.T) {
 	}
 }
 
-func TestAllUploadsIncludesPhotosWithoutAReview(t *testing.T) {
-	ctx := context.Background()
-	db := testDB(t)
+// testPhotos adds three photos: 980021 is on a review, 980022 is on a deleted review
+// and 980023 was never posted.
+func testPhotos(t *testing.T, db *database.DB) {
+	t.Helper()
 	exec := testProfessors(t, db)
-	// Photo 1 is on a review, 2 is on a deleted review and 3 was never posted.
 	exec(`INSERT INTO professor.review_attachment (id, mime_type, size, width, height, visible, blob_name, created_at)
 		SELECT 980020 + n, 'image/png', 1, 1, 1, true, 'admin-test-' || n, now() + interval '1 day' * n FROM generate_series(1, 3) n`)
 	exec(`UPDATE professor.review SET attachment = 980021 WHERE id = 980001`)
 	exec(`UPDATE professor.review SET attachment = 980022, deleted_at = now() WHERE id = 980002`)
+}
+
+func TestAllUploadsIncludesPhotosWithoutAReview(t *testing.T) {
+	ctx := context.Background()
+	db := testDB(t)
+	testPhotos(t, db)
 
 	list := func(allUploads bool) (ids []int64, deleted []bool) {
 		t.Helper()
@@ -184,5 +190,51 @@ func TestAllUploadsIncludesPhotosWithoutAReview(t *testing.T) {
 	}
 	if ids, deleted := list(true); !reflect.DeepEqual(ids, []int64{980023, 980022, 980021}) || !reflect.DeepEqual(deleted, []bool{false, true, false}) {
 		t.Fatalf("all uploads: got %v, deleted %v", ids, deleted)
+	}
+}
+
+func TestDeleteAttachment(t *testing.T) {
+	ctx := context.Background()
+	db := testDB(t)
+	testPhotos(t, db)
+	admin := New(db)
+
+	var files []string
+	deleteFile := func(_ context.Context, blobName string) error {
+		files = append(files, blobName)
+		return nil
+	}
+	count := func(sql string) (n int) {
+		t.Helper()
+		if err := db.Pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	const photos = `SELECT count(*) FROM professor.review_attachment WHERE id BETWEEN 980021 AND 980023`
+	const logged = `SELECT count(*) FROM moderation.action_log WHERE target_type = 'review_attachment' AND target_id = '980023'
+		AND action = 'delete' AND previous_state->>'blob_name' = 'admin-test-3'`
+
+	for _, id := range []int64{980021, 980022} {
+		if err := admin.DeleteAttachment(ctx, id, nil, deleteFile); !errors.Is(err, ErrAttachmentInUse) {
+			t.Fatalf("photo %d on a review: got %v", id, err)
+		}
+	}
+	unavailable := errors.New("storage is unavailable")
+	if err := admin.DeleteAttachment(ctx, 980023, nil, func(context.Context, string) error { return unavailable }); !errors.Is(err, unavailable) {
+		t.Fatalf("file not deleted: got %v", err)
+	}
+	if len(files) != 0 || count(photos) != 3 || count(logged) != 0 {
+		t.Fatalf("nothing should have changed: files %v, %d photos, %d logged", files, count(photos), count(logged))
+	}
+
+	if err := admin.DeleteAttachment(ctx, 980023, nil, deleteFile); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(files, []string{"admin-test-3"}) || count(photos) != 2 || count(logged) != 1 {
+		t.Fatalf("got files %v, %d photos, %d logged", files, count(photos), count(logged))
+	}
+	if err := admin.DeleteAttachment(ctx, 980023, nil, deleteFile); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second delete: got %v", err)
 	}
 }

@@ -30,6 +30,10 @@ type ObjectReader interface {
 	OpenObject(ctx context.Context, name string) (io.ReadCloser, error)
 }
 
+type ObjectDeleter interface {
+	DeleteObject(ctx context.Context, name string) error
+}
+
 // GetCourseFileContent streams a file's bytes for the review screen, which
 // draws PDF pages itself. Browsers can't scroll their own PDF viewer from a page.
 func (s *Server) GetCourseFileContent() http.Handler {

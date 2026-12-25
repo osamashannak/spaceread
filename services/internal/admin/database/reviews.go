@@ -1177,6 +1177,49 @@ func (db *AdminDB) SetAttachmentVisibility(ctx context.Context, decision Attachm
 	}, nil
 }
 
+// ErrAttachmentInUse is returned when a photo to delete is on a review, even a deleted one.
+var ErrAttachmentInUse = errors.New("attachment is on a review")
+
+// DeleteAttachment deletes a photo that isn't on a review. deleteFile removes the
+// stored file. If it fails the photo is kept, so that it can be tried again.
+func (db *AdminDB) DeleteAttachment(ctx context.Context, attachmentID int64, actorUserID *int64, deleteFile func(ctx context.Context, blobName string) error) error {
+	return pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		var (
+			blobName      string
+			previousState []byte
+			inUse         bool
+		)
+		err := tx.QueryRow(ctx, `
+			SELECT a.blob_name, to_jsonb(a), EXISTS (SELECT 1 FROM professor.review r WHERE r.attachment = a.id)
+			FROM professor.review_attachment a
+			WHERE a.id = $1
+			FOR UPDATE`, attachmentID).Scan(&blobName, &previousState, &inUse)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if inUse {
+			return ErrAttachmentInUse
+		}
+
+		if _, err := tx.Exec(ctx, `DELETE FROM professor.review_attachment WHERE id = $1`, attachmentID); err != nil {
+			return err
+		}
+		if err := insertActionLog(ctx, tx, actionLogInput{
+			ActorUserID:   actorUserID,
+			TargetType:    "review_attachment",
+			TargetID:      strconv.FormatInt(attachmentID, 10),
+			Action:        "delete",
+			PreviousState: previousState,
+		}); err != nil {
+			return err
+		}
+		return deleteFile(ctx, blobName)
+	})
+}
+
 func (db *AdminDB) SaveReviewNote(ctx context.Context, decision ReviewNoteDecision) (*DecisionResult, error) {
 	tx, err := db.db.Pool.Begin(ctx)
 	if err != nil {

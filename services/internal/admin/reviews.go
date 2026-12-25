@@ -535,6 +535,28 @@ func (s *Server) SetAttachmentVisibility() http.Handler {
 	})
 }
 
+// DeleteAttachment deletes a photo and its stored file for good. Photos on a review can only be hidden.
+func (s *Server) DeleteAttachment() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		attachmentID, ok := parsePathID(w, r, "attachmentID")
+		if !ok {
+			return
+		}
+
+		err := s.db.DeleteAttachment(ctx, attachmentID, s.actorUserID(ctx), s.photoStorage.DeleteObject)
+		if errors.Is(err, admindb.ErrAttachmentInUse) {
+			writeError(w, http.StatusConflict, "This photo is on a review, so it can only be hidden.")
+			return
+		}
+		if err != nil {
+			s.writeDecisionError(w, r, err, "failed to delete photo")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
 func (s *Server) SaveReviewNote() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()

@@ -132,7 +132,7 @@ func realMain(ctx context.Context) error {
 
 	logger.Info("setting up admin server")
 
-	adminServer, err := admin.NewServer(adminStore, gatewayClient, materialStorage, previewStorage)
+	adminServer, err := admin.NewServer(adminStore, gatewayClient, materialStorage, previewStorage, blobStorage)
 	if err != nil {
 		return fmt.Errorf("admin.NewServer: %w", err)
 	}

@@ -132,6 +132,16 @@ func (s *BlobStorage) ReadObject(ctx context.Context, name string, maxBytes int6
 	return contents, nil
 }
 
+// DeleteObject deletes a blob and its snapshots. One that is already gone counts as deleted.
+func (s *BlobStorage) DeleteObject(ctx context.Context, name string) error {
+	snapshots := azblob.DeleteSnapshotsOptionTypeInclude
+	_, err := s.accountClient.DeleteBlob(ctx, s.containerName, name, &azblob.DeleteBlobOptions{DeleteSnapshots: &snapshots})
+	if err != nil && !bloberror.HasCode(err, bloberror.BlobNotFound) {
+		return fmt.Errorf("delete blob: %w", err)
+	}
+	return nil
+}
+
 func (s *BlobStorage) GenerateSASToken(blobName string, ipAddress net.IP, expiresOn time.Time) (string, error) {
 	return s.generateSASToken(blobName, ipAddress, expiresOn, "", "")
 }
