@@ -1,69 +1,99 @@
+@use "../button";
+
 // The professor and course search pages.
 .page {
   color: var(--color-text);
   margin: 0 auto;
   max-width: 600px;
-  padding-top: 16px;
 
   // Room to scroll through the search results above the keyboard, only while they're open.
   &:has(input[aria-expanded="true"]) {
     padding-bottom: 320px;
   }
+
+  @media (min-width: 769px) {
+    margin-top: -17px;
+    padding-bottom: 48px;
+  }
 }
 
-.intro {
-  color: var(--color-text-muted);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.5;
-  padding: 4px 16px 0;
+.panel {
+  background-color: var(--color-search-panel);
+  border-radius: 22px;
+  margin: 0 16px;
+  padding: 26px 24px 24px;
+
+  h1 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 36px;
+  }
+
+  // On a phone it's the top of the page, from edge to edge.
+  @media (max-width: 768px) {
+    border-radius: 0 0 22px 22px;
+    margin: -12px 0 0;
+    padding: 22px 16px 18px;
+
+    h1 {
+      font-size: 26px;
+      line-height: 32px;
+    }
+  }
 }
 
 .search {
-  --search-height: 48px;
-  margin: 16px 16px 0;
+  --search-height: 58px;
+  margin-top: 16px;
+
+  @media (max-width: 768px) {
+    --search-height: 54px;
+    margin-top: 14px;
+  }
 }
 
 .universities {
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(5, 1fr);
-  margin: 18px 16px 0;
+  margin-top: 16px;
+
+  @media (max-width: 768px) {
+    gap: 4px;
+  }
 }
 
 .universities button {
+  @include button.reset;
   align-items: center;
-  background-color: var(--color-surface-subtle);
-  border: 0;
-  border-radius: 12px;
-  color: var(--color-text);
-  cursor: pointer;
+  border-radius: 14px;
+  color: var(--color-text-muted);
   display: flex;
   flex-direction: column;
   font-size: 13px;
   font-weight: 600;
   gap: 7px;
-  padding: 12px 0 10px;
+  line-height: 18px;
+  padding: 11px 0 9px;
   transition: background-color 0.15s ease, box-shadow 0.15s ease;
 
   &:hover {
-    background-color: var(--color-fill);
+    background-color: var(--color-accent-border);
   }
 
   &:focus-visible {
+    border-radius: 14px;
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
 
   &[aria-pressed="true"] {
-    background-color: var(--color-accent-soft);
-    box-shadow: inset 0 0 0 2px var(--color-brand);
+    background-color: var(--color-bg);
+    box-shadow: 0 0 0 2px var(--color-brand);
+    color: var(--color-text);
     font-weight: 700;
   }
-}
-
-:root[data-theme="dark"] .universities button[aria-pressed="true"] {
-  background-color: var(--color-fill);
 }
 
 .logo {
@@ -72,42 +102,157 @@
   background-color: #fff;
   border-radius: 50%;
   display: flex;
-  height: 38px;
+  height: 44px;
   justify-content: center;
   overflow: hidden;
-  width: 38px;
+  width: 44px;
 
   img {
+    height: 32px;
     object-fit: contain;
+    width: 32px;
+  }
+
+  @media (max-width: 768px) {
+    height: 42px;
+    width: 42px;
   }
 }
 
 // The AUS logo is a wide wordmark; show just its "AUS" letters.
 .ausLogo img {
-  height: 15px;
+  height: 17px;
   max-width: none;
   object-fit: cover;
   object-position: left center;
-  width: 26px;
+  width: 30px;
+}
+
+.request {
+  align-items: center;
+  color: var(--color-text-muted);
+  column-gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin: 6px 0 -12px;
+
+  button {
+    @include button.reset;
+    color: var(--color-link);
+    font-weight: 600;
+    min-height: 44px;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  @media (max-width: 768px) {
+    margin-bottom: -10px;
+  }
+}
+
+.requestForm {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 16px;
+
+  label {
+    display: grid;
+    font-size: 14px;
+    font-weight: 600;
+    gap: 6px;
+    line-height: 20px;
+
+    &:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  small {
+    color: var(--color-text-muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  input {
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 10px;
+    color: var(--color-text);
+    // Anything smaller makes iPhones zoom in.
+    font-size: 16px;
+    height: 46px;
+    outline: none;
+    padding: 0 12px;
+    width: 100%;
+
+    &:focus {
+      border-color: var(--color-brand);
+      box-shadow: 0 0 0 3px rgba(5, 154, 229, 0.16);
+    }
+  }
+
+  button {
+    background-color: var(--color-action);
+    border: 0;
+    border-radius: 12px;
+    color: #fff;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    justify-self: start;
+    min-height: 44px;
+    padding: 0 18px;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background-color: var(--color-action-hover);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      background-color: var(--color-action-disabled);
+      cursor: default;
+    }
+  }
+
+  @media (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    button {
+      justify-self: stretch;
+    }
+  }
 }
 
 .suggestions {
-  margin-top: 30px;
+  margin: 34px 16px 0;
 
   h2 {
-    font-size: 16px;
+    font-size: 20px;
     font-weight: 700;
-    line-height: 1.35;
-    padding: 0 16px;
+    letter-spacing: -0.01em;
+    line-height: 24px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 768px) {
+    margin-top: 26px;
   }
 }
 
 .items {
   animation: appear 0.3s ease;
-  display: grid;
-  gap: 2px 12px;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  padding: 8px 10px 0;
+  background-color: var(--color-surface-subtle);
+  border-radius: 18px;
+  padding: 8px;
 }
 
 @keyframes appear {
@@ -121,33 +266,31 @@
   border-radius: 12px;
   color: var(--color-text);
   display: flex;
-  gap: 14px;
+  gap: 12px;
+  min-height: 58px;
   min-width: 0;
-  padding: 8px 6px;
+  padding: 8px;
   transition: background-color 0.15s ease;
 
-  &:is(a):hover {
-    background-color: var(--color-surface-subtle);
-    text-decoration: none;
+  > svg {
+    color: var(--color-text-faint);
+    flex-shrink: 0;
+  }
 
-    .value {
-      background-color: var(--color-fill);
-    }
+  &:is(a):hover {
+    background-color: var(--color-fill);
+    text-decoration: none;
   }
 
   &:focus-visible {
-    outline: 3px solid var(--color-focus);
+    outline: 2px solid var(--color-link);
   }
-}
-
-.empty {
-  visibility: hidden;
 }
 
 .value {
   align-items: center;
-  background-color: var(--color-surface-subtle);
-  border-radius: 10px;
+  background-color: var(--color-bg);
+  border-radius: 12px;
   display: flex;
   flex-shrink: 0;
   font-size: 15px;
@@ -158,26 +301,22 @@
   width: 42px;
 
   svg {
-    color: var(--color-brand);
+    color: var(--color-link);
   }
 }
 
 .text {
-  font-size: 12px;
-  line-height: 1.45;
+  flex: 1;
+  font-size: 13px;
+  line-height: 18px;
   min-width: 0;
+  overflow-wrap: break-word;
 
   strong {
     display: block;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
-  }
-
-  strong,
-  > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 20px;
   }
 
   > span {

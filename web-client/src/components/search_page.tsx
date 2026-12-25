@@ -1,27 +1,29 @@
 import type {ReactNode} from "react";
-import PageTitle from "./page_title.tsx";
+import SearchDirectory from "./search_directory.tsx";
 import SearchSuggestions from "./search_suggestions.tsx";
 import styles from "../styles/pages/search_page.module.scss";
 
 type SearchPageProps = {
     type: "professor" | "course",
     title: string,
-    intro: string,
-    universities?: ReactNode,
     search: ReactNode,
+    planner: ReactNode,
+    // Goes in the panel, below the search.
     children?: ReactNode,
 };
 
 // The professor and the course search share one structure.
-export default function SearchPage({type, title, intro, universities, search, children}: SearchPageProps) {
+export default function SearchPage({type, title, search, planner, children}: SearchPageProps) {
     return (
         <div className={styles.page}>
-            <PageTitle text={title}/>
-            <p className={styles.intro}>{intro}</p>
-            {universities}
-            <div className={styles.search}>{search}</div>
+            <section className={styles.panel}>
+                <h1>{title}</h1>
+                <div className={styles.search}>{search}</div>
+                {children}
+            </section>
+            {planner}
             <SearchSuggestions type={type}/>
-            {children}
+            <SearchDirectory type={type}/>
         </div>
     );
 }

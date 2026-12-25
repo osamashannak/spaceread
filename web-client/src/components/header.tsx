@@ -23,6 +23,8 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
         setSelected((window.location.pathname || "").toString().split('/')[1] || "");
     }, [window.location.pathname]);
 
+    const navLinkClassName = (section: string) => `${styles.navLink} ${selected === section ? styles.current : ""}`;
+
     async function handleLogout() {
         if (loggingOut) return;
 
@@ -70,7 +72,7 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
 
                     <div className={styles.navigation}>
 
-                        <Link className={styles.navLink} viewTransition to={"/professor"} title={"Rate Professor"}>
+                        <Link className={navLinkClassName("professor")} aria-current={selected === "professor" ? "page" : undefined} viewTransition to={"/professor"}>
                             {selected === "professor" ?
                                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
                                     <path fill="currentColor"
@@ -83,27 +85,10 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                                 </svg>
 
                             }
-                            <div className={styles.hide}>
-                                <span className={styles.navLinkText}>Rate Professor</span>
-                            </div>
+                            <span>Professors</span>
                         </Link>
 
-                        {/*<Link className={styles.navLink} to={"/"} title={"Home"}>
-                                {selected === "" ?
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-                                        <path fill="currentColor" fillRule="evenodd"
-                                              d="M12.707 2.293a1 1 0 0 0-1.414 0l-7 7l-2 2a1 1 0 1 0 1.414 1.414L4 12.414V19a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6.586l.293.293a1 1 0 0 0 1.414-1.414l-9-9Z"
-                                              clipRule="evenodd"/>
-                                    </svg> :
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-                                        <path fill="currentColor"
-                                              d="M19.75 10a.75.75 0 0 0-1.5 0h1.5Zm-14 0a.75.75 0 0 0-1.5 0h1.5Zm14.72 2.53a.75.75 0 1 0 1.06-1.06l-1.06 1.06ZM12 3l.53-.53a.75.75 0 0 0-1.06 0L12 3Zm-9.53 8.47a.75.75 0 1 0 1.06 1.06l-1.06-1.06ZM7 21.75h10v-1.5H7v1.5ZM19.75 19v-9h-1.5v9h1.5Zm-14 0v-9h-1.5v9h1.5Zm15.78-7.53l-9-9l-1.06 1.06l9 9l1.06-1.06Zm-10.06-9l-9 9l1.06 1.06l9-9l-1.06-1.06ZM17 21.75A2.75 2.75 0 0 0 19.75 19h-1.5c0 .69-.56 1.25-1.25 1.25v1.5Zm-10-1.5c-.69 0-1.25-.56-1.25-1.25h-1.5A2.75 2.75 0 0 0 7 21.75v-1.5Z"/>
-                                    </svg>
-                                }
-                                <span className={styles.navLinkText}>Home</span>
-                            </Link>*/}
-
-                        <Link className={styles.navLink} viewTransition to={"/course"} title={"Course Materials"}>
+                        <Link className={navLinkClassName("course")} aria-current={selected === "course" ? "page" : undefined} viewTransition to={"/course"}>
                             {selected === "course" ?
                                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"
                                      viewBox="0 0 256 256">
@@ -117,21 +102,17 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                                 </svg>
 
                             }
-                            <div className={styles.hide}>
-                                <span className={styles.navLinkText}>Course Materials</span>
-                                <div className={styles.forUAEU}><span>for UAEU</span></div>
-                            </div>
+                            <span>Courses</span>
+                            <span className={styles.tag}>UAEU</span>
                         </Link>
                         {PLANNER_OPEN && (
-                            <Link className={styles.navLink} {...plannerLink} title={"Schedule Planner"}>
+                            <Link className={navLinkClassName("schedule")} aria-current={selected === "schedule" ? "page" : undefined} {...plannerLink}>
                                 <CalendarIcon filled={selected === "schedule"}/>
-                                <div className={styles.hide}>
-                                    <span className={styles.navLinkText}>Schedule Planner</span>
-                                    <div className={styles.forUAEU}><span>for UAEU</span></div>
-                                </div>
+                                <span>Planner</span>
+                                <span className={styles.tag}>UAEU</span>
                             </Link>
                         )}
-                        <Link className={styles.navLink} viewTransition to={"/notifications"} title={"Notification"}>
+                        <Link className={navLinkClassName("notifications")} aria-current={selected === "notifications" ? "page" : undefined} viewTransition to={"/notifications"}>
                             <span className={styles.notificationIcon}>
                                 {selected === "notifications" ?
                                     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"
@@ -152,29 +133,10 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                                     {unreadCount > 2 ? "2+" : unreadCount}
                                 </span>}
                             </span>
-                            <div className={styles.hide}>
-                                <span className={styles.navLinkText}>Notifications</span>
-                            </div>
+                            <span>Notifications</span>
                         </Link>
 
-                        {/*<Link className={`${styles.navLink} ${styles.navLinkLogin}`} to={"/login"}
-                                  title={"Login"}>
-                                <p>Login</p>
-                                {selected === "login" ?
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-                                        <path fill="currentColor"
-                                              d="M12 21v-2h7V5h-7V3h7q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm-2-4l-1.375-1.45l2.55-2.55H3v-2h8.175l-2.55-2.55L10 7l5 5z"/>
-                                    </svg>
-                                    :
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-                                        <path fill="currentColor"
-                                              d="M11.98 20v-1h6.405q.23 0 .423-.192q.192-.193.192-.423V5.615q0-.23-.192-.423Q18.615 5 18.385 5H11.98V4h6.404q.69 0 1.152.463q.463.462.463 1.152v12.77q0 .69-.462 1.152q-.463.463-1.153.463zm-.71-4.462l-.703-.719l2.32-2.319H4v-1h8.887l-2.32-2.32l.702-.718L14.808 12z"/>
-                                    </svg>
-
-                                }
-                            </Link>*/}
-
-                        <a className={`${styles.navLink} ${styles.navLinkLogin}`}
+                        <a className={`${styles.navLink} ${styles.followUs}`}
                            href={"https://instagram.com/uaeu.space"} target={"_blank"}>
                             <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
                                 <g fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -185,23 +147,7 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                                     <path strokeLinecap="round" strokeLinejoin="round" d="m17.5 6.51l.01-.011"/>
                                 </g>
                             </svg>
-                            <span className={styles.navLinkText}>Follow us</span>
-
-                        </a>
-
-                        <a className={`${styles.navLink} ${styles.navLinkLoginReversed}`}
-                           href={"https://instagram.com/uaeu.space"} target={"_blank"}>
-                            <p>Follow us</p>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
-                                <g fill="none" stroke="currentColor" strokeWidth="1.5">
-                                    <path strokeLinecap="round" strokeLinejoin="round"
-                                          d="M12 16a4 4 0 1 0 0-8a4 4 0 0 0 0 8"/>
-                                    <path
-                                        d="M3 16V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5Z"/>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="m17.5 6.51l.01-.011"/>
-                                </g>
-                            </svg>
-
+                            <span>Follow us</span>
                         </a>
                     </div>
 

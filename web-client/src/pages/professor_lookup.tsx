@@ -1,4 +1,4 @@
-import styles from "../styles/pages/professor.module.scss";
+import styles from "../styles/pages/search_page.module.scss";
 import SearchPage from "../components/search_page.tsx";
 import SearchBox from "../components/searchbox.tsx";
 import UniversitySelector from "../components/professor/university_selector.tsx";
@@ -123,53 +123,47 @@ export default function ProfessorLookup() {
     };
 
     const request = (
-        <section className={styles.professorRequestSection}>
-            <div className={styles.professorRequestInline}>
-                <span>Missing professor?</span>
-                <button
-                    type="button"
-                    className={styles.professorRequestButton}
-                    onClick={toggleProfessorRequest}
-                    aria-expanded={requestOpen}
-                >
-                    {requestOpen ? "Close" : "Request add"}
+        <>
+            <div className={styles.request}>
+                <span>Can’t find your professor?</span>
+                <button type="button" onClick={toggleProfessorRequest} aria-expanded={requestOpen}>
+                    {requestOpen ? "Close" : "Ask us to add them"}
                 </button>
             </div>
             {requestOpen && (
-                <form className={styles.professorRequestForm} onSubmit={handleRequestSubmit}>
-                    <input
-                        ref={requestNameRef}
-                        value={requestDraft.professorName}
-                        onChange={(event) => updateRequestDraft("professorName", event.target.value)}
-                        maxLength={120}
-                        placeholder="Professor name"
-                        aria-label="Professor name"
-                    />
-                    <input
-                        value={requestDraft.professorEmail}
-                        onChange={(event) => updateRequestDraft("professorEmail", event.target.value)}
-                        maxLength={254}
-                        placeholder="Email (optional)"
-                        aria-label="Professor email"
-                        inputMode="email"
-                    />
-                    <input
-                        value={requestDraft.college}
-                        onChange={(event) => updateRequestDraft("college", event.target.value)}
-                        maxLength={500}
-                        placeholder="College (optional)"
-                        aria-label="College"
-                    />
-                    <button
-                        type="submit"
-                        className={styles.professorRequestSubmit}
-                        disabled={requestSubmitting}
-                    >
-                        {requestSubmitting ? "Sending..." : "Send"}
+                <form className={styles.requestForm} onSubmit={handleRequestSubmit}>
+                    <label>
+                        Professor’s name
+                        <input
+                            ref={requestNameRef}
+                            value={requestDraft.professorName}
+                            onChange={(event) => updateRequestDraft("professorName", event.target.value)}
+                            maxLength={120}
+                        />
+                    </label>
+                    <label>
+                        <span>Email <small>(optional)</small></span>
+                        <input
+                            value={requestDraft.professorEmail}
+                            onChange={(event) => updateRequestDraft("professorEmail", event.target.value)}
+                            maxLength={254}
+                            inputMode="email"
+                        />
+                    </label>
+                    <label>
+                        <span>College <small>(optional)</small></span>
+                        <input
+                            value={requestDraft.college}
+                            onChange={(event) => updateRequestDraft("college", event.target.value)}
+                            maxLength={500}
+                        />
+                    </label>
+                    <button type="submit" disabled={requestSubmitting}>
+                        {requestSubmitting ? "Sending..." : "Send request"}
                     </button>
                 </form>
             )}
-        </section>
+        </>
     );
 
     return (
@@ -178,9 +172,7 @@ export default function ProfessorLookup() {
             <UniversityContext.Provider value={{university, setUniversity}}>
                 <SearchPage
                     type="professor"
-                    title="Professors"
-                    intro={`30k+ anonymous reviews from ${universities.length} universities`}
-                    universities={<UniversitySelector/>}
+                    title="Find a professor"
                     search={
                         <SearchBox
                             type={"professor"}
@@ -189,9 +181,10 @@ export default function ProfessorLookup() {
                             onRequestMissing={requestMissingProfessor}
                         />
                     }
+                    // The planner only has UAEU's classes.
+                    planner={university === universities[0].name && <PlannerLink/>}
                 >
-                    {/* The planner only has UAEU's classes. */}
-                    {university === universities[0].name && <PlannerLink/>}
+                    <UniversitySelector/>
                     {request}
                 </SearchPage>
             </UniversityContext.Provider>

@@ -498,6 +498,10 @@ const getProfessorSummaries = async (path: string): Promise<ProfessorSummaryAPI[
 export const getPopularProfessors = (university: string) =>
     getProfessorSummaries("/professor/popular?university=" + encodeURIComponent(university));
 
+// The best-rated professors of each college, one college after the other.
+export const getCollegeProfessors = (university: string) =>
+    getProfessorSummaries("/professor/colleges?university=" + encodeURIComponent(university));
+
 export const getCourseProfessors = (course: string) =>
     getProfessorSummaries("/professor/teaching?course=" + encodeURIComponent(course));
 

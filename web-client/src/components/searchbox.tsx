@@ -206,6 +206,7 @@ export default function SearchBox(props: SearchBoxProps) {
         inputValue,
         isOpen,
         closeMenu,
+        setInputValue,
         getMenuProps,
         getInputProps,
         highlightedIndex,
@@ -280,6 +281,11 @@ export default function SearchBox(props: SearchBoxProps) {
     );
     const pluralLabel = props.type === "course" ? "courses" : "professors";
 
+    const clearSearch = () => {
+        setInputValue("");
+        inputRef.current?.focus();
+    };
+
     const requestMissing = () => {
         closeMenu();
         inputRef.current?.blur();
@@ -298,12 +304,19 @@ export default function SearchBox(props: SearchBoxProps) {
                     "aria-label": props.placeholder ?? `Search for a ${props.type}`,
                 })}
             />
-            <svg className={styles.searchIcon} xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                 viewBox="0 0 24 24">
-                <path fill="currentColor"
-                      d="m18.9 20.3l-5.6-5.6q-.75.6-1.725.95T9.5 16q-2.725 0-4.612-1.888T3 9.5q0-2.725 1.888-4.612T9.5 3q2.725 0 4.612 1.888T16 9.5q0 1.1-.35 2.075T14.7 13.3l5.625 5.625q.275.275.275.675t-.3.7q-.275.275-.7.275t-.7-.275ZM9.5 14q1.875 0 3.188-1.313T14 9.5q0-1.875-1.313-3.188T9.5 5Q7.625 5 6.312 6.313T5 9.5q0 1.875 1.313 3.188T9.5 14Z"/>
+            <svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                 strokeLinecap="round" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5"/>
+                <path d="m15.5 15.5 5 5"/>
             </svg>
-
+            {inputValue && (
+                <button type="button" className={styles.clear} aria-label="Clear the search" onClick={clearSearch}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                         strokeLinecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6 6 18"/>
+                    </svg>
+                </button>
+            )}
 
             <div className={styles.parentDataList}>
                 <ul className={`${styles.datalist} ${showMenu ? "" : styles.hiddenDataList}`} {...getMenuProps({ref: menuRef})}>
@@ -318,9 +331,7 @@ export default function SearchBox(props: SearchBoxProps) {
                                 {isLoadingItem(element) && <span>{element.name}</span>}
                                 {isCourseItem(element) &&
                                     <>
-                                            <span>
-                                                {element.tag}<br/>
-                                            </span>
+                                        <span className={styles.courseTag}>{element.tag}</span>
                                         <span className={styles.courseName} data-result={index}>{element.name}</span>
                                     </>
                                 }
@@ -349,7 +360,7 @@ export default function SearchBox(props: SearchBoxProps) {
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={requestMissing}
                             >
-                                Request to add them
+                                Ask us to add them
                             </button>
                         )}
                     </div>

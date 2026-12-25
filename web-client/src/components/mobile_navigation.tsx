@@ -79,6 +79,16 @@ function NotificationBadge({count}: {count: number}) {
     );
 }
 
+function ExternalIcon() {
+    return (
+        <svg className={styles.externalIcon} aria-hidden="true" width="16" height="16"
+             viewBox="0 0 24 24" fill="none">
+            <path d="M14 5h5v5M19 5l-8 8M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"
+                  stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>
+    );
+}
+
 export default function MobileNavigation() {
     const location = useLocation();
     const navigate = useNavigate();
@@ -265,20 +275,26 @@ export default function MobileNavigation() {
                                         <a className={styles.menuLink} href="https://instagram.com/uaeu.space"
                                            target="_blank" rel="noopener noreferrer" onClick={() => closeMenu(false)}>
                                             <span>Instagram</span>
-                                            <svg className={styles.externalIcon} aria-hidden="true" width="16" height="16"
-                                                 viewBox="0 0 24 24" fill="none">
-                                                <path d="M14 5h5v5M19 5l-8 8M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"
-                                                      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
-                                                      strokeLinejoin="round"/>
-                                            </svg>
+                                            <ExternalIcon/>
                                         </a>
                                     </li>
                                     <li><DarkModeRow/></li>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/terms-of-service">Terms</NavLink></li>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/privacy">Privacy</NavLink></li>
+                                    <li>
+                                        <a className={styles.menuLink} href="https://github.com/Am4nso/uaeu-space"
+                                           target="_blank" rel="noopener noreferrer" onClick={() => closeMenu(false)}>
+                                            <span>Source code</span>
+                                            <ExternalIcon/>
+                                        </a>
+                                    </li>
                                 </ul>
                             </section>
                         </nav>
+                        <p className={styles.menuSmallPrint}>
+                            © {new Date().getFullYear()} SpaceRead<br/>
+                            Not affiliated with any university
+                        </p>
                     </div>
                 </div>
             )}

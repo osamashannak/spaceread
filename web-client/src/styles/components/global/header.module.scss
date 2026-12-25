@@ -9,7 +9,8 @@
   height: 100%;
   top: 0;
   left: 0;
-  padding: 12px 1rem;
+  padding: 12px 14px;
+  width: 256px;
   border-right: 1px solid var(--color-border-medium);
   transition: top 0.1s ease-in-out;
   display: flex;
@@ -67,7 +68,7 @@
   gap: 4px;
   line-height: 1.2;
   margin: 0.25rem 0 0 1rem;
-  max-width: 220px;
+  max-width: calc(100% - 1rem);
   white-space: nowrap;
 
   span {
@@ -115,61 +116,53 @@
 .navigation {
   display: flex;
   flex-direction: column;
-  margin-top: 3rem;
-  gap: 1rem;
+  gap: 4px;
+  margin-top: 34px;
 }
 
 .navLink {
+  align-items: center;
+  border-radius: 12px;
   color: var(--color-text);
-  font-size: 1.2rem;
-  font-weight: 600;
-  padding: 1rem;
-  cursor: pointer;
-  transition-duration: 0.2s;
-  user-select: none;
-  -webkit-user-select: none;
-  text-decoration: none;
-  border-radius: 9999px;
+  display: flex;
+  font-size: 16px;
+  font-weight: 500;
+  gap: 14px;
+  height: 50px;
+  padding: 0 14px;
+  transition: background-color 0.15s ease;
+  white-space: nowrap;
 
   &:hover {
+    background-color: var(--color-surface-subtle);
     text-decoration: none;
   }
 
-  &:hover {
-    background-color: rgba(232, 77, 77, 0.1);
+  &:focus-visible {
+    outline: 2px solid var(--color-link);
   }
-
-  display: flex;
-  align-items: center;
 
   svg {
-    display: flex;
-    align-items: center;
-  }
-
-  .navLinkText {
-    margin-left: 1rem;
-  }
-
-  .forUAEU {
-    @extend .navLinkText;
-    font-size: 10px;
-    background: var(--color-danger);
-    background: linear-gradient(90deg, var(--color-danger) 0%, var(--color-danger) 50%, var(--color-bg) 50%, var(--color-bg) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  p {
-    margin-right: 1rem;
+    flex-shrink: 0;
+    height: 25px;
+    width: 25px;
   }
 }
 
-.navLinkLogin {
-  display: none;
+.current {
+  background-color: var(--color-surface-subtle);
+  font-weight: 700;
 }
 
-.navLinkLoginReversed {
+.tag {
+  color: var(--color-text-faint);
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: auto;
+}
+
+// The column on the right has this link when there's room for it.
+.followUs {
   display: none;
 }
 
@@ -197,55 +190,22 @@
   top: -7px;
 }
 
-
 @media (max-width: 1300px) {
-  .navLinkLogin {
+  .followUs {
     display: flex;
   }
 }
 
 // The schedule planner uses the footer's space.
 @media (min-width: 1301px) {
-  :global(#root:has([data-wide])) .navLinkLogin {
+  :global(#root:has([data-wide])) .followUs {
     display: flex;
   }
 }
 
-
 @media (max-width: 1010px) {
-  .navigation {
-    align-self: end;
-  }
-
-  .navLink {
-    width: fit-content;
-    align-self: flex-end;
-
-    span {
-      display: none;
-    }
-
-    .notificationIcon,
-    .notificationBadge {
-      display: flex;
-    }
-  }
-
-  .navLinkLogin, .hide {
-    display: none;
-  }
-
-  .navLinkLoginReversed {
-    display: flex;
-  }
-
-  .accountStatus {
-    align-self: flex-end;
-    margin-right: 0;
-    max-width: 128px;
-
-    span {
-      display: none;
-    }
+  .header,
+  .header2 {
+    width: 240px;
   }
 }

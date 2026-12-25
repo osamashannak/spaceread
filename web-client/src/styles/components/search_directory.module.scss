@@ -1,0 +1,178 @@
+@use "../button";
+
+// Colleges or subjects on the search pages, each with a few names to open.
+.directory {
+  margin: 34px 16px 0;
+
+  h2 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 24px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 768px) {
+    margin-top: 28px;
+  }
+}
+
+.cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  // An open card doesn't stretch the one beside it.
+  &:has([data-open]) {
+    align-items: start;
+  }
+}
+
+.card {
+  background-color: var(--color-surface-subtle);
+  border-radius: 18px;
+  min-width: 0;
+  padding: 8px;
+
+  ul {
+    list-style: none;
+    margin-top: 4px;
+  }
+
+  li a {
+    align-items: center;
+    border-radius: 10px;
+    display: flex;
+    font-size: 14px;
+    gap: 12px;
+    line-height: 20px;
+    min-height: 38px;
+    padding: 7px 10px;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background-color: var(--color-fill);
+      text-decoration: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-link);
+    }
+  }
+
+  small {
+    color: var(--color-text-muted);
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+}
+
+.heading {
+  align-items: center;
+  border-radius: 12px;
+  display: flex;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 12px;
+  line-height: 20px;
+  min-height: 58px;
+  padding: 8px;
+  text-align: left;
+  width: 100%;
+
+  > svg {
+    color: var(--color-text-faint);
+    flex-shrink: 0;
+    transition: transform 0.15s ease;
+  }
+
+  &[aria-expanded="true"] > svg {
+    transform: rotate(90deg);
+  }
+}
+
+button.heading {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--color-fill);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-link);
+  }
+}
+
+.tile {
+  align-items: center;
+  background-color: var(--color-bg);
+  border-radius: 12px;
+  color: var(--color-link);
+  display: flex;
+  flex-shrink: 0;
+  height: 42px;
+  justify-content: center;
+  width: 42px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.value {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+
+  .codes & {
+    color: var(--color-text-muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+
+.placeholderRow {
+  font-size: 14px;
+  line-height: 20px;
+  min-height: 38px;
+  padding: 9px 10px;
+}
+
+.more {
+  @include button.reset;
+  background-color: var(--color-fill);
+  border-radius: 14px;
+  display: none;
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 12px;
+  min-height: 48px;
+  text-align: center;
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+
+    &:not([data-all]) > :nth-child(n + 5) {
+      display: none;
+    }
+  }
+
+  .card li a {
+    min-height: 44px;
+  }
+
+  .more {
+    display: block;
+  }
+}

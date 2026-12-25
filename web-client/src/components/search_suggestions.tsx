@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import Skeleton from "react-loading-skeleton";
 import {Link} from "react-router-dom";
 import styles from "../styles/pages/search_page.module.scss";
+import ChevronIcon from "./chevron_icon.tsx";
 import {useChosenUniversity} from "../lib/chosen_university.ts";
 import {useMediaQuery} from "../lib/media_query.ts";
 import {popularFiles, popularProfessors, type List} from "../lib/popular_lists.tsx";
@@ -47,11 +48,11 @@ export default function SearchSuggestions({type}: { type: "professor" | "course"
                             <strong>{name}</strong>
                             <span>{detail}</span>
                         </span>
+                        <ChevronIcon/>
                     </Link>
                 ))}
-                {/* A shorter list keeps the room of a full one, so what's below doesn't jump up when it loads. */}
-                {Array.from({length: COUNT - (list?.items.length ?? 0)}, (_, index) => (
-                    <div key={index} className={`${styles.item} ${list ? styles.empty : ""}`} aria-hidden="true">
+                {!list && Array.from({length: COUNT}, (_, index) => (
+                    <div key={index} className={styles.item} aria-hidden="true">
                         <span className={styles.value}/>
                         <span className={styles.text}>
                             <strong><Skeleton width={100 + index * 37 % 50}/></strong>

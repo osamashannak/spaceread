@@ -10,12 +10,10 @@ export default function CourseLookup() {
             <PageMetadata {...COURSE_LOOKUP_TEXT}/>
             <SearchPage
                 type="course"
-                title="Courses"
-                intro="Notes, slides and files from UAEU students"
-                search={<SearchBox type={"course"} placeholder={"Search by course code or name"}/>}
-            >
-                <PlannerLink/>
-            </SearchPage>
+                title="Find a course"
+                search={<SearchBox type={"course"} placeholder={"Course code or name"}/>}
+                planner={<PlannerLink/>}
+            />
         </>
     )
 }
