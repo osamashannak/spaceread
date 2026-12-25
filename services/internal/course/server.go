@@ -8,6 +8,7 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
 	"github.com/osamashannak/uaeu-space/services/pkg/cache"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
+	"github.com/osamashannak/uaeu-space/services/pkg/jsonutil"
 	"github.com/osamashannak/uaeu-space/services/pkg/snowflake"
 	"net/http"
 	"time"
@@ -16,7 +17,7 @@ import (
 type Server struct {
 	db        *database.CourseDB
 	generator *snowflake.Generator
-	cache     *cache.Cache[[]v1.CourseInList]
+	cache     *cache.Cache[*jsonutil.Compressed]
 	catalogs  *cache.Cache[v1.ScheduleCatalogResponse]
 	fileCache *cache.Cache[[]v1.CourseFileCount]
 	storage   *blobstorage.BlobStorage
@@ -29,7 +30,7 @@ func NewServer(db *database.CourseDB, generator *snowflake.Generator, storage *b
 	return &Server{
 		db:        db,
 		generator: generator,
-		cache:     cache.New[[]v1.CourseInList](24 * time.Hour),
+		cache:     cache.New[*jsonutil.Compressed](24 * time.Hour),
 		catalogs:  cache.New[v1.ScheduleCatalogResponse](scheduleCatalogTTL),
 		fileCache: cache.New[[]v1.CourseFileCount](time.Hour),
 		storage:   storage,
