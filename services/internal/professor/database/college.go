@@ -19,9 +19,14 @@ var collegeSpellings = map[string]string{
 	"medicine and health science":   "Medicine and Health Sciences",
 }
 
-// collegeName is a college's short name: "Law" for "College of Law".
+// collegeName is a college's short name: "Law" for "College of Law". It's empty if the college isn't known.
 func collegeName(college string) string {
+	// Of several, the first.
+	college, _, _ = strings.Cut(college, ";")
 	name := strings.Join(strings.Fields(strings.ReplaceAll(college, "&", " and ")), " ")
+	if name == "-" || strings.EqualFold(name, "unknown") {
+		return ""
+	}
 	for _, prefix := range []string{"College of ", "School of ", "Faculty of ", "Department of "} {
 		if len(name) > len(prefix) && strings.EqualFold(name[:len(prefix)], prefix) {
 			name = name[len(prefix):]

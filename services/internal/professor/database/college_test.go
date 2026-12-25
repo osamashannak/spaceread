@@ -18,7 +18,10 @@ func TestCollegeName(t *testing.T) {
 		"College of Business & Economics":           "Business and Economics",
 		"Department of Mathematics":                 "Mathematics",
 		"Mathematics":                               "Mathematics",
-		"":                                          "",
+		"Unknown":                                   "",
+		"-":                                         "",
+		"College of Interdisciplinary Studies; College of Technological Innovation": "Interdisciplinary Studies",
+		"": "",
 	} {
 		if got := collegeName(college); got != want {
 			t.Errorf("%q: got %q, want %q", college, got, want)
