@@ -33,19 +33,6 @@ func (db *ProfessorDB) GetPopularProfessors(ctx context.Context, university stri
 		LIMIT 5`, university)
 }
 
-// GetCollegeProfessors returns the best-rated professors of each college at a university, one college after the other.
-func (db *ProfessorDB) GetCollegeProfessors(ctx context.Context, university string) ([]v1.ProfessorSummary, error) {
-	professors, err := db.professorSummaries(ctx, `
-		SELECT p.email, p.name, p.college, recent.score, recent.count, ''
-		FROM professor.professor p`+recentReviews+`
-		WHERE p.visible AND p.university = $1 AND recent.score >= 3.5
-		ORDER BY `+bestFirst, university)
-	if err != nil {
-		return nil, err
-	}
-	return byCollege(professors), nil
-}
-
 // GetCourseProfessors returns the best-rated professors who teach a course.
 func (db *ProfessorDB) GetCourseProfessors(ctx context.Context, tag string) ([]v1.ProfessorSummary, error) {
 	return db.professorSummaries(ctx, `

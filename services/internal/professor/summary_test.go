@@ -46,23 +46,6 @@ func TestSummariesAreKeptByBrowsers(t *testing.T) {
 	}
 }
 
-func TestListsAboutOneUniversityAreKeptApart(t *testing.T) {
-	lists := cache.New[[]v1.ProfessorSummary](time.Hour)
-	get := func(path, name string) string {
-		handler := new(Server).professorSummaries(lists, "university", strings.TrimSpace, func(context.Context, string) ([]v1.ProfessorSummary, error) {
-			return []v1.ProfessorSummary{{Name: name}}, nil
-		})
-		recorder := httptest.NewRecorder()
-		handler.ServeHTTP(recorder, httptest.NewRequest("GET", path+"?university=known", nil))
-		return recorder.Body.String()
-	}
-
-	get("/professor/popular", "Popular")
-	if got := get("/professor/colleges", "Best in a college"); !strings.Contains(got, "Best in a college") {
-		t.Errorf("got another list: %s", got)
-	}
-}
-
 func TestOnlyAlternativesAreKeptForTwelveHours(t *testing.T) {
 	server, err := NewServer(nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	if err != nil {
@@ -70,19 +53,18 @@ func TestOnlyAlternativesAreKeptForTwelveHours(t *testing.T) {
 	}
 	routes := server.Routes()
 
-	for _, test := range []struct{ path, query, lifetime string }{
-		{"/professor/popular", "?university=1", "1h0m0s"},
-		{"/professor/colleges", "?university=1", "1h0m0s"},
-		{"/professor/teaching", "?course=1", "1h0m0s"},
-		{"/professor/alternatives", "?email=1", "12h0m0s"},
+	for _, test := range []struct{ path, param, lifetime string }{
+		{"/professor/popular", "university", "1h0m0s"},
+		{"/professor/teaching", "course", "1h0m0s"},
+		{"/professor/alternatives", "email", "12h0m0s"},
 	} {
 		// Each cache answers with its own lifetime.
 		for _, lists := range []*cache.Cache[[]v1.ProfessorSummary]{server.summaryCache, server.alternativeCache} {
 			lifetime := time.Duration(reflect.ValueOf(lists).Elem().FieldByName("ttl").Int())
-			lists.Set(test.path+":1", []v1.ProfessorSummary{{Name: lifetime.String()}})
+			lists.Set(test.param+":1", []v1.ProfessorSummary{{Name: lifetime.String()}})
 		}
 		recorder := httptest.NewRecorder()
-		routes.ServeHTTP(recorder, httptest.NewRequest("GET", test.path+test.query, nil))
+		routes.ServeHTTP(recorder, httptest.NewRequest("GET", test.path+"?"+test.param+"=1", nil))
 		if got := recorder.Body.String(); !strings.Contains(got, `"`+test.lifetime+`"`) {
 			t.Errorf("%s: want a list kept for %s, got %s", test.path, test.lifetime, got)
 		}

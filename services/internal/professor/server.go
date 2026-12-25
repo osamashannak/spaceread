@@ -78,7 +78,6 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /professor", s.gateway.OptionalAuthMiddleware(s.Get()))
 	mux.Handle("GET /professor/all", s.GetAll())
 	mux.Handle("GET /professor/popular", s.GetPopularProfessors())
-	mux.Handle("GET /professor/colleges", s.GetCollegeProfessors())
 	mux.Handle("GET /professor/teaching", s.GetCourseProfessors())
 	mux.Handle("GET /professor/alternatives", s.GetAlternativeProfessors())
 	mux.Handle("GET /professor/request", s.gateway.Middleware(s.PrepareProfessorRequest()))

@@ -1,16 +1,18 @@
 import {useEffect, useId, useState} from "react";
 import Skeleton from "react-loading-skeleton";
 import {Link} from "react-router-dom";
-import styles from "../styles/components/search_directory.module.scss";
-import {useChosenUniversity} from "../lib/chosen_university.ts";
-import {collegeGroups, ROWS_SHOWN, subjectGroups, type Group} from "../lib/directory_lists.ts";
+import styles from "../styles/components/subject_cards.module.scss";
+import {getSubjects, type Subject} from "../lib/subjects.ts";
+import {pluralize} from "../utils.tsx";
 import ChevronIcon from "./chevron_icon.tsx";
 import SubjectIcon from "./subject_icon.tsx";
 
 // Kept until the site is closed, so coming back to the search shows them right away.
-const loaded = new Map<string, Group[]>();
+let loaded: Subject[] | undefined;
 
-function Card({group: {name, icon, note, rows}}: { group: Group }) {
+const ROWS_SHOWN = 3;
+
+function Card({subject: {name, icon, courses}}: { subject: Subject }) {
     const [isOpen, setIsOpen] = useState(false);
     const listId = useId();
     const heading = (
@@ -18,7 +20,7 @@ function Card({group: {name, icon, note, rows}}: { group: Group }) {
             <span className={styles.tile}><SubjectIcon name={icon}/></span>
             <span className={styles.name}>
                 {name}
-                {note && <small>{note}</small>}
+                <small>{courses.length} {pluralize(courses.length, "course")}</small>
             </span>
         </>
     );
@@ -26,7 +28,7 @@ function Card({group: {name, icon, note, rows}}: { group: Group }) {
     return (
         <section className={styles.card} data-open={isOpen || undefined}>
             <h3>
-                {rows.length > ROWS_SHOWN ? (
+                {courses.length > ROWS_SHOWN ? (
                     <button type="button" className={styles.heading} aria-expanded={isOpen} aria-controls={listId}
                             onClick={() => setIsOpen(!isOpen)}>
                         {heading}
@@ -35,14 +37,11 @@ function Card({group: {name, icon, note, rows}}: { group: Group }) {
                 ) : <span className={styles.heading}>{heading}</span>}
             </h3>
             <ul id={listId}>
-                {(isOpen ? rows : rows.slice(0, ROWS_SHOWN)).map((row) => (
-                    <li key={row.to}>
-                        <Link viewTransition to={row.to} state={{heading: row.name}}>
-                            <span className={styles.name}>
-                                {row.name}
-                                {isOpen && row.detail && <small>{row.detail}</small>}
-                            </span>
-                            <span className={styles.value}>{row.value}</span>
+                {(isOpen ? courses : courses.slice(0, ROWS_SHOWN)).map((course) => (
+                    <li key={course.tag}>
+                        <Link viewTransition to={`/course/${course.tag}`} state={{heading: course.name}}>
+                            <span className={styles.name}>{course.name}</span>
+                            <span className={styles.code}>{course.tag}</span>
                         </Link>
                     </li>
                 ))}
@@ -65,45 +64,40 @@ function PlaceholderCard() {
     );
 }
 
-// Where to look without a name in mind: the best-rated professors of each college, or the courses of each subject.
-export default function SearchDirectory({type}: { type: "professor" | "course" }) {
-    const university = useChosenUniversity().name;
-    const key = type === "course" ? type : university;
-    const [shown, setShown] = useState(() => ({key, groups: loaded.get(key)}));
+// Where to look without a course in mind.
+export default function SubjectCards() {
+    const [subjects, setSubjects] = useState(loaded);
     // On a phone, a few come first.
     const [showAll, setShowAll] = useState(false);
 
     useEffect(() => {
+        if (loaded) return;
+
         let active = true;
         (async () => {
-            const groups = loaded.get(key) ?? await (type === "course" ? subjectGroups() : collegeGroups(university));
+            const list = await getSubjects();
             // None can also mean the connection failed, so that is asked again next time.
-            if (groups.length > 0) loaded.set(key, groups);
-            if (!active) return;
-
-            setShown({key, groups});
-            setShowAll(false);
+            if (list.length > 0) loaded = list;
+            if (active) setSubjects(list);
         })();
         return () => {
             active = false;
         };
-    }, [key, type, university]);
+    }, []);
 
-    // Another university's stay until the new ones are here, so the page keeps its height.
-    const {groups} = shown;
-    if (groups?.length === 0) return null;
+    if (subjects?.length === 0) return null;
 
     return (
-        <section className={`${styles.directory} ${type === "course" ? styles.codes : ""}`} aria-busy={!groups}>
-            <h2>{type === "course" ? "Browse by subject" : "Top rated by college"}</h2>
+        <section className={styles.directory} aria-busy={!subjects}>
+            <h2>Browse by subject</h2>
             <div className={styles.cards} data-all={showAll || undefined}>
-                {groups
-                    ? groups.map((group) => <Card key={shown.key + group.name} group={group}/>)
+                {subjects
+                    ? subjects.map((subject) => <Card key={subject.name} subject={subject}/>)
                     : Array.from({length: 4}, (_, index) => <PlaceholderCard key={index}/>)}
             </div>
-            {groups && groups.length > 4 && !showAll && (
+            {subjects && subjects.length > 4 && !showAll && (
                 <button type="button" className={styles.more} onClick={() => setShowAll(true)}>
-                    Show all {groups.length} {type === "course" ? "subjects" : "colleges"}
+                    Show all {subjects.length} subjects
                 </button>
             )}
         </section>
