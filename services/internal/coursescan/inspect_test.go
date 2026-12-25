@@ -127,6 +127,59 @@ func TestAttachedFileNames(t *testing.T) {
 	}
 }
 
+func TestContentCredentials(t *testing.T) {
+	box := func(contents string) string {
+		size := len(contents) + 4
+		return string([]byte{byte(size >> 24), byte(size >> 16), byte(size >> 8), byte(size)}) + contents
+	}
+	record := box("jumb" + box(string(contentCredentialsLabel)) + box("jumbclaim"))
+	stream := func(number, dictionary, contents string) string {
+		return number + " 0 obj\n<<" + dictionary + ">>\nstream\r\n" + contents + "\nendstream\nendobj\n"
+	}
+	const (
+		marked = "/Type /EmbeddedFile /Subtype /application#2Fc2pa"
+		list   = "2 0 obj << /EmbeddedFiles << /Names [(x) 3 0 R] >> >> endobj\n"
+		note   = "3 0 obj << /AFRelationship /C2PA_Manifest /F (Content Credentials) /EF << /F 8 0 R /UF 8 0 R >> >> endobj\n"
+	)
+	good := list + note + stream("8", marked, record)
+	compressed := strings.Replace(objectStream(t, marked+" /Filter /FlateDecode", record), "5 0 obj", "8 0 obj", 1)
+	tests := []struct {
+		name, body string
+		allowed    bool
+	}{
+		{"record", good, true},
+		{"compressed record", list + note + compressed, true},
+		{"unmarked record", list + note + stream("8", "", record), true},
+		{"compressed description", list + stream("8", marked, record) + objectStream(t, "/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode", "3 0 << /F (Acro00000001) /EF << /F 8 0 R >> >>"), true},
+		{"another file with the same name", list + note + stream("8", marked, "MZ program"), false},
+		{"file after the record", list + note + stream("8", marked, record+"MZ program"), false},
+		{"record that is cut off", list + note + stream("8", marked, record[:len(record)-4]), false},
+		{"program name", list + strings.Replace(note, "Content Credentials", "setup.exe", 1) + stream("8", marked, record), false},
+		{"second attachment", good + "4 0 obj << /F (a.zip) /EF << /F 9 0 R >> >> endobj\n" + stream("9", marked, "PK"), false},
+		{"second attachment without a description", good + stream("9", marked, "PK"), false},
+		{"unreadable second description", good + "4 0 obj << /F (a) /EF 9 0 R", false},
+		{"different file for some readers", list + strings.Replace(note, "/UF 8 0 R", "/UF 9 0 R", 1) + stream("8", marked, record) + stream("9", "", "PK"), false},
+		{"different file for some systems", list + strings.Replace(note, "/UF 8 0 R", "/Mac 9 0 R", 1) + stream("8", marked, record) + stream("9", "", "PK"), false},
+		{"object defined twice", good + strings.Replace(stream("8", "", "PK"), "8 0 obj", "8\n00 obj", 1), false},
+		{"unmarked attachment", "3 0 obj << /Subtype /FileAttachment /FS << /F (a.zip) /EF << /F 9 0 R >> >> >> endobj\n" + stream("9", "", "PK"), false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			found := inspect("a.pdf", pdf(test.body))
+			if test.allowed && len(found) != 0 {
+				t.Fatalf("findings = %+v, want none", found)
+			}
+			if !test.allowed && (len(found) != 1 || found[0].Code != "pdf_embedded_file") {
+				t.Fatalf("findings = %+v, want an attached file", found)
+			}
+		})
+	}
+	// Other warnings still apply.
+	if found := inspect("a.pdf", pdf(good+"4 0 obj << /S /JavaScript >> endobj")); len(found) != 1 || found[0].Code != "pdf_javascript" {
+		t.Fatalf("findings = %+v, want JavaScript", found)
+	}
+}
+
 func TestInspect(t *testing.T) {
 	tests := []struct {
 		name     string

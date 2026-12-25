@@ -22,6 +22,7 @@ const (
 type pdfAttachment struct {
 	name   string
 	object string // number and generation of the object that holds the file
+	mixed  bool   // whether it also points to another object
 }
 
 // rawPDFAttachments finds attachments described outside object streams. Those
@@ -60,6 +61,7 @@ func readPDFAttachments(data []byte) []pdfAttachment {
 		plain       string   // from /F
 		unicode     string   // from /UF, which readers prefer
 		object      string
+		mixed       bool
 		hasAttached bool
 	}
 	var (
@@ -84,7 +86,9 @@ func readPDFAttachments(data []byte) []pdfAttachment {
 			top.unicode = text
 		case !isText && (top.key == "F" || top.key == "UF"):
 			if top.words = append(top.words, text); len(top.words) == 3 && text == "R" {
-				top.object = top.words[0] + " " + top.words[1]
+				object := top.words[0] + " " + top.words[1]
+				top.mixed = top.mixed || (top.object != "" && top.object != object)
+				top.object = object
 			}
 		}
 	}
@@ -127,14 +131,16 @@ func readPDFAttachments(data []byte) []pdfAttachment {
 			closed := levels[len(levels)-1]
 			levels = levels[:len(levels)-1]
 			if len(levels) > 0 && levels[len(levels)-1].key == "EF" {
-				levels[len(levels)-1].object = closed.object
+				parent := &levels[len(levels)-1]
+				parent.mixed = parent.mixed || closed.mixed || (parent.object != "" && parent.object != closed.object)
+				parent.object = closed.object
 			}
 			if closed.hasAttached {
 				name := closed.unicode
 				if name == "" {
 					name = closed.plain
 				}
-				attachments = append(attachments, pdfAttachment{name: name, object: closed.object})
+				attachments = append(attachments, pdfAttachment{name: name, object: closed.object, mixed: closed.mixed})
 			}
 		case c == '/':
 			name, length := "", 0
@@ -152,6 +158,9 @@ func readPDFAttachments(data []byte) []pdfAttachment {
 				continue
 			}
 			top.key, top.hasValue, top.words = name, false, nil
+			if len(levels) > 1 && levels[len(levels)-2].key == "EF" && name != "F" && name != "UF" {
+				top.mixed = true // Older PDFs can list a file for each system.
+			}
 		case isPDFDelimiter(c):
 			i++
 		default:

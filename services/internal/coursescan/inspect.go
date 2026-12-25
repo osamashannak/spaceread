@@ -67,8 +67,10 @@ var blockedPDFNames = map[string]Finding{
 func inspectPDF(contents []byte, found *findings) {
 	encrypted, attached := false, false
 	var attachments []pdfAttachment
+	described := 0
 	defer func() {
-		if attached {
+		// The marker for attached files is optional, their description isn't.
+		if (attached || len(attachments) > 0) && !onlyContentCredentials(contents, attachments, described) {
 			found.add("pdf_embedded_file", describePDFAttachments(contents, attachments))
 		}
 	}()
@@ -82,6 +84,8 @@ func inspectPDF(contents []byte, found *findings) {
 			encrypted = true
 		case "EmbeddedFile", "EmbeddedFiles":
 			attached = true
+		case "EF":
+			described++
 		case "ObjStm", "First":
 			if len(candidates) <= maxPDFObjectStreams {
 				candidates = append(candidates, pdfStreamCandidate{end: end, typed: name == "ObjStm"})
@@ -142,15 +146,17 @@ func inspectPDF(contents []byte, found *findings) {
 			return
 		}
 		remaining -= int64(len(inflated))
-		described := false
+		before := described
 		forEachPDFName(inflated, func(name string, _ int) {
 			if blocked, ok := blockedPDFNames[name]; ok {
 				found.add(blocked.Code, blocked.Message)
 			}
 			attached = attached || name == "EmbeddedFile" || name == "EmbeddedFiles"
-			described = described || name == "EF"
+			if name == "EF" {
+				described++
+			}
 		})
-		if described && len(attachments) < maxPDFAttachments {
+		if described > before && len(attachments) < maxPDFAttachments {
 			attachments = append(attachments, readPDFAttachments(inflated)...)
 		}
 	}
