@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
 	professordb "github.com/osamashannak/uaeu-space/services/internal/professor/database"
 )
@@ -130,9 +131,7 @@ func buildSuspiciousReviewRatingPairsQuery(opts ListSuspiciousReviewRatingPairOp
 		return fmt.Sprintf("$%d", len(args))
 	}
 
-	conditions := []string{
-		"r.deleted_at IS NULL",
-	}
+	conditions := []string{"r.deleted_at IS NULL"}
 
 	switch opts.Value {
 	case "like":
@@ -179,137 +178,135 @@ func buildSuspiciousReviewRatingPairsQuery(opts ListSuspiciousReviewRatingPairOp
 		)`, param))
 	}
 
-	query := fmt.Sprintf(`
-		WITH candidate_pairs AS (
-			SELECT rr1.review_id, rr1.session_id AS rating_1_session_id, rr2.session_id AS rating_2_session_id
-			FROM professor.review_rating rr1
-			JOIN professor.review_rating rr2
-				ON rr1.review_id = rr2.review_id
-				AND rr1.session_id < rr2.session_id
-				AND rr1.ip_address = rr2.ip_address
-
-			UNION
-
-			SELECT rr1.review_id, rr1.session_id AS rating_1_session_id, rr2.session_id AS rating_2_session_id
-			FROM professor.review_rating rr1
-			JOIN professor.review_rating rr2
-				ON rr1.review_id = rr2.review_id
-				AND rr1.session_id < rr2.session_id
-				AND rr1.thumbmark_fingerprint IS NOT NULL
-				AND rr1.thumbmark_fingerprint <> ''
-				AND rr1.thumbmark_fingerprint = rr2.thumbmark_fingerprint
-
-			UNION
-
-			SELECT rr1.review_id, rr1.session_id AS rating_1_session_id, rr2.session_id AS rating_2_session_id
-			FROM professor.review_rating rr1
-			JOIN professor.review_rating rr2
-				ON rr1.review_id = rr2.review_id
-				AND rr1.session_id < rr2.session_id
-				AND rr1.creep_fingerprint IS NOT NULL
-				AND rr1.creep_fingerprint <> ''
-				AND rr1.creep_fingerprint = rr2.creep_fingerprint
-		),
-		candidates AS (
+	where := strings.Join(conditions, "\n\t\t\t\tAND ")
+	const voteColumns = "review_id, session_id, user_id, value, created_at, ip_address, thumbmark_fingerprint, creep_fingerprint"
+	closeTiming := fmt.Sprintf("abs(extract(epoch FROM rr1.created_at - rr2.created_at))::bigint < %d", suspiciousReviewRatingCloseTimingSeconds)
+	branch := func(source, match, condition string) string {
+		return fmt.Sprintf(`
 			SELECT
-				r.id AS review_id,
-				r.professor_email,
-				COALESCE(p.name, r.professor_email) AS professor_name,
-				r.content,
-				r.score,
-				r.positive,
-				r.created_at AS review_created_at,
-				r.visible,
-				r.like_count,
-				r.dislike_count,
-				CASE WHEN rr1.value THEN 'like' ELSE 'dislike' END AS rating_1_value,
-				rr1.session_id AS rating_1_session_id,
-				rr1.user_id AS rating_1_user_id,
-				rr1.ip_address::text AS rating_1_ip_address,
-				s1.user_agent AS rating_1_user_agent,
-				rr1.thumbmark_fingerprint AS rating_1_thumbmark_fingerprint,
-				rr1.creep_fingerprint AS rating_1_creep_fingerprint,
-				rr1.created_at AS rating_1_created_at,
-				CASE WHEN rr2.value THEN 'like' ELSE 'dislike' END AS rating_2_value,
-				rr2.session_id AS rating_2_session_id,
-				rr2.user_id AS rating_2_user_id,
-				rr2.ip_address::text AS rating_2_ip_address,
-				s2.user_agent AS rating_2_user_agent,
-				rr2.thumbmark_fingerprint AS rating_2_thumbmark_fingerprint,
-				rr2.creep_fingerprint AS rating_2_creep_fingerprint,
-				rr2.created_at AS rating_2_created_at,
-				(rr1.ip_address = rr2.ip_address) AS same_ip,
-				COALESCE(NULLIF(s1.user_agent, '') IS NOT NULL AND s1.user_agent = s2.user_agent, false) AS same_user_agent,
-				COALESCE(NULLIF(rr1.thumbmark_fingerprint, '') IS NOT NULL AND rr1.thumbmark_fingerprint = rr2.thumbmark_fingerprint, false) AS same_thumbmark,
-				COALESCE(NULLIF(rr1.creep_fingerprint, '') IS NOT NULL AND rr1.creep_fingerprint = rr2.creep_fingerprint, false) AS same_creep,
-				(rr1.value = rr2.value) AS same_value,
-				ABS(EXTRACT(EPOCH FROM (rr1.created_at - rr2.created_at)))::bigint AS created_delta_seconds
-			FROM candidate_pairs cp
-			JOIN professor.review_rating rr1
-				ON rr1.review_id = cp.review_id
-				AND rr1.session_id = cp.rating_1_session_id
-			JOIN professor.review_rating rr2
-				ON rr2.review_id = cp.review_id
-				AND rr2.session_id = cp.rating_2_session_id
+				rr1.review_id,
+				rr1.session_id AS session_1,
+				rr2.session_id AS session_2,
+				abs(extract(epoch FROM rr1.created_at - rr2.created_at))::bigint AS created_delta_seconds,
+				GREATEST(rr1.created_at, rr2.created_at) AS latest,
+				rr1.ip_address = rr2.ip_address AS same_ip,
+				COALESCE(NULLIF(rr1.thumbmark_fingerprint, '') = rr2.thumbmark_fingerprint, false) AS same_thumbmark,
+				COALESCE(NULLIF(rr1.creep_fingerprint, '') = rr2.creep_fingerprint, false) AS same_creep,
+				rr1.value = rr2.value AS same_value
+			FROM %[1]s rr1
+			JOIN %[1]s rr2 ON rr1.review_id = rr2.review_id AND rr1.%[2]s = rr2.%[2]s AND rr1.session_id < rr2.session_id
 			JOIN professor.review r ON r.id = rr1.review_id
 			LEFT JOIN professor.professor p ON p.email = r.professor_email
-			LEFT JOIN account.session s1 ON s1.id = rr1.session_id
-			LEFT JOIN account.session s2 ON s2.id = rr2.session_id
-			WHERE %[8]s
+			WHERE %[3]s
+				AND %[4]s`, source, match, where, condition)
+	}
+	branches := []string{
+		branch("fingerprinted", "thumbmark_fingerprint", "rr1.thumbmark_fingerprint <> ''"),
+		branch("fingerprinted", "creep_fingerprint", "rr1.creep_fingerprint <> ''"),
+	}
+
+	// Most pairs only share an IP address, and they can't score high enough for
+	// the stricter lists. The ones that share a browser too are found above.
+	const sameIPOnly = suspiciousReviewRatingSameIPWeight + suspiciousReviewRatingSameUserAgentWeight + suspiciousReviewRatingSameValueWeight
+	switch {
+	case opts.MinScore <= sameIPOnly:
+		branches = append(branches, branch("same_ip", "ip_address", "true"))
+	case opts.MinScore <= sameIPOnly+suspiciousReviewRatingCloseTimingWeight:
+		branches = append(branches, branch("same_ip", "ip_address", closeTiming))
+	}
+
+	query := fmt.Sprintf(`
+		WITH fingerprinted AS MATERIALIZED (
+			SELECT %[9]s FROM professor.review_rating
+			WHERE thumbmark_fingerprint <> '' OR creep_fingerprint <> ''
 		),
-		scored AS (
+		same_ip AS MATERIALIZED (
+			SELECT rating.*
+			FROM (
+				SELECT review_id, ip_address FROM professor.review_rating
+				GROUP BY review_id, ip_address HAVING count(*) > 1
+			) shared
+			-- OFFSET 0 looks up only these votes. Without it, Postgres reads every vote through the index.
+			CROSS JOIN LATERAL (
+				SELECT %[9]s FROM professor.review_rating rr
+				WHERE rr.review_id = shared.review_id AND rr.ip_address = shared.ip_address
+				OFFSET 0
+			) rating
+		),
+		pairs AS (%[8]s
+		),
+		scored AS MATERIALIZED (
 			SELECT
 				*,
-				created_delta_seconds < %[1]d AS close_timing,
 				(
 					(CASE WHEN same_ip THEN %[2]d ELSE 0 END) +
-					(CASE WHEN same_user_agent THEN %[3]d ELSE 0 END) +
 					(CASE WHEN same_thumbmark THEN %[4]d ELSE 0 END) +
 					(CASE WHEN same_creep THEN %[5]d ELSE 0 END) +
 					(CASE WHEN same_value THEN %[6]d ELSE 0 END) +
 					(CASE WHEN created_delta_seconds < %[1]d THEN %[7]d ELSE 0 END)
-				) AS suspicion_score
-			FROM candidates
+				) AS score_without_user_agent
+			FROM pairs
+		),
+		page AS (
+			SELECT
+				scored.*,
+				matched.same_user_agent,
+				score_without_user_agent + (CASE WHEN matched.same_user_agent THEN %[3]d ELSE 0 END) AS suspicion_score
+			FROM scored
+			LEFT JOIN account.session s1 ON s1.id = session_1
+			LEFT JOIN account.session s2 ON s2.id = session_2
+			CROSS JOIN LATERAL (SELECT COALESCE(NULLIF(s1.user_agent, '') = s2.user_agent, false) AS same_user_agent) matched
+			-- Only looks up the browsers of pairs that can still make it onto this page.
+			WHERE score_without_user_agent + %[3]d >= GREATEST($3, COALESCE((
+					SELECT score_without_user_agent FROM scored ORDER BY 1 DESC OFFSET $1::bigint + $2::bigint - 1 LIMIT 1
+				), 0))
+				AND score_without_user_agent + (CASE WHEN matched.same_user_agent THEN %[3]d ELSE 0 END) >= $3
+			ORDER BY suspicion_score DESC, created_delta_seconds, latest DESC, review_id DESC, session_1, session_2
+			LIMIT $1 OFFSET $2
 		)
 		SELECT
-			review_id,
-			professor_email,
-			professor_name,
-			content,
-			score,
-			positive,
-			review_created_at,
-			visible,
-			like_count,
-			dislike_count,
-			rating_1_value,
-			rating_1_session_id,
-			rating_1_user_id,
-			rating_1_ip_address,
-			rating_1_user_agent,
-			rating_1_thumbmark_fingerprint,
-			rating_1_creep_fingerprint,
-			rating_1_created_at,
-			rating_2_value,
-			rating_2_session_id,
-			rating_2_user_id,
-			rating_2_ip_address,
-			rating_2_user_agent,
-			rating_2_thumbmark_fingerprint,
-			rating_2_creep_fingerprint,
-			rating_2_created_at,
-			suspicion_score,
-			created_delta_seconds,
-			same_ip,
-			same_user_agent,
-			same_thumbmark,
-			same_creep,
-			same_value,
-			close_timing
-		FROM scored
-		WHERE suspicion_score >= $3
-		ORDER BY suspicion_score DESC, created_delta_seconds ASC, GREATEST(rating_1_created_at, rating_2_created_at) DESC, review_id DESC, rating_1_session_id, rating_2_session_id
-		LIMIT $1 OFFSET $2`,
+			r.id,
+			r.professor_email,
+			COALESCE(p.name, r.professor_email),
+			r.content,
+			r.score,
+			r.positive,
+			r.created_at,
+			r.visible,
+			r.like_count,
+			r.dislike_count,
+			CASE WHEN rr1.value THEN 'like' ELSE 'dislike' END,
+			rr1.session_id,
+			rr1.user_id,
+			rr1.ip_address::text,
+			s1.user_agent,
+			rr1.thumbmark_fingerprint,
+			rr1.creep_fingerprint,
+			rr1.created_at,
+			CASE WHEN rr2.value THEN 'like' ELSE 'dislike' END,
+			rr2.session_id,
+			rr2.user_id,
+			rr2.ip_address::text,
+			s2.user_agent,
+			rr2.thumbmark_fingerprint,
+			rr2.creep_fingerprint,
+			rr2.created_at,
+			page.suspicion_score,
+			page.created_delta_seconds,
+			page.same_ip,
+			page.same_user_agent,
+			page.same_thumbmark,
+			page.same_creep,
+			page.same_value,
+			page.created_delta_seconds < %[1]d
+		FROM page
+		JOIN professor.review_rating rr1 ON rr1.review_id = page.review_id AND rr1.session_id = page.session_1
+		JOIN professor.review_rating rr2 ON rr2.review_id = page.review_id AND rr2.session_id = page.session_2
+		JOIN professor.review r ON r.id = page.review_id
+		LEFT JOIN professor.professor p ON p.email = r.professor_email
+		LEFT JOIN account.session s1 ON s1.id = page.session_1
+		LEFT JOIN account.session s2 ON s2.id = page.session_2
+		ORDER BY page.suspicion_score DESC, page.created_delta_seconds, page.latest DESC, page.review_id DESC, page.session_1, page.session_2`,
 		suspiciousReviewRatingCloseTimingSeconds,
 		suspiciousReviewRatingSameIPWeight,
 		suspiciousReviewRatingSameUserAgentWeight,
@@ -317,7 +314,8 @@ func buildSuspiciousReviewRatingPairsQuery(opts ListSuspiciousReviewRatingPairOp
 		suspiciousReviewRatingSameCreepWeight,
 		suspiciousReviewRatingSameValueWeight,
 		suspiciousReviewRatingCloseTimingWeight,
-		strings.Join(conditions, "\n\t\t\t\tAND "),
+		strings.Join(branches, "\n\n\t\t\tUNION\n"),
+		voteColumns,
 	)
 
 	return query, args
@@ -325,14 +323,8 @@ func buildSuspiciousReviewRatingPairsQuery(opts ListSuspiciousReviewRatingPairOp
 
 func (db *AdminDB) ListSuspiciousReviewRatingPairs(ctx context.Context, opts ListSuspiciousReviewRatingPairOptions) ([]v1.AdminSuspiciousReviewRatingPair, error) {
 	query, args := buildSuspiciousReviewRatingPairsQuery(opts)
-	rows, err := db.db.Pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	pairs := make([]v1.AdminSuspiciousReviewRatingPair, 0)
-	for rows.Next() {
+	err := db.queryInMemory(ctx, query, args, func(rows pgx.Rows) error {
 		var pair v1.AdminSuspiciousReviewRatingPair
 		if err := rows.Scan(
 			&pair.Review.ID,
@@ -370,15 +362,39 @@ func (db *AdminDB) ListSuspiciousReviewRatingPairs(ctx context.Context, opts Lis
 			&pair.SameValue,
 			&pair.CloseTiming,
 		); err != nil {
-			return nil, err
+			return err
 		}
 
 		pair.Rating1.ReviewID = pair.Review.ID
 		pair.Rating2.ReviewID = pair.Review.ID
 		pairs = append(pairs, pair)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
+	return pairs, nil
+}
 
-	return pairs, rows.Err()
+// queryInMemory is for the lists of repeated votes and reviews, which group everything there
+// is. The database only gives a query about 2 MB, and does the rest on its slow disk.
+func (db *AdminDB) queryInMemory(ctx context.Context, query string, args []any, scan func(pgx.Rows) error) error {
+	return pgx.BeginTxFunc(ctx, db.db.Pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SET LOCAL work_mem = '16MB'"); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err := scan(rows); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
+	})
 }
 
 func (db *AdminDB) DeleteReviewRatings(ctx context.Context, decision DeleteReviewRatingsDecision) (*DeleteReviewRatingsResult, error) {

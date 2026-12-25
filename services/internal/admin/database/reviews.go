@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
+	"golang.org/x/sync/errgroup"
 )
 
 var (
@@ -78,7 +79,6 @@ type ListSuspiciousReviewPairOptions struct {
 	Visible             string
 	ProfessorEmail      string
 	Search              string
-	IncludeContentOnly  bool
 }
 
 type ReviewPairRef struct {
@@ -316,29 +316,20 @@ func (db *AdminDB) ListSuspiciousReviewPairs(ctx context.Context, opts ListSuspi
 		return fmt.Sprintf("$%d", len(args))
 	}
 
-	conditions := []string{
-		"r1.deleted_at IS NULL",
-		"r2.deleted_at IS NULL",
-		"r1.professor_email = r2.professor_email",
-		"r1.id < r2.id",
-		"r1.session_id IS NOT NULL",
-		"r2.session_id IS NOT NULL",
-	}
-
+	eligible := "r.deleted_at IS NULL AND r.session_id IS NOT NULL"
+	// These are checked last, on the few pairs that were found.
+	conditions := []string{"true"}
 	switch opts.Visible {
 	case "both":
-		conditions = append(conditions, "r1.visible = true AND r2.visible = true")
+		eligible += " AND r.visible"
 	case "include_hidden":
 	default:
-		conditions = append(conditions, "(r1.visible = true OR r2.visible = true)")
+		conditions = append(conditions, "(r1.visible OR r2.visible)")
 	}
-
 	if opts.ProfessorEmail != "" {
-		conditions = append(conditions, "r1.professor_email ILIKE "+nextArg("%"+opts.ProfessorEmail+"%"))
+		eligible += " AND r.professor_email ILIKE " + nextArg("%"+opts.ProfessorEmail+"%")
 	}
-	professorJoin := ""
 	if opts.Search != "" {
-		professorJoin = "\n\t\t\tLEFT JOIN professor.professor p ON p.email = r1.professor_email"
 		param := nextArg("%" + opts.Search + "%")
 		conditions = append(conditions, fmt.Sprintf(`(
 			r1.id::text ILIKE %[1]s
@@ -352,75 +343,27 @@ func (db *AdminDB) ListSuspiciousReviewPairs(ctx context.Context, opts ListSuspi
 		)`, param))
 	}
 
-	where := strings.Join(conditions, "\n\t\t\tAND ")
-	candidateBranches := []string{
-		fmt.Sprintf(`
-			SELECT r1.id AS review_1_id, r2.id AS review_2_id
-			FROM professor.review r1
-			JOIN professor.review r2
-				ON r1.professor_email = r2.professor_email
-				AND r1.id < r2.id
-%s
-			WHERE %s
-				AND r1.session_id = r2.session_id`, professorJoin, where),
-		fmt.Sprintf(`
-			SELECT r1.id AS review_1_id, r2.id AS review_2_id
-			FROM professor.review r1
-			JOIN professor.review r2
-				ON r1.professor_email = r2.professor_email
-				AND r1.id < r2.id
-%s
-			WHERE %s
-				AND r1.ip_address IS NOT NULL
-				AND r1.ip_address = r2.ip_address`, professorJoin, where),
-		fmt.Sprintf(`
-			SELECT r1.id AS review_1_id, r2.id AS review_2_id
-			FROM professor.review r1
-			JOIN professor.review r2
-				ON r1.professor_email = r2.professor_email
-				AND r1.id < r2.id
-%s
-			WHERE %s
-				AND r1.user_id IS NOT NULL
-				AND r2.user_id IS NOT NULL
-				AND r1.user_id = r2.user_id`, professorJoin, where),
-		fmt.Sprintf(`
-			SELECT r1.id AS review_1_id, r2.id AS review_2_id
-			FROM professor.review r1
-			JOIN professor.review r2
-				ON r1.professor_email = r2.professor_email
-				AND r1.id < r2.id
-%s
-			WHERE %s
-				AND r1.thumbmark_fingerprint IS NOT NULL
-				AND r1.thumbmark_fingerprint = r2.thumbmark_fingerprint`, professorJoin, where),
-		fmt.Sprintf(`
-			SELECT r1.id AS review_1_id, r2.id AS review_2_id
-			FROM professor.review r1
-			JOIN professor.review r2
-				ON r1.professor_email = r2.professor_email
-				AND r1.id < r2.id
-%s
-			WHERE %s
-				AND r1.creep_fingerprint IS NOT NULL
-				AND r1.creep_fingerprint = r2.creep_fingerprint`, professorJoin, where),
+	// Grouping reads the reviews once. Joining them to themselves reads them hundreds of times.
+	groups := []string{}
+	for _, column := range []string{"session_id", "ip_address", "user_id", "thumbmark_fingerprint", "creep_fingerprint"} {
+		groups = append(groups, fmt.Sprintf(`
+			SELECT array_agg(id) AS ids FROM eligible WHERE %[1]s IS NOT NULL
+			GROUP BY professor_email, %[1]s HAVING count(*) > 1`, column))
 	}
-	if opts.IncludeContentOnly {
-		candidateBranches = append(candidateBranches, fmt.Sprintf(`
-			SELECT r1.id AS review_1_id, r2.id AS review_2_id
-			FROM professor.review r1
-			JOIN professor.review r2
-				ON r1.professor_email = r2.professor_email
-				AND r1.id < r2.id
-				AND r2.content %% r1.content
-%s
-			WHERE %s
-				AND similarity(r1.content, r2.content) > $3`, professorJoin, where))
-	}
-
 	query := fmt.Sprintf(`
-		WITH candidate_pairs AS (
-%s
+		WITH eligible AS MATERIALIZED (
+			SELECT r.id, r.professor_email, r.visible, r.session_id, r.ip_address, r.user_id, r.thumbmark_fingerprint, r.creep_fingerprint
+			FROM professor.review r
+			WHERE %s
+		),
+		same_person AS (%s
+		),
+		candidate_pairs AS (
+			SELECT DISTINCT r1.id AS review_1_id, r2.id AS review_2_id
+			FROM same_person
+			CROSS JOIN LATERAL unnest(ids) AS r1(id)
+			CROSS JOIN LATERAL unnest(ids) AS r2(id)
+			WHERE r1.id < r2.id
 		),
 		candidates AS (
 			SELECT
@@ -441,8 +384,10 @@ func (db *AdminDB) ListSuspiciousReviewPairs(ctx context.Context, opts ListSuspi
 			FROM candidate_pairs cp
 			JOIN professor.review r1 ON r1.id = cp.review_1_id
 			JOIN professor.review r2 ON r2.id = cp.review_2_id
+			LEFT JOIN professor.professor p ON p.email = r1.professor_email
 			LEFT JOIN account.session s1 ON s1.id = r1.session_id
 			LEFT JOIN account.session s2 ON s2.id = r2.session_id
+			WHERE %s
 		),
 		scored AS (
 			SELECT
@@ -485,13 +430,7 @@ func (db *AdminDB) ListSuspiciousReviewPairs(ctx context.Context, opts ListSuspi
 		FROM scored
 		WHERE suspicion_score >= $4
 		ORDER BY suspicion_score DESC, content_similarity DESC, created_delta_seconds ASC, review_2_id DESC
-		LIMIT $1 OFFSET $2`, strings.Join(candidateBranches, "\n\n\t\t\tUNION\n\n"))
-
-	rows, err := db.db.Pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+		LIMIT $1 OFFSET $2`, eligible, strings.Join(groups, "\n\t\t\tUNION ALL"), strings.Join(conditions, "\n\t\t\t\tAND "))
 
 	pairRows := make([]suspiciousReviewPairRow, 0)
 	reviewIDs := make([]int64, 0)
@@ -504,7 +443,7 @@ func (db *AdminDB) ListSuspiciousReviewPairs(ctx context.Context, opts ListSuspi
 		reviewIDs = append(reviewIDs, id)
 	}
 
-	for rows.Next() {
+	err := db.queryInMemory(ctx, query, args, func(rows pgx.Rows) error {
 		var row suspiciousReviewPairRow
 		if err := rows.Scan(
 			&row.Review1ID,
@@ -525,13 +464,14 @@ func (db *AdminDB) ListSuspiciousReviewPairs(ctx context.Context, opts ListSuspi
 			&row.SameRecommendation,
 			&row.CloseTiming,
 		); err != nil {
-			return nil, err
+			return err
 		}
 		pairRows = append(pairRows, row)
 		addReviewID(row.Review1ID)
 		addReviewID(row.Review2ID)
-	}
-	if err := rows.Err(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	if len(pairRows) == 0 {
@@ -1756,16 +1696,14 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 		return nil, err
 	}
 
-	if err := db.attachReports(ctx, ids, reviewsByID); err != nil {
-		return nil, err
+	// Each one fills in a different field.
+	group, groupCtx := errgroup.WithContext(ctx)
+	for _, attach := range []func(context.Context, []int64, map[int64]*v1.AdminReview) error{
+		db.attachReports, db.attachReplies, db.attachRatings, db.attachActionHistory,
+	} {
+		group.Go(func() error { return attach(groupCtx, ids, reviewsByID) })
 	}
-	if err := db.attachReplies(ctx, ids, reviewsByID); err != nil {
-		return nil, err
-	}
-	if err := db.attachRatings(ctx, ids, reviewsByID); err != nil {
-		return nil, err
-	}
-	if err := db.attachActionHistory(ctx, ids, reviewsByID); err != nil {
+	if err := group.Wait(); err != nil {
 		return nil, err
 	}
 

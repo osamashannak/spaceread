@@ -9,12 +9,11 @@ import (
 )
 
 const (
-	// reportedReviewSQL and heldReviewSQL expect professor.review to be aliased as r.
+	// undecidedReviewSQL and heldReviewSQL expect professor.review to be aliased as r.
 	// The review lists use the same rules, through needs_attention with open_reports,
 	// and visible with reviewed.
-	reportedReviewSQL = `r.deleted_at IS NULL AND NOT (r.visible = false AND r.reviewed = true)
-		AND EXISTS (SELECT 1 FROM professor.review_report rr WHERE rr.review_id = r.id AND rr.resolved = false)`
-	heldReviewSQL = `r.deleted_at IS NULL AND r.visible = false AND r.reviewed = false`
+	undecidedReviewSQL = `r.deleted_at IS NULL AND NOT (r.visible = false AND r.reviewed = true)`
+	heldReviewSQL      = `r.deleted_at IS NULL AND r.visible = false AND r.reviewed = false`
 
 	// readyCourseFileSQL expects course.file to be aliased as cf.
 	readyCourseFileSQL   = `cf.scan_status = 'clean' AND (cf.reviewed = false OR ` + hasOpenReportSQL + `)`
@@ -31,9 +30,10 @@ func (db *AdminDB) queues(ctx context.Context) (*v1.AdminQueueCounts, *v1.AdminO
 	err := db.db.Pool.QueryRow(ctx, `
 		SELECT reported.total, reported.oldest, held.total, held.oldest, files.total, files.oldest
 		FROM
-			(SELECT count(*) AS total, min((
-				SELECT min(rr.created_at) FROM professor.review_report rr WHERE rr.review_id = r.id AND rr.resolved = false
-			)) AS oldest FROM professor.review r WHERE `+reportedReviewSQL+`) reported,
+			(SELECT count(*) AS total, min(report.oldest) AS oldest
+				FROM (SELECT review_id, min(created_at) AS oldest FROM professor.review_report WHERE resolved = false GROUP BY review_id) report
+				JOIN professor.review r ON r.id = report.review_id
+				WHERE `+undecidedReviewSQL+`) reported,
 			(SELECT count(*) AS total, min(r.created_at) AS oldest FROM professor.review r WHERE `+heldReviewSQL+`) held,
 			-- Identical copies in one course are decided together.
 			(SELECT count(DISTINCT (cf.course_tag, COALESCE(cf.sha256, cf.id::text))) AS total, min(cf.created_at) AS oldest
@@ -43,7 +43,7 @@ func (db *AdminDB) queues(ctx context.Context) (*v1.AdminQueueCounts, *v1.AdminO
 		return nil, nil, fmt.Errorf("queue counts: %w", err)
 	}
 
-	requests, err := db.loadProfessorRequestIndex(ctx, "")
+	requests, err := db.loadProfessorRequestIndex(ctx, "", 0)
 	if err != nil {
 		return nil, nil, fmt.Errorf("professor request counts: %w", err)
 	}
@@ -70,11 +70,7 @@ func (db *AdminDB) GetOverview(ctx context.Context, now time.Time) (*v1.AdminOve
 	}
 	overview := &v1.AdminOverviewResponse{Queues: *counts, Oldest: *oldest, Schedules: []v1.AdminOverviewSchedule{}}
 
-	const week = 7 * 24 * time.Hour
-	if overview.LastWeek, err = db.activityBetween(ctx, now.Add(-week), now); err != nil {
-		return nil, err
-	}
-	if overview.WeekPrior, err = db.activityBetween(ctx, now.Add(-2*week), now.Add(-week)); err != nil {
+	if overview.LastWeek, overview.WeekPrior, err = db.weeklyActivity(ctx, now); err != nil {
 		return nil, err
 	}
 
@@ -106,25 +102,46 @@ func (db *AdminDB) GetOverview(ctx context.Context, now time.Time) (*v1.AdminOve
 	return overview, rows.Err()
 }
 
-// activityBetween counts what students sent, including anything hidden or deleted since.
-func (db *AdminDB) activityBetween(ctx context.Context, from, to time.Time) (v1.AdminOverviewActivity, error) {
-	var activity v1.AdminOverviewActivity
-	// Reviews, replies and reports store UTC without a time zone.
-	err := db.db.Pool.QueryRow(ctx, `
-		WITH period AS (
-			SELECT $1::timestamptz AS from_time, $2::timestamptz AS to_time,
-				$1::timestamptz AT TIME ZONE 'UTC' AS from_utc, $2::timestamptz AT TIME ZONE 'UTC' AS to_utc
-		)
-		SELECT
-			(SELECT count(*) FROM professor.review, period WHERE created_at >= from_utc AND created_at < to_utc),
-			(SELECT count(*) FROM professor.review_reply, period WHERE created_at >= from_utc AND created_at < to_utc),
-			(SELECT count(*) FROM professor.review_report, period WHERE created_at >= from_utc AND created_at < to_utc),
-			(SELECT count(*) FROM course.file, period WHERE created_at >= from_time AND created_at < to_time),
-			(SELECT count(*) FROM professor.professor_request, period WHERE created_at >= from_time AND created_at < to_time)`,
-		from, to,
-	).Scan(&activity.Reviews, &activity.Replies, &activity.Reports, &activity.CourseFiles, &activity.ProfessorRequests)
-	if err != nil {
-		return activity, fmt.Errorf("recent activity: %w", err)
+// weeklyActivity counts what students sent in the last seven days and in the seven
+// before, including anything hidden or deleted since.
+func (db *AdminDB) weeklyActivity(ctx context.Context, now time.Time) (lastWeek, weekPrior v1.AdminOverviewActivity, err error) {
+	const week = 7 * 24 * time.Hour
+	fields := map[string]func(*v1.AdminOverviewActivity) *int64{
+		"reviews":            func(a *v1.AdminOverviewActivity) *int64 { return &a.Reviews },
+		"replies":            func(a *v1.AdminOverviewActivity) *int64 { return &a.Replies },
+		"reports":            func(a *v1.AdminOverviewActivity) *int64 { return &a.Reports },
+		"course_files":       func(a *v1.AdminOverviewActivity) *int64 { return &a.CourseFiles },
+		"professor_requests": func(a *v1.AdminOverviewActivity) *int64 { return &a.ProfessorRequests },
 	}
-	return activity, nil
+	// Reviews, replies and reports store UTC without a time zone.
+	rows, err := db.db.Pool.Query(ctx, `
+		WITH period AS (
+			SELECT $1::timestamptz AS from_time, $3::timestamptz AS to_time,
+				$1::timestamptz AT TIME ZONE 'UTC' AS from_utc, $3::timestamptz AT TIME ZONE 'UTC' AS to_utc
+		), sent AS (
+			SELECT 'reviews' AS kind, created_at AT TIME ZONE 'UTC' AS at FROM professor.review, period WHERE created_at >= from_utc AND created_at < to_utc
+			UNION ALL
+			SELECT 'replies', created_at AT TIME ZONE 'UTC' FROM professor.review_reply, period WHERE created_at >= from_utc AND created_at < to_utc
+			UNION ALL
+			SELECT 'reports', created_at AT TIME ZONE 'UTC' FROM professor.review_report, period WHERE created_at >= from_utc AND created_at < to_utc
+			UNION ALL
+			SELECT 'course_files', created_at FROM course.file, period WHERE created_at >= from_time AND created_at < to_time
+			UNION ALL
+			SELECT 'professor_requests', created_at FROM professor.professor_request, period WHERE created_at >= from_time AND created_at < to_time
+		)
+		SELECT kind, count(*) FILTER (WHERE at >= $2::timestamptz), count(*) FILTER (WHERE at < $2::timestamptz)
+		FROM sent GROUP BY kind`, now.Add(-2*week), now.Add(-week), now)
+	if err != nil {
+		return lastWeek, weekPrior, fmt.Errorf("recent activity: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind string
+		var last, prior int64
+		if err := rows.Scan(&kind, &last, &prior); err != nil {
+			return lastWeek, weekPrior, fmt.Errorf("recent activity: %w", err)
+		}
+		*fields[kind](&lastWeek), *fields[kind](&weekPrior) = last, prior
+	}
+	return lastWeek, weekPrior, rows.Err()
 }

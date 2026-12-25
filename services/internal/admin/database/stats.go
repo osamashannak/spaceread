@@ -6,6 +6,7 @@ import (
 	"time"
 
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
+	"golang.org/x/sync/errgroup"
 )
 
 // Query parameters shared by the stats queries:
@@ -210,6 +211,9 @@ func (db *AdminDB) EarliestActivity(ctx context.Context) (*time.Time, error) {
 	return earliest, nil
 }
 
+// statsQueriesAtOnce leaves some of the pool's connections for other requests.
+const statsQueriesAtOnce = 3
+
 func (db *AdminDB) GetStats(ctx context.Context, w StatsWindow) (*v1.AdminStatsResponse, error) {
 	starts := StatsBucketStarts(w)
 	points := make([]v1.AdminStatsPoint, len(starts))
@@ -223,73 +227,92 @@ func (db *AdminDB) GetStats(ctx context.Context, w StatsWindow) (*v1.AdminStatsR
 	var current, previous v1.AdminStatsCounts
 	args := []any{w.From, w.To, w.PrevFrom}
 
+	response := &v1.AdminStatsResponse{}
+	// Each of these fills in different numbers, so they can load side by side.
+	group, ctx := errgroup.WithContext(ctx)
+	group.SetLimit(statsQueriesAtOnce)
 	for _, source := range statsSources {
-		if err := db.collectStatsSource(ctx, source, w, args, points, index, &current, &previous); err != nil {
-			return nil, err
-		}
+		group.Go(func() error {
+			return db.collectStatsSource(ctx, source, w, args, points, index, &current, &previous)
+		})
 	}
-
-	if err := db.collectContributors(ctx, w, args, points, index, &current, &previous); err != nil {
+	group.Go(func() error {
+		return db.collectContributors(ctx, w, args, points, index, &current, &previous)
+	})
+	group.Go(func() error {
+		t := &response.Totals
+		if err := db.db.Pool.QueryRow(ctx, statsTotalsQuery).Scan(
+			&t.Reviews, &t.Professors, &t.Courses, &t.CourseFiles, &t.Ratings,
+			&t.Users, &t.ProfessorViews, &t.CourseViews, &t.FileDownloads,
+		); err != nil {
+			return fmt.Errorf("stats totals: %w", err)
+		}
+		return nil
+	})
+	group.Go(func() error {
+		b := &response.Backlog
+		if err := db.db.Pool.QueryRow(ctx, statsBacklogQuery).Scan(
+			&b.UnreviewedReviews, &b.UnreviewedRecentReviews, &b.UnreviewedReplies,
+			&b.UnreviewedCourseFiles, &b.OpenReports, &b.PendingProfessorRequests,
+		); err != nil {
+			return fmt.Errorf("stats backlog: %w", err)
+		}
+		return nil
+	})
+	group.Go(func() error {
+		ta := &response.Turnaround
+		if err := db.db.Pool.QueryRow(ctx, statsTurnaroundQuery, w.From, w.To).Scan(
+			&ta.ReviewsHours, &ta.CourseFilesHours, &ta.ReportsHours, &ta.ProfessorRequestsHours,
+		); err != nil {
+			return fmt.Errorf("stats turnaround: %w", err)
+		}
+		return nil
+	})
+	group.Go(func() (err error) {
+		if response.ModerationActions, err = db.statsCounts(ctx, statsModerationActionsQuery, w); err != nil {
+			return fmt.Errorf("stats moderation actions: %w", err)
+		}
+		return nil
+	})
+	group.Go(func() (err error) {
+		if response.ReviewsByUniversity, err = db.statsCounts(ctx, statsReviewsByUniversityQuery, w); err != nil {
+			return fmt.Errorf("stats reviews by university: %w", err)
+		}
+		return nil
+	})
+	group.Go(func() (err error) {
+		if response.TopProfessors, err = db.statsTopProfessors(ctx, w); err != nil {
+			return fmt.Errorf("stats top professors: %w", err)
+		}
+		return nil
+	})
+	if err := group.Wait(); err != nil {
 		return nil, err
 	}
 
-	response := &v1.AdminStatsResponse{
-		Series:  points,
-		Current: current,
-	}
+	response.Series, response.Current = points, current
 	if w.HasPrevious() {
 		response.Previous = &previous
 	}
+	return response, nil
+}
 
-	t := &response.Totals
-	if err := db.db.Pool.QueryRow(ctx, statsTotalsQuery).Scan(
-		&t.Reviews, &t.Professors, &t.Courses, &t.CourseFiles, &t.Ratings,
-		&t.Users, &t.ProfessorViews, &t.CourseViews, &t.FileDownloads,
-	); err != nil {
-		return nil, fmt.Errorf("stats totals: %w", err)
-	}
-
-	b := &response.Backlog
-	if err := db.db.Pool.QueryRow(ctx, statsBacklogQuery).Scan(
-		&b.UnreviewedReviews, &b.UnreviewedRecentReviews, &b.UnreviewedReplies,
-		&b.UnreviewedCourseFiles, &b.OpenReports, &b.PendingProfessorRequests,
-	); err != nil {
-		return nil, fmt.Errorf("stats backlog: %w", err)
-	}
-
-	ta := &response.Turnaround
-	if err := db.db.Pool.QueryRow(ctx, statsTurnaroundQuery, w.From, w.To).Scan(
-		&ta.ReviewsHours, &ta.CourseFilesHours, &ta.ReportsHours, &ta.ProfessorRequestsHours,
-	); err != nil {
-		return nil, fmt.Errorf("stats turnaround: %w", err)
-	}
-
-	var err error
-	if response.ModerationActions, err = db.statsCounts(ctx, statsModerationActionsQuery, w); err != nil {
-		return nil, fmt.Errorf("stats moderation actions: %w", err)
-	}
-	if response.ReviewsByUniversity, err = db.statsCounts(ctx, statsReviewsByUniversityQuery, w); err != nil {
-		return nil, fmt.Errorf("stats reviews by university: %w", err)
-	}
-
+func (db *AdminDB) statsTopProfessors(ctx context.Context, w StatsWindow) ([]v1.AdminStatsProfessor, error) {
 	rows, err := db.db.Pool.Query(ctx, statsTopProfessorsQuery, w.From, w.To)
 	if err != nil {
-		return nil, fmt.Errorf("stats top professors: %w", err)
+		return nil, err
 	}
 	defer rows.Close()
-	response.TopProfessors = []v1.AdminStatsProfessor{}
+
+	professors := []v1.AdminStatsProfessor{}
 	for rows.Next() {
 		var p v1.AdminStatsProfessor
 		if err := rows.Scan(&p.Email, &p.Name, &p.University, &p.Reviews); err != nil {
-			return nil, fmt.Errorf("stats top professors scan: %w", err)
+			return nil, err
 		}
-		response.TopProfessors = append(response.TopProfessors, p)
+		professors = append(professors, p)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("stats top professors rows: %w", err)
-	}
-
-	return response, nil
+	return professors, rows.Err()
 }
 
 func (db *AdminDB) collectStatsSource(

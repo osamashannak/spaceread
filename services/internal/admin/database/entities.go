@@ -795,6 +795,19 @@ func (db *AdminDB) listReplySummaries(ctx context.Context, where string, args ..
 
 func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, offset int, args ...any) ([]v1.AdminReviewReplySummary, error) {
 	rows, err := db.db.Pool.Query(ctx, fmt.Sprintf(`
+		-- Finds the page first, so the rest is only looked up for the replies on it. Every reply has
+		-- a review, but as a LEFT JOIN Postgres skips it when nothing is searched for.
+		WITH page AS MATERIALIZED (
+			SELECT rr.id
+			FROM professor.review_reply rr
+			LEFT JOIN professor.review r ON r.id = rr.review_id
+			LEFT JOIN professor.professor p ON p.email = r.professor_email
+			LEFT JOIN professor.reply_name rn
+				ON rn.review_id = rr.review_id AND rn.session_id = rr.session_id
+			WHERE %s
+			ORDER BY rr.created_at DESC, rr.id DESC
+			LIMIT %d OFFSET %d
+		)
 		SELECT
 			rr.id,
 			rr.review_id,
@@ -814,7 +827,8 @@ func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, 
 			s.ip_address::text,
 			rr.gif,
 			left(r.content, 300)
-		FROM professor.review_reply rr
+		FROM page
+		JOIN professor.review_reply rr ON rr.id = page.id
 		JOIN professor.review r ON r.id = rr.review_id
 		LEFT JOIN professor.professor p ON p.email = r.professor_email
 		LEFT JOIN professor.reply_name rn
@@ -824,9 +838,7 @@ func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, 
 		LEFT JOIN professor.reply_name mentioned
 			ON mentioned.review_id = rr.review_id AND mentioned.session_id = mention_reply.session_id
 		LEFT JOIN account.session s ON s.id = rr.session_id
-		WHERE %s
-		ORDER BY rr.created_at DESC, rr.id DESC
-		LIMIT %d OFFSET %d`, where, limit, offset), args...)
+		ORDER BY rr.created_at DESC, rr.id DESC`, where, limit, offset), args...)
 	if err != nil {
 		return nil, err
 	}

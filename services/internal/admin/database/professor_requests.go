@@ -16,6 +16,9 @@ import (
 )
 
 const (
+	// The matches below use the same limit for a very similar name.
+	professorRequestLikelyDuplicateSimilarity = 0.85
+
 	professorRequestMatchLimit   = 5
 	professorRequestMatchesQuery = `
 		SELECT
@@ -196,14 +199,13 @@ type ProfessorRequestDecisionResult struct {
 
 func (db *AdminDB) ListProfessorRequests(ctx context.Context, opts ListProfessorRequestOptions) (*ProfessorRequestListResult, error) {
 	opts = normalizeProfessorRequestListOptions(opts)
-	indexRows, err := db.loadProfessorRequestIndex(ctx, opts.Search)
+	indexRows, err := db.loadProfessorRequestIndex(ctx, opts.Search, 0)
 	if err != nil {
 		return nil, err
 	}
 	metadata := buildProfessorRequestMetadata(indexRows)
 
-	matchCandidateIDs := professorRequestExistingMatchCandidateIDs(indexRows, opts)
-	existingMatches, err := db.loadProfessorRequestExistingMatches(ctx, matchCandidateIDs)
+	existingMatches, err := db.loadProfessorRequestExistingMatches(ctx, professorRequestExistingMatchCandidates(indexRows, opts))
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +239,11 @@ func (db *AdminDB) GetProfessorRequest(ctx context.Context, requestID int64) (*v
 	}
 	metadata := map[int64]professorRequestMetadata{requestID: requestMetadata}
 
-	existingMatches, err := db.loadProfessorRequestExistingMatches(ctx, []int64{requestID})
+	indexRows, err := db.loadProfessorRequestIndex(ctx, "", requestID)
+	if err != nil {
+		return nil, err
+	}
+	existingMatches, err := db.loadProfessorRequestExistingMatches(ctx, indexRows)
 	if err != nil {
 		return nil, err
 	}
@@ -272,12 +278,18 @@ func normalizeProfessorRequestListOptions(opts ListProfessorRequestOptions) List
 	return opts
 }
 
-func buildProfessorRequestIndexQuery(search string) (string, []any) {
+// A requestID of 0 stands for every request.
+func buildProfessorRequestIndexQuery(search string, requestID int64) (string, []any) {
 	args := []any{}
 	searchCondition := "TRUE"
 	if search = strings.TrimSpace(search); search != "" {
 		args = append(args, "%"+search+"%")
 		searchCondition = professorRequestSearchCondition("pr", len(args))
+	}
+	where := ""
+	if requestID != 0 {
+		args = append(args, requestID)
+		where = fmt.Sprintf("WHERE pr.id = $%d", len(args))
 	}
 
 	query := fmt.Sprintf(`
@@ -289,13 +301,14 @@ func buildProfessorRequestIndexQuery(search string) (string, []any) {
 			lower(regexp_replace(btrim(pr.professor_name), '\s+', ' ', 'g')) AS name_key,
 			lower(regexp_replace(btrim(pr.university), '\s+', ' ', 'g')) AS university_key,
 			%s AS search_match
-		FROM professor.professor_request pr`, searchCondition)
+		FROM professor.professor_request pr
+		%s`, searchCondition, where)
 
 	return query, args
 }
 
-func (db *AdminDB) loadProfessorRequestIndex(ctx context.Context, search string) ([]professorRequestIndexRow, error) {
-	query, args := buildProfessorRequestIndexQuery(search)
+func (db *AdminDB) loadProfessorRequestIndex(ctx context.Context, search string, requestID int64) ([]professorRequestIndexRow, error) {
+	query, args := buildProfessorRequestIndexQuery(search, requestID)
 	rows, err := db.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -460,51 +473,69 @@ func (groups *professorRequestDisjointSet) union(leftID, rightID int64) {
 	delete(groups.size, rightRoot)
 }
 
-func professorRequestExistingMatchCandidateIDs(
+func professorRequestExistingMatchCandidates(
 	rows []professorRequestIndexRow,
 	opts ListProfessorRequestOptions,
-) []int64 {
+) []professorRequestIndexRow {
 	opts = normalizeProfessorRequestListOptions(opts)
-	ids := make([]int64, 0)
+	candidates := make([]professorRequestIndexRow, 0)
 	for _, row := range rows {
-		if !row.SearchMatch {
-			continue
-		}
 		// Status totals do not depend on duplicate likelihood. Only requests in
 		// the selected status need matches for the results and duplicate counts.
-		if professorRequestMatchesStatus(row.Status, opts.Status) {
-			ids = append(ids, row.ID)
+		if row.SearchMatch && professorRequestMatchesStatus(row.Status, opts.Status) {
+			candidates = append(candidates, row)
 		}
 	}
-	return ids
+	return candidates
 }
 
-func (db *AdminDB) loadProfessorRequestExistingMatches(ctx context.Context, ids []int64) (map[int64]struct{}, error) {
+// loadProfessorRequestExistingMatches returns the requests whose professor is most likely
+// listed already: the same email, the same name and university, or nearly the same name.
+func (db *AdminDB) loadProfessorRequestExistingMatches(ctx context.Context, requests []professorRequestIndexRow) (map[int64]struct{}, error) {
 	matches := make(map[int64]struct{})
-	if len(ids) == 0 {
+	if len(requests) == 0 {
 		return matches, nil
 	}
 
-	rows, err := db.db.Pool.Query(ctx, fmt.Sprintf(`
-		SELECT pr.id
-		FROM professor.professor_request pr
-		WHERE pr.id = ANY($1::bigint[])
-		  AND %s
-		ORDER BY pr.id`, professorRequestLikelyDuplicateCondition("pr")), ids)
+	rows, err := db.db.Pool.Query(ctx, `
+		SELECT
+			lower(p.email),
+			lower(regexp_replace(btrim(p.name), '\s+', ' ', 'g')),
+			lower(regexp_replace(btrim(p.university), '\s+', ' ', 'g'))
+		FROM professor.professor p`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
+	emails := make(map[string]struct{})
+	identities := make(map[professorRequestIdentityKey]struct{})
+	names := newNameIndex()
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var email string
+		var identity professorRequestIdentityKey
+		if err := rows.Scan(&email, &identity.Name, &identity.University); err != nil {
 			return nil, err
 		}
-		matches[id] = struct{}{}
+		emails[email] = struct{}{}
+		identities[identity] = struct{}{}
+		names.add(identity.Name)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+
+	for _, request := range requests {
+		listed := false
+		if request.EmailKey != nil {
+			_, listed = emails[*request.EmailKey]
+		}
+		if !listed {
+			_, listed = identities[professorRequestIdentityKey{Name: request.NameKey, University: request.UniversityKey}]
+		}
+		if listed || names.hasSimilar(request.NameKey, professorRequestLikelyDuplicateSimilarity) {
+			matches[request.ID] = struct{}{}
+		}
 	}
 	return matches, nil
 }
@@ -699,31 +730,6 @@ func professorRequestSearchCondition(alias string, argument int) string {
 		%s.id::text ILIKE $%[2]d
 		OR (%[1]s.professor_name || ' ' || COALESCE(%[1]s.professor_email, '') || ' ' || %[1]s.university || ' ' || COALESCE(%[1]s.college, '')) ILIKE $%[2]d
 	)`, alias, argument)
-}
-
-func professorRequestLikelyDuplicateCondition(alias string) string {
-	return fmt.Sprintf(`(
-		(
-			%[1]s.professor_email IS NOT NULL
-			AND EXISTS (
-				SELECT 1
-				FROM professor.professor candidate
-				WHERE lower(candidate.email) = lower(%[1]s.professor_email)
-			)
-		)
-		OR EXISTS (
-			SELECT 1
-			FROM professor.professor candidate
-			WHERE lower(regexp_replace(btrim(candidate.university), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(%[1]s.university), '\s+', ' ', 'g'))
-			  AND lower(regexp_replace(btrim(candidate.name), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(%[1]s.professor_name), '\s+', ' ', 'g'))
-		)
-		OR COALESCE((
-			SELECT similarity(lower(candidate.name), lower(%[1]s.professor_name))
-			FROM professor.professor candidate
-			ORDER BY lower(candidate.name) <-> lower(%[1]s.professor_name)
-			LIMIT 1
-		), 0) >= 0.85
-	)`, alias)
 }
 
 func (db *AdminDB) loadProfessorRequests(
