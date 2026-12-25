@@ -20,6 +20,7 @@ import {useReply} from "../provider/reply.tsx";
 import {useToast} from "../provider/toast.tsx";
 import KlipyGifPicker from "../klipy_gif_picker.tsx";
 import {trackGifEvent} from "../../lib/klipy.ts";
+import {MAX_REVIEW_LENGTH, reviewLength} from "../../lib/review_length.ts";
 
 
 export default function ReplyComposeModal(props: ReviewComposeProps) {
@@ -89,13 +90,14 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
         });
     }, [props.reviewId]);
 
+    const length = reviewLength(content.comment);
     let lengthStyle = styles.commentLength;
 
-    if (content.comment.length > 350) {
+    if (length > MAX_REVIEW_LENGTH) {
         lengthStyle += ` ${styles.commentLengthWarning}`;
-    } else if (content.comment.length == 350) {
+    } else if (length === MAX_REVIEW_LENGTH) {
         lengthStyle += ` ${styles.commentLengthPerfect}`;
-    } else if (content.comment.length < 350) {
+    } else {
         lengthStyle += ` ${styles.commentLengthGood}`;
     }
 
@@ -104,6 +106,12 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
     }
 
     const handleSubmit = async () => {
+        // A GIF is posted without the text.
+        if (!content.gif && length > MAX_REVIEW_LENGTH) {
+            toast.error(`Please keep it to ${MAX_REVIEW_LENGTH} characters.`);
+            return;
+        }
+
         // @ts-expect-error Clarity not defined
         clarity("set", "ReplySubmitted", "true");
 
@@ -260,8 +268,8 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
 
                         <div className={lengthStyle}>
                             <div>
-                                <span>{[...content.comment.trim()].length > 0 ? [...content.comment].length : 0}</span>
-                                <span>/ 350</span>
+                                <span>{content.comment.trim() ? length : 0}</span>
+                                <span>/ {MAX_REVIEW_LENGTH}</span>
                             </div>
                         </div>
                     </div>

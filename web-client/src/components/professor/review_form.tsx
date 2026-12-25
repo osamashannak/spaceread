@@ -32,6 +32,7 @@ import {getCoursesList} from "../../api/course.ts";
 import type {CourseItem} from "../../typed/searchbox.ts";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
 import {trackGifEvent} from "../../lib/klipy.ts";
+import {isReviewTooLong, MAX_REVIEW_LENGTH, reviewLength} from "../../lib/review_length.ts";
 import {collectReviewClientFingerprint} from "../../lib/browser_fingerprint.ts";
 import Dropdown from "../dropdown.tsx";
 
@@ -357,7 +358,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
 
         const hasText = details.comment && details.comment.trim().length > 0;
         const hasAttachment = !!details.attachment;
-        if (!hasText && !hasAttachment) {
+        if ((!hasText && !hasAttachment) || isReviewTooLong(details.comment ?? "")) {
             firstErrorField = 'comment';
         }
 
@@ -462,12 +463,13 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
         return <ReviewSubmittedNotice justSubmitted={Boolean(reviewRef.current)}/>;
     }
 
+    const length = reviewLength(details.comment ?? "");
     let lengthStyle = styles.commentLength;
-    if (details.comment && details.comment.length > 350) {
+    if (length > MAX_REVIEW_LENGTH) {
         lengthStyle += ` ${styles.commentLengthWarning}`;
-    } else if (details.comment && details.comment.length == 350) {
+    } else if (length === MAX_REVIEW_LENGTH) {
         lengthStyle += ` ${styles.commentLengthPerfect}`;
-    } else if (details.comment && details.comment.length < 350) {
+    } else if (length > 0) {
         lengthStyle += ` ${styles.commentLengthGood}`;
     }
 
@@ -534,7 +536,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
 
                             {activeError === 'comment' && (
                                 <div id={commentErrorId} className={styles.errorTooltip} role="alert">
-                                    Please write a review
+                                    {length > MAX_REVIEW_LENGTH ? `Please keep it to ${MAX_REVIEW_LENGTH} characters` : "Please write a review"}
                                 </div>
                             )}
 
@@ -583,11 +585,9 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                             <div id="review-comment-length" className={lengthStyle} aria-live="polite">
                                 <div>
                                     <span>
-                                    {[...(details.comment ?? "").trim()].length > 0
-                                        ? [...details.comment].length
-                                        : 0}
+                                        {details.comment?.trim() ? length : 0}
                                     </span>
-                                    <span>/350</span>
+                                    <span>/{MAX_REVIEW_LENGTH}</span>
                                 </div>
                             </div>
                         </div>

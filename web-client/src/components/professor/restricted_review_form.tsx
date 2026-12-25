@@ -27,6 +27,7 @@ import FlaggedModal, {preloadFlaggedModalImage} from "../modal/flagged_modal.tsx
 import {runWithRecaptchaRetry} from "../../lib/recaptcha.ts";
 import {useToast} from "../provider/toast.tsx";
 import {trackGifEvent} from "../../lib/klipy.ts";
+import {MAX_REVIEW_LENGTH, reviewLength} from "../../lib/review_length.ts";
 
 export default function RestrictedReviewForm(props: { professorEmail: string; canReview: boolean }) {
     const [details, setDetails] = useState<ReviewFormDraft>({
@@ -102,8 +103,7 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
 
     function formFilled() {
         return (
-            ((details.comment && details.comment.trim() && details.comment.length <= 350) ||
-                details.attachment) &&
+            (details.comment?.trim() || details.attachment) &&
             details.score &&
             details.positive !== undefined
         );
@@ -245,12 +245,13 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
         return <ReviewSubmittedNotice justSubmitted={Boolean(reviewRef.current)}/>;
     }
 
+    const length = reviewLength(details.comment ?? "");
     let lengthStyle = styles.commentLength;
-    if (details.comment && details.comment.length > 350) {
+    if (length > MAX_REVIEW_LENGTH) {
         lengthStyle += ` ${styles.commentLengthWarning}`;
-    } else if (details.comment && details.comment.length == 350) {
+    } else if (length === MAX_REVIEW_LENGTH) {
         lengthStyle += ` ${styles.commentLengthPerfect}`;
-    } else if (details.comment && details.comment.length < 350) {
+    } else if (length > 0) {
         lengthStyle += ` ${styles.commentLengthGood}`;
     }
 
@@ -313,12 +314,8 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
 
                         <div className={lengthStyle}>
                             <div>
-                <span>
-                  {[...(details.comment ?? "").trim()].length > 0
-                      ? [...details.comment].length
-                      : 0}
-                </span>
-                                <span>/350</span>
+                                <span>{details.comment?.trim() ? length : 0}</span>
+                                <span>/{MAX_REVIEW_LENGTH}</span>
                             </div>
                         </div>
                     </div>
@@ -342,6 +339,10 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
                         onClick={async event => {
                             event.stopPropagation();
                             if (submitting || !props.canReview) return;
+                            if (length > MAX_REVIEW_LENGTH) {
+                                showToastError(`Please keep it to ${MAX_REVIEW_LENGTH} characters.`);
+                                return;
+                            }
                             if (!formFilled()) {
                                 const invalidFields = Array.from(document.querySelectorAll("input:invalid"));
                                 const score = invalidFields.find(field => field.id === "score-field");
