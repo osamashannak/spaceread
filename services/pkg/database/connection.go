@@ -20,9 +20,8 @@ func NewDB(ctx context.Context, cfg *Config) (*DB, error) {
 		return nil, fmt.Errorf("failed to parse connection string: %w", err)
 	}
 
-	pgxConfig.BeforeAcquire = func(ctx context.Context, conn *pgx.Conn) bool {
-		return conn.Ping(ctx) == nil
-	}
+	// The pool already pings connections that were idle for over a second. Another ping in
+	// BeforeAcquire would add a trip to every query.
 	pgxConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 
 	pool, err := pgxpool.NewWithConfig(ctx, pgxConfig)
