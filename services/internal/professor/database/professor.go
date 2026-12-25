@@ -37,23 +37,21 @@ func (db *ProfessorDB) GetProfessors(ctx context.Context, university string) ([]
 	return professors, nil
 }
 
+// GetProfessor counts a view and returns the professor in one trip, or nil if there is none.
 func (db *ProfessorDB) GetProfessor(ctx context.Context, email string) (*model.Professor, error) {
 	var prof model.Professor
 
 	err := db.Db.Pool.QueryRow(ctx,
-		`SELECT email, name, university, college 
-		 FROM professor.professor 
-		 WHERE visible AND email = LOWER($1)`, email).
+		`UPDATE professor.professor
+		 SET views = views + 1
+		 WHERE visible AND email = LOWER($1)
+		 RETURNING email, name, university, college`, email).
 		Scan(&prof.Email, &prof.Name, &prof.University, &prof.College)
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
-		return nil, err
-	}
-
-	if err := db.incrementProfessorViews(ctx, email); err != nil {
 		return nil, err
 	}
 
@@ -122,11 +120,6 @@ func (db *ProfessorDB) GetSimilarProfessors(ctx context.Context, sessions []int6
 	}
 
 	return similarProfessors, rows.Err()
-}
-
-func (db *ProfessorDB) incrementProfessorViews(ctx context.Context, email string) error {
-	_, err := db.Db.Pool.Exec(ctx, `UPDATE professor.professor SET views = views + 1 WHERE email = $1`, email)
-	return err
 }
 
 func (db *ProfessorDB) GetProfessorCourses(ctx context.Context, email string) ([]v1.CourseInList, error) {

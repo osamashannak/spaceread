@@ -40,7 +40,7 @@ func (s *Server) Get() http.Handler {
 			return
 		}
 
-		course, err := s.db.GetCourse(ctx, tag)
+		course, files, err := s.db.GetCourseWithFiles(ctx, tag)
 
 		if err != nil {
 			logger.Errorf("failed to get course with tag %s: %v", tag, err)
@@ -62,22 +62,10 @@ func (s *Server) Get() http.Handler {
 			return
 		}
 
-		files, err := s.db.GetCourseFiles(ctx, course.Tag)
-
-		if err != nil {
-			logger.Errorf("failed to get course files for course with tag %s: %v", course.Tag, err)
-			errorResponse := v1.ErrorResponse{
-				Message: "an error occurred. please try again later.",
-				Error:   http.StatusInternalServerError,
-			}
-			jsonutil.MarshalResponse(w, http.StatusInternalServerError, errorResponse)
-			return
-		}
-
 		response := v1.CourseFindResponse{
 			Tag:   course.Tag,
 			Name:  course.Name,
-			Files: *files,
+			Files: files,
 		}
 
 		jsonutil.MarshalResponse(w, http.StatusOK, response)
