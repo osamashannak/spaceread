@@ -38,81 +38,73 @@ func (db *CourseDB) GetCourses(ctx context.Context) ([]v1.CourseInList, error) {
 	return courses, nil
 }
 
+const viewCourse = `
+UPDATE course.course
+SET views = views + 1
+WHERE tag = UPPER($1)
+RETURNING name, tag`
+
+// GetCourse counts a view and returns the course, or nil if there is none.
 func (db *CourseDB) GetCourse(ctx context.Context, tag string) (*v1.CourseInList, error) {
-	var course v1.CourseInList
+	return scanCourse(db.Db.Pool.QueryRow(ctx, viewCourse, tag))
+}
 
-	err := db.Db.Pool.QueryRow(ctx, `SELECT name, tag FROM course.course WHERE tag = UPPER($1)`, tag).Scan(&course.Name, &course.Tag)
+// GetCourseWithFiles does the same as GetCourse and gets the visible files in the same trip.
+func (db *CourseDB) GetCourseWithFiles(ctx context.Context, tag string) (*v1.CourseInList, []v1.File, error) {
+	batch := &pgx.Batch{}
+	batch.Queue(viewCourse, tag)
+	batch.Queue(`
+SELECT id, name, type, size, download_count, created_at
+FROM course.file
+WHERE course_tag = UPPER($1) AND visible
+ORDER BY created_at DESC`, tag)
+	results := db.Db.Pool.SendBatch(ctx, batch)
+	defer results.Close()
 
+	course, err := scanCourse(results.QueryRow())
+	if err != nil || course == nil {
+		return nil, nil, err
+	}
+	files, err := scanCourseFiles(results.Query())
 	if err != nil {
+		return nil, nil, err
+	}
+	return course, files, results.Close()
+}
+
+func scanCourse(row pgx.Row) (*v1.CourseInList, error) {
+	var course v1.CourseInList
+	if err := row.Scan(&course.Name, &course.Tag); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err
 	}
-
-	err = db.incrementCourseViews(ctx, tag)
-	if err != nil {
-		return nil, err
-	}
-
 	return &course, nil
 }
 
-func (db *CourseDB) GetCourseFiles(ctx context.Context, tag string) (*[]v1.File, error) {
-	rows, err := db.Db.Pool.Query(ctx, `
-SELECT  
-    id, 
-    name, 
-    type,
-    size,  
-    download_count, 
-    created_at 
-FROM course.file f 
-WHERE course_tag = $1 AND f.visible 
-ORDER BY f.created_at DESC`, tag)
-
+func scanCourseFiles(rows pgx.Rows, err error) ([]v1.File, error) {
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
 	files := make([]v1.File, 0)
-
 	for rows.Next() {
 		var file v1.File
-
-		err := rows.Scan(
+		if err := rows.Scan(
 			&file.ID,
 			&file.Name,
 			&file.Type,
 			&file.Size,
 			&file.DownloadCount,
 			&file.CreatedAt,
-		)
-
-		if err != nil {
+		); err != nil {
 			return nil, err
 		}
-
 		files = append(files, file)
-
 	}
-
-	return &files, nil
-}
-
-func (db *CourseDB) incrementCourseViews(ctx context.Context, tag string) error {
-	ct, err := db.Db.Pool.Exec(ctx, `UPDATE course.course SET views = views + 1 WHERE tag = UPPER($1)`, tag)
-
-	if err != nil {
-		return err
-	}
-
-	if ct.RowsAffected() == 0 {
-		return fmt.Errorf("no course found with tag %q", tag)
-	}
-
-	return err
+	return files, rows.Err()
 }
 
 func (db *CourseDB) GetCourseFileBlobName(ctx context.Context, id string) (*string, error) {
