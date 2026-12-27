@@ -208,6 +208,7 @@ type AdminReview struct {
 	Gif                  *string                 `json:"gif,omitempty"`
 	Visible              bool                    `json:"visible"`
 	Reviewed             bool                    `json:"reviewed"`
+	Unchecked            bool                    `json:"unchecked"`
 	ReviewedAt           *time.Time              `json:"reviewed_at,omitempty"`
 	ReviewerUserID       *int64                  `json:"reviewer_user_id,string,omitempty"`
 	DeletedAt            *time.Time              `json:"deleted_at,omitempty"`

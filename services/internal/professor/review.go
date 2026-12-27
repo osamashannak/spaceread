@@ -244,7 +244,8 @@ func (s *Server) PostReview() http.Handler {
 
 		reviewID := int64(s.generator.Next())
 
-		moderationWarning := policywarning.ReviewModerationWarning(request.Text, s.unsafeReviewText(ctx, reviewID, request.Text))
+		unsafe, unchecked := s.unsafeReviewText(ctx, reviewID, request.Text)
+		moderationWarning := policywarning.ReviewModerationWarning(request.Text, unsafe)
 
 		sender := utils.SenderOf(r)
 		now := time.Now()
@@ -260,6 +261,7 @@ func (s *Server) PostReview() http.Handler {
 			ProfessorEmail:       *request.ProfessorEmail,
 			UaeuOrigin:           subnetchecker.CheckIP(sender.IPAddress),
 			Visible:              moderationWarning == nil,
+			Unchecked:            unchecked,
 			Language:             reviewLanguage(request.Text),
 			Sender:               sender,
 			SessionId:            &profile.SessionId,

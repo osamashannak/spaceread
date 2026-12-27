@@ -17,7 +17,7 @@ import {useAdminData} from "@/layouts/admin_data";
 import {type AdminReview, getAdminReview, getAdminReviewReply, pinReview, setReviewAttachmentVisibility} from "@/lib/admin_api";
 import {announce, useChanges} from "@/lib/changes";
 import {errorMessage, formatDateTime} from "@/lib/format";
-import {isHeld, reviewStatus} from "@/lib/labels";
+import {isHeld, isUnchecked, reviewStatus} from "@/lib/labels";
 import {publicSiteUrl} from "@/lib/public_site";
 
 export function ReviewDetails({id}: { id: string }) {
@@ -89,7 +89,7 @@ function ReviewDecision({review}: { review: AdminReview }) {
         >
             {run => (
                 <>
-                    {(!review.visible || reported) && (
+                    {(!review.visible || reported || isUnchecked(review)) && (
                         <Button type="button" onClick={() => run(() => decideReview(review, true))}><Check size={16}/> {review.visible ? "Keep public" : "Make public"}</Button>
                     )}
                     {undoable && (
