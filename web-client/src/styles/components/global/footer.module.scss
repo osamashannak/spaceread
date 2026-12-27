@@ -60,6 +60,10 @@
   @media (max-width: 1300px) {
     margin-top: 0;
     order: -1;
+
+    &:only-child {
+      margin-bottom: 0;
+    }
   }
 }
 
@@ -163,9 +167,5 @@
   // Its place isn't known until the lists above it are.
   [data-placeholder] ~ & {
     visibility: hidden;
-  }
-
-  @media (max-width: 1300px) {
-    margin-top: 28px;
   }
 }

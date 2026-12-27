@@ -7,7 +7,8 @@ import {LegalContentsBeside} from "./legal_contents.tsx";
 import {legalDocumentAt} from "../lib/legal_documents.ts";
 
 
-export default function Footer({withSmallPrint, beside = false}: { withSmallPrint: boolean, beside?: boolean }) {
+// Phones have the Instagram link and the small print in their menu, and tablets have the small print in the left one.
+export default function Footer({beside = false, onPhone = false}: { beside?: boolean, onPhone?: boolean }) {
     const ref = useRef<HTMLElement>(null);
     const {pathname} = useLocation();
     const legalDocument = legalDocumentAt(pathname);
@@ -25,8 +26,8 @@ export default function Footer({withSmallPrint, beside = false}: { withSmallPrin
     return (
         <footer ref={ref}>
             {/* Nothing else belongs next to a legal document. */}
-            {legalDocument ? (beside && <LegalContentsBeside key={legalDocument.title} sections={legalDocument.sections}/>) : <>
-                <a href="https://instagram.com/uaeu.space" className={styles.follow} target="_blank" rel="noreferrer">
+            {legalDocument ? <LegalContentsBeside key={legalDocument.title} sections={legalDocument.sections}/> : <>
+                {!onPhone && <a href="https://instagram.com/uaeu.space" className={styles.follow} target="_blank" rel="noreferrer">
                     <span className={`${styles.tile} ${styles.followTile}`}>
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                             <rect x="3" y="3" width="18" height="18" rx="5"/>
@@ -38,11 +39,11 @@ export default function Footer({withSmallPrint, beside = false}: { withSmallPrin
                         <strong>Follow us on Instagram</strong>
                         uaeu.space
                     </span>
-                </a>
+                </a>}
                 <FooterInfo/>
             </>}
             {/* New on every page, so it comes in with the lists above it instead of sliding to its new place. */}
-            {withSmallPrint && <section key={pathname} className={styles.footerEnd}><SmallPrint/></section>}
+            {beside && <section key={pathname} className={styles.footerEnd}><SmallPrint/></section>}
         </footer>
     );
 }

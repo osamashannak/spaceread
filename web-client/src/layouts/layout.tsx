@@ -88,10 +88,10 @@ export default function Layout() {
                     )}
                 </ToastProvider>
                 {/* Without room beside the page, it comes at the end of it. */}
-                {!isWide && !isSearch && (!isLegal || isPhone) && <Footer withSmallPrint={isPhone}/>}
+                {!isWide && !isSearch && !isLegal && <Footer onPhone={isPhone}/>}
             </main>
 
-            {isWide && <Footer withSmallPrint beside/>}
+            {isWide && <Footer beside/>}
 
             <div className={styles.right}/>
 

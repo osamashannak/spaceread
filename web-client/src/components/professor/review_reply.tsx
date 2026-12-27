@@ -5,6 +5,7 @@ import {parseText} from "../../lib/emoji.ts";
 import {ReviewReplyAPI} from "../../typed/professor.ts";
 import {useEffect, useRef, useState} from "react";
 import ReplyLike from "./reply_like.tsx";
+import ReviewGif from "./review_gif.tsx";
 import {deleteReply} from "../../api/professor.ts";
 import {useDispatch} from "react-redux";
 import {removeReply} from "../../redux/slice/professor_slice.ts";
@@ -15,24 +16,10 @@ import ReplyComposeModal from "../modal/reply_compose_modal.tsx";
 export default function ReviewReply({reply, reviewId, op}: { reply: ReviewReplyAPI, reviewId: string, op: boolean }) {
 
     const [replyCompose, showReplyCompose] = useState(false);
-    const [aspectRatio, setAspectRatio] = useState(1);
     const replyTextRef = useRef<HTMLParagraphElement>(null);
     const context = useReply();
 
     const dispatch = useDispatch();
-
-    useEffect(() => {
-        if (!reply.gif) {
-            setAspectRatio(1);
-            return;
-        }
-
-        const img = new Image();
-        img.onload = () => {
-            setAspectRatio(img.height / img.width);
-        }
-        img.src = reply.gif;
-    }, [reply.gif]);
 
     useEffect(() => {
         if (!replyTextRef.current) return;
@@ -70,19 +57,7 @@ export default function ReviewReply({reply, reviewId, op}: { reply: ReviewReplyA
                         <span className={styles.authorText}>Author</span></>}
                 </div>
                 {reply.gif ?
-                    <div>
-                        <div className={styles.replyAttachment}>
-                            <div style={{paddingBottom: `${(aspectRatio) * 100}%`}}></div>
-                            <div style={{backgroundImage: `url(${reply.gif})`}}
-                                 className={styles.imageDiv}>
-                            </div>
-                            <img src={reply.gif}
-                                 draggable={false}
-                                 width={100}
-                                 height={100}
-                                 alt={""}/>
-                        </div>
-                    </div>
+                    <ReviewGif key={reply.gif} url={reply.gif} inReply/>
                     : <div>
                         <p dir={"auto"} className={styles.replyText} ref={replyTextRef}>{reply.mention &&
                             <span className={styles.mention}>@{reply.mention} </span>}

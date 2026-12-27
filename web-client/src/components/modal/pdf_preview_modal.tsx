@@ -4,6 +4,7 @@ import {CourseFileAPI} from "../../typed/course.ts";
 import {formatBytes} from "../../utils.tsx";
 import styles from "../../styles/components/course/pdf_preview.module.scss";
 import PreviewLoading from "./preview_loading.tsx";
+import {supportsDialog, usePreviewDialog} from "../../lib/preview_dialog.ts";
 
 export default function PdfPreviewModal({file, onClose}: {file: CourseFileAPI; onClose: () => void}) {
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -13,21 +14,8 @@ export default function PdfPreviewModal({file, onClose}: {file: CourseFileAPI; o
     const [loaded, setLoaded] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const canEmbed = typeof navigator.pdfViewerEnabled !== "boolean" || navigator.pdfViewerEnabled;
-    const supportsDialog = typeof HTMLDialogElement !== "undefined" && typeof HTMLDialogElement.prototype.showModal === "function";
 
-    useEffect(() => {
-        const dialog = dialogRef.current;
-        const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        if (supportsDialog) dialog?.showModal();
-        else {
-            dialog?.setAttribute("open", "");
-            dialog?.querySelector("button")?.focus();
-        }
-        return () => {
-            if (supportsDialog) dialog?.close();
-            if (trigger?.isConnected) trigger.focus();
-        };
-    }, [supportsDialog]);
+    usePreviewDialog(dialogRef);
 
     useEffect(() => {
         if (!canEmbed) return;
@@ -51,6 +39,7 @@ export default function PdfPreviewModal({file, onClose}: {file: CourseFileAPI; o
             <dialog
                 ref={dialogRef}
                 className={styles.dialog}
+                tabIndex={-1}
                 role="dialog"
                 aria-labelledby={titleId}
                 aria-modal="true"
@@ -64,7 +53,7 @@ export default function PdfPreviewModal({file, onClose}: {file: CourseFileAPI; o
                         const controls = event.currentTarget.querySelectorAll<HTMLElement>("button, a[href], iframe");
                         const first = controls[0];
                         const last = controls[controls.length - 1];
-                        if (event.shiftKey && document.activeElement === first) {
+                        if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
                             event.preventDefault();
                             last?.focus();
                         } else if (!event.shiftKey && document.activeElement === last) {
@@ -96,7 +85,7 @@ export default function PdfPreviewModal({file, onClose}: {file: CourseFileAPI; o
                             </svg>
                             <span>Download</span>
                         </a>
-                        <button className={styles.close} type="button" aria-label="Close PDF preview" onClick={onClose} autoFocus>
+                        <button className={styles.close} type="button" aria-label="Close PDF preview" onClick={onClose}>
                             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="m6 6 12 12M6 18 18 6"/>
                             </svg>

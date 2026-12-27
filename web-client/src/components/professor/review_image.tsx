@@ -9,13 +9,12 @@ export default function ReviewImage(props: {
     width: number;
     height: number;
     mimeType?: string;
-    // GIFs are never previewable, whether picked from the GIF search or uploaded as an attachment.
-    previewable?: boolean;
 }) {
     const modal = useModal();
     // Older attachments may have no file extension, so prefer the stored MIME type when the API provides it.
     const isGif = props.mimeType ? props.mimeType.toLowerCase() === "image/gif" : isGifUrl(props.url);
-    const previewable = (props.previewable ?? true) && !isGif;
+    // Like the ones picked from the GIF search, uploaded GIFs already show all there is to see.
+    const previewable = !isGif;
     const openPreview = () => modal.openModal(ImagePreviewModal, {src: props.url});
 
     return (

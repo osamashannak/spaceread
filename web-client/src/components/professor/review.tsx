@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import {GifPreview, ReviewAPI} from "../../typed/professor.ts";
+import {ReviewAPI} from "../../typed/professor.ts";
 import styles from "../../styles/components/professor/review.module.scss";
 import card from "../../styles/components/professor/review_card.module.scss";
 import {decodeHtmlEntities, formatRelativeTime} from "../../utils.tsx";
@@ -13,6 +13,7 @@ import {ReplyProvider} from "../provider/reply.tsx";
 import {useToast} from "../provider/toast.tsx";
 import ReplyComposeModal from "../modal/reply_compose_modal.tsx";
 import GoogleAttribution from "../google_attribution.tsx";
+import ReviewGif from "./review_gif.tsx";
 import ReviewImage from "./review_image.tsx";
 import PinLabel from "./pin_label.tsx";
 import Linkify from "linkify-react";
@@ -54,7 +55,6 @@ export default memo(function Review(review: ReviewProps) {
     const [translatedText, setTranslatedText] = useState<string | null>(null);
     const [showOriginalText, setShowOriginalText] = useState(false);
     const [isTranslating, setIsTranslating] = useState(false);
-    const [gifPreview, setGifPreview] = useState<GifPreview | null>(null);
     const toast = useToast();
 
     const originalText = review.text.trim();
@@ -70,22 +70,6 @@ export default memo(function Review(review: ReviewProps) {
         parseText(p);
 
     }, [review.id, displayText]);
-
-    useEffect(() => {
-        if (review.gif) {
-            const img = new Image();
-            img.onload = () => {
-                setGifPreview({
-                    width: img.width,
-                    height: img.height,
-                    url: review.gif!
-                });
-            };
-            img.src = review.gif;
-        } else {
-            setGifPreview(null);
-        }
-    }, [review.gif]);
 
     const onTranslate = async () => {
         if (translatedText) {
@@ -156,8 +140,7 @@ export default memo(function Review(review: ReviewProps) {
                                                      height={review.attachment.height}
                                                      mimeType={review.attachment.mime_type}/>}
 
-                    {gifPreview && <ReviewImage url={gifPreview.url} width={gifPreview.width} height={gifPreview.height}
-                                             previewable={false}/>}
+                    {review.gif && <ReviewGif key={review.gif} url={review.gif}/>}
 
                     {isTranslated && <GoogleAttribution/>}
 

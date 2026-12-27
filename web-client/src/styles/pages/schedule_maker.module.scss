@@ -404,8 +404,8 @@
     padding: 0 0 22px;
   }
 
-  // The left menu already says this here. Hidden rather than gone, so the space below the week stays.
-  @media (min-width: 769px) and (max-width: 1300px) {
+  // The menu already says this here. Hidden rather than gone, so the space below the week stays.
+  @media (max-width: 1300px) {
     visibility: hidden;
   }
 }
