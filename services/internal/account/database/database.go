@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,9 @@ type PasswordUser struct {
 	AccountUser
 	PasswordHash string
 }
+
+// ErrPasswordRemoved means the password was removed while someone was signing in with it.
+var ErrPasswordRemoved = errors.New("the password was removed")
 
 func New(db *pkgdb.DB) *DB {
 	return &DB{DB: db}
@@ -82,13 +86,91 @@ func (db *DB) CreateUserWithGoogle(ctx context.Context, userID, identityID int64
 	return tx.Commit(ctx)
 }
 
-func (db *DB) AddGoogleIdentity(ctx context.Context, identityID, userID int64, subject, email string, emailVerified bool) error {
-	_, err := db.Pool.Exec(ctx, `
+// LinkGoogleIdentity lets a Google user into the account that has their email. Anyone could have
+// made that account, so if its email was never verified, whoever made it is locked out and
+// what they posted no longer counts as the Google user's.
+func (db *DB) LinkGoogleIdentity(ctx context.Context, identityID, userID int64, subject, email string, emailVerified bool) error {
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	_, err = tx.Exec(ctx, `
 		INSERT INTO account.identity (id, user_id, provider, provider_subject, email, email_verified)
 		VALUES ($1, $2, 'google', $3, $4, $5)
 		ON CONFLICT (provider, provider_subject) DO NOTHING`,
 		identityID, userID, subject, email, emailVerified)
-	return err
+	if err != nil {
+		return err
+	}
+
+	removed, err := removeUnverifiedPassword(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if removed {
+		if err := detachSessionsAndContent(ctx, tx, userID); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit(ctx)
+}
+
+// RemoveUnverifiedPassword does the same for accounts that were linked to Google before linking
+// removed the password. By now their posts can be from either person, so those stay.
+func (db *DB) RemoveUnverifiedPassword(ctx context.Context, userID int64) error {
+	tx, err := db.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := removeUnverifiedPassword(ctx, tx, userID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// removeUnverifiedPassword also ends every login. The password has to go first:
+// CreateLoginSession waits for it, so no login can slip in between.
+func removeUnverifiedPassword(ctx context.Context, tx pgx.Tx, userID int64) (bool, error) {
+	tag, err := tx.Exec(ctx, `
+		DELETE FROM account.identity
+		WHERE user_id = $1 AND provider = 'password' AND NOT email_verified`, userID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+
+	_, err = tx.Exec(ctx, `
+		UPDATE account.login_session
+		SET revoked_at = now()
+		WHERE user_id = $1
+		  AND revoked_at IS NULL`, userID)
+	return true, err
+}
+
+// detachSessionsAndContent undoes AttachUserToSessionAndContent. Everything keeps its session, so
+// the browser that posted it can still delete it, and gets it back by signing in.
+func detachSessionsAndContent(ctx context.Context, tx pgx.Tx, userID int64) error {
+	for _, table := range []string{
+		"account.session",
+		"account.notification",
+		"professor.review",
+		"professor.review_reply",
+		"professor.review_rating",
+		"professor.review_report",
+		"professor.reply_like",
+		"professor.reply_name",
+		"professor.professor_request",
+		"course.file",
+	} {
+		if _, err := tx.Exec(ctx, `UPDATE `+table+` SET user_id = NULL WHERE user_id = $1`, userID); err != nil {
+			return fmt.Errorf("%s: %w", table, err)
+		}
+	}
+	return nil
 }
 
 func (db *DB) GetPasswordUserForLogin(ctx context.Context, id string) (*PasswordUser, error) {
@@ -118,6 +200,27 @@ func (db *DB) GetPasswordUserForLogin(ctx context.Context, id string) (*Password
 	}
 
 	return &user, nil
+}
+
+// CountSignInAttempt counts an attempt before its password is checked, so attempts sent at the same
+// time all count. It returns how many there were since the first one in the last 15 minutes.
+func (db *DB) CountSignInAttempt(ctx context.Context, userID int64) (int, error) {
+	var attempts int
+	err := db.Pool.QueryRow(ctx, `
+		UPDATE account.identity
+		SET sign_in_attempts = CASE WHEN sign_in_attempts_since > now() - interval '15 minutes' THEN sign_in_attempts + 1 ELSE 1 END,
+		    sign_in_attempts_since = CASE WHEN sign_in_attempts_since > now() - interval '15 minutes' THEN sign_in_attempts_since ELSE now() END
+		WHERE user_id = $1 AND provider = 'password'
+		RETURNING sign_in_attempts`, userID).Scan(&attempts)
+	return attempts, err
+}
+
+func (db *DB) ClearSignInAttempts(ctx context.Context, userID int64) error {
+	_, err := db.Pool.Exec(ctx, `
+		UPDATE account.identity
+		SET sign_in_attempts = 0, sign_in_attempts_since = NULL
+		WHERE user_id = $1 AND provider = 'password'`, userID)
+	return err
 }
 
 func (db *DB) GetUserByGoogleSubject(ctx context.Context, subject string) (*AccountUser, error) {
@@ -210,12 +313,26 @@ func (db *DB) SignupConflict(ctx context.Context, username, email string) (strin
 	return "", nil
 }
 
-func (db *DB) CreateLoginSession(ctx context.Context, id, userID, sessionID int64, tokenHash, userAgent, ipAddress string, expiresAt time.Time) error {
-	_, err := db.Pool.Exec(ctx, `
+// CreateLoginSession needs the hash of the password that was used, or an empty one for Google. It
+// returns ErrPasswordRemoved if the account no longer has that password.
+func (db *DB) CreateLoginSession(ctx context.Context, id, userID, sessionID int64, tokenHash, userAgent, ipAddress string, expiresAt time.Time, passwordHash string) error {
+	tag, err := db.Pool.Exec(ctx, `
+		WITH password AS (
+			SELECT id FROM account.identity
+			WHERE user_id = $2 AND provider = 'password' AND password_hash = $8
+			FOR SHARE
+		)
 		INSERT INTO account.login_session (id, user_id, session_id, token_hash, expires_at, user_agent, ip_address, ip_checked)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
-		id, userID, sessionID, tokenHash, expiresAt, userAgent, ipAddress)
-	return err
+		SELECT $1, $2, $3, $4, $5, $6, $7, true
+		WHERE $8 = '' OR EXISTS (SELECT 1 FROM password)`,
+		id, userID, sessionID, tokenHash, expiresAt, userAgent, ipAddress, passwordHash)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrPasswordRemoved
+	}
+	return nil
 }
 
 func (db *DB) RevokeLoginSession(ctx context.Context, tokenHash string) error {

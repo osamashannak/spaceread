@@ -28,6 +28,7 @@ const (
 	defaultAccountRole = "user"
 	minPasswordLength  = 8
 	maxPasswordLength  = 256
+	maxSignInAttempts  = 10
 )
 
 type googleProfile struct {
@@ -96,7 +97,7 @@ func (s *Server) SignUp() http.Handler {
 		}
 
 		user := &accountdb.AccountUser{ID: userID, Username: username, PrimaryEmail: email, Role: defaultAccountRole}
-		s.finishLogin(w, r, profile, user)
+		s.finishLogin(w, r, profile, user, passwordHash)
 	})
 }
 
@@ -137,12 +138,30 @@ func (s *Server) Login() http.Handler {
 			return
 		}
 
+		if user != nil {
+			attempts, err := s.db.CountSignInAttempt(ctx, user.ID)
+			if err != nil {
+				logger.Errorf("failed to count sign-in attempt: %v", err)
+				jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
+				return
+			}
+			if attempts > maxSignInAttempts {
+				logger.Warnw("too many sign-in attempts", "user_id", user.ID)
+				jsonutil.MarshalResponse(w, http.StatusTooManyRequests, v1.ErrorResponse{
+					Message: "too many sign-in attempts. please try again later.",
+					Error:   http.StatusTooManyRequests,
+				})
+				return
+			}
+		}
+
 		if user == nil || !authutil.CheckPassword(user.PasswordHash, request.Password, s.config.PasswordPepper) {
-			jsonutil.MarshalResponse(w, http.StatusUnauthorized, v1.ErrorResponse{
-				Message: "invalid sign-in name or password",
-				Error:   http.StatusUnauthorized,
-			})
+			jsonutil.MarshalResponse(w, http.StatusUnauthorized, invalidSignInError())
 			return
+		}
+
+		if err := s.db.ClearSignInAttempts(ctx, user.ID); err != nil {
+			logger.Warnf("failed to clear sign-in attempts: %v", err)
 		}
 
 		accountUser := &accountdb.AccountUser{
@@ -152,7 +171,7 @@ func (s *Server) Login() http.Handler {
 			Role:         user.Role,
 			Status:       user.Status,
 		}
-		s.finishLogin(w, r, profile, accountUser)
+		s.finishLogin(w, r, profile, accountUser, user.PasswordHash)
 	})
 }
 
@@ -187,48 +206,65 @@ func (s *Server) GoogleLogin() http.Handler {
 			return
 		}
 
-		user, err := s.db.GetUserByGoogleSubject(ctx, googleUser.Subject)
-		if err != nil {
-			logger.Errorf("failed to find Google user: %v", err)
-			jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
-			return
-		}
-
-		if user != nil {
-			s.finishLogin(w, r, profile, user)
-			return
-		}
-
-		existingUser, err := s.db.GetUserByEmail(ctx, googleUser.Email)
-		if err != nil {
-			logger.Errorf("failed to find user by Google email: %v", err)
-			jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
-			return
-		}
-
-		if existingUser != nil {
-			if err := s.db.AddGoogleIdentity(ctx, int64(s.generator.Next()), existingUser.ID, googleUser.Subject, googleUser.Email, googleUser.EmailVerified); err != nil {
-				logger.Errorf("failed to link Google identity: %v", err)
-				jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
-				return
-			}
-			s.finishLogin(w, r, profile, existingUser)
-			return
-		}
-
-		suggestedUsername, err := s.suggestUsername(ctx, googleUser.Email)
-		if err != nil {
-			logger.Errorf("failed to suggest username: %v", err)
-			jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
-			return
-		}
-
-		jsonutil.MarshalResponse(w, http.StatusOK, v1.GoogleSignupPromptResponse{
-			NeedsSignup:       true,
-			Email:             googleUser.Email,
-			SuggestedUsername: suggestedUsername,
-		})
+		s.loginWithGoogle(w, r, profile, googleUser)
 	})
+}
+
+func (s *Server) loginWithGoogle(w http.ResponseWriter, r *http.Request, profile *gateway.Profile, googleUser *googleProfile) {
+	ctx := r.Context()
+	logger := logging.FromContext(ctx)
+
+	user, err := s.db.GetUserByGoogleSubject(ctx, googleUser.Subject)
+	if err != nil {
+		logger.Errorf("failed to find Google user: %v", err)
+		jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
+		return
+	}
+
+	if user != nil {
+		s.finishGoogleLogin(w, r, profile, user)
+		return
+	}
+
+	existingUser, err := s.db.GetUserByEmail(ctx, googleUser.Email)
+	if err != nil {
+		logger.Errorf("failed to find user by Google email: %v", err)
+		jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
+		return
+	}
+
+	if existingUser != nil {
+		if err := s.db.LinkGoogleIdentity(ctx, int64(s.generator.Next()), existingUser.ID, googleUser.Subject, googleUser.Email, googleUser.EmailVerified); err != nil {
+			logger.Errorf("failed to link Google identity: %v", err)
+			jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
+			return
+		}
+		s.finishLogin(w, r, profile, existingUser, "")
+		return
+	}
+
+	suggestedUsername, err := s.suggestUsername(ctx, googleUser.Email)
+	if err != nil {
+		logger.Errorf("failed to suggest username: %v", err)
+		jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
+		return
+	}
+
+	jsonutil.MarshalResponse(w, http.StatusOK, v1.GoogleSignupPromptResponse{
+		NeedsSignup:       true,
+		Email:             googleUser.Email,
+		SuggestedUsername: suggestedUsername,
+	})
+}
+
+// finishGoogleLogin signs in someone whose Google account was linked before.
+func (s *Server) finishGoogleLogin(w http.ResponseWriter, r *http.Request, profile *gateway.Profile, user *accountdb.AccountUser) {
+	if err := s.db.RemoveUnverifiedPassword(r.Context(), user.ID); err != nil {
+		logging.FromContext(r.Context()).Errorf("failed to remove unverified password: %v", err)
+		jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
+		return
+	}
+	s.finishLogin(w, r, profile, user, "")
 }
 
 func (s *Server) GoogleSignup() http.Handler {
@@ -276,7 +312,7 @@ func (s *Server) GoogleSignup() http.Handler {
 		}
 
 		if existingGoogleUser != nil {
-			s.finishLogin(w, r, profile, existingGoogleUser)
+			s.finishGoogleLogin(w, r, profile, existingGoogleUser)
 			return
 		}
 
@@ -312,7 +348,7 @@ func (s *Server) GoogleSignup() http.Handler {
 			return
 		}
 
-		s.finishLogin(w, r, profile, user)
+		s.finishLogin(w, r, profile, user, "")
 	})
 }
 
@@ -384,7 +420,8 @@ func (s *Server) LogoutAll() http.Handler {
 	})
 }
 
-func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, profile *gateway.Profile, user *accountdb.AccountUser) {
+// finishLogin needs the hash of the password that was used, or an empty one for Google.
+func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, profile *gateway.Profile, user *accountdb.AccountUser, passwordHash string) {
 	ctx := r.Context()
 	logger := logging.FromContext(ctx)
 
@@ -403,7 +440,11 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, profile *ga
 		jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
 		return
 	}
-	err = s.db.CreateLoginSession(ctx, int64(s.generator.Next()), user.ID, profile.SessionId, tokenHash, r.UserAgent(), utils.GetClientIP(r), expiresAt)
+	err = s.db.CreateLoginSession(ctx, int64(s.generator.Next()), user.ID, profile.SessionId, tokenHash, r.UserAgent(), utils.GetClientIP(r), expiresAt, passwordHash)
+	if errors.Is(err, accountdb.ErrPasswordRemoved) {
+		jsonutil.MarshalResponse(w, http.StatusUnauthorized, invalidSignInError())
+		return
+	}
 	if err != nil {
 		logger.Errorf("failed to create login session: %v", err)
 		jsonutil.MarshalResponse(w, http.StatusInternalServerError, serverError())
@@ -513,6 +554,13 @@ func (s *Server) suggestUsername(ctx context.Context, email string) (string, err
 	}
 
 	return "", fmt.Errorf("could not generate username")
+}
+
+func invalidSignInError() v1.ErrorResponse {
+	return v1.ErrorResponse{
+		Message: "invalid sign-in name or password",
+		Error:   http.StatusUnauthorized,
+	}
 }
 
 func (s *Server) clearAuthCookie(w http.ResponseWriter) {
