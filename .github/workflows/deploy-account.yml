@@ -102,8 +102,3 @@ jobs:
           env_vars: |-
             EMAIL_AWS_REGION=${{ steps.email.outputs.REGION }}
             EMAIL_AWS_ROLE_ARN=${{ steps.email.outputs.ROLE_ARN }}
-          env_vars_update_strategy: 'merge' # keeps the settings that aren't here
-
-      - name: 'Show output'
-        run: |-
-          echo ${{ steps.deploy.outputs.url }}
