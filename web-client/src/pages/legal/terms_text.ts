@@ -47,7 +47,7 @@ We may report violations to the appropriate authorities where required or permit
 
 **Use of files.** Files are provided for personal, non-commercial study only. You must not sell them, republish them or remove any attribution. You download and open files at your own risk.
 
-**Review and removal.** We may scan and review files, and may refuse, hide or remove any file at our discretion. Publication does not mean a file is accurate, safe, lawful or approved by us. You may request removal of a file you uploaded by writing to contact@spaceread.net.
+**Review and removal.** We may scan and review files, and may refuse, hide or remove any file at our discretion. Publication does not mean a file is accurate, safe, lawful or approved by us. You can delete the files you uploaded to your account through SpaceRead, or request removal of a file by writing to contact@spaceread.net.
 
 # Professor reviews and replies
 

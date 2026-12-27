@@ -197,6 +197,24 @@
   }
 }
 
+// Links and the log-out button share the class above. A button needs the rest to look the same.
+button.menuLink {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: start;
+  width: 100%;
+}
+
+.menuDetail {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .menuLinkActive {
   background: var(--color-accent-soft);
   color: var(--color-link);

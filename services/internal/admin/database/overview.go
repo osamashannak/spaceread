@@ -76,7 +76,7 @@ func (db *AdminDB) GetOverview(ctx context.Context, now time.Time) (*v1.AdminOve
 
 	err = db.db.Pool.QueryRow(ctx, `
 		SELECT
-			count(*) FILTER (WHERE cf.scan_status = 'pending'),
+			count(*) FILTER (WHERE cf.scan_status = 'pending' AND cf.deleted_at IS NULL),
 			max(cf.scanned_at),
 			count(*) FILTER (WHERE `+blockedCourseFileSQL+`),
 			count(*) FILTER (WHERE `+blockedCourseFileSQL+` AND cf.visible),

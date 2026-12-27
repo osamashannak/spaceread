@@ -4,7 +4,9 @@ import {useAppSelector} from "../redux/hooks.ts";
 import CalendarIcon from "./calendar_icon.tsx";
 import {DarkModeRow} from "./theme_switch.tsx";
 import {PLANNER_OPEN} from "../lib/features.ts";
+import {loginLink} from "../lib/login_redirect.ts";
 import {plannerLink} from "../lib/planner_page.ts";
+import {useLogout} from "../lib/use_logout.ts";
 import styles from "../styles/components/global/mobile_navigation.module.scss";
 
 type ActiveLinkProps = {
@@ -93,6 +95,9 @@ export default function MobileNavigation() {
     const location = useLocation();
     const navigate = useNavigate();
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
+    const username = useAppSelector(state => state.user.username);
+    const isSignedIn = useAppSelector(state => state.user.status === "authenticated");
+    const {loggingOut, logout} = useLogout();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
     const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -263,6 +268,25 @@ export default function MobileNavigation() {
                                             <NotificationBadge count={unreadCount}/>
                                         </NavLink>
                                     </li>
+                                </ul>
+                            </section>
+
+                            <div className={styles.menuDivider}/>
+
+                            <section className={styles.menuSection} aria-labelledby="mobile-account-links">
+                                <h3 id="mobile-account-links" className={styles.menuSectionLabel}>Account</h3>
+                                <ul className={styles.menuList}>
+                                    {isSignedIn ? <>
+                                        <li><NavLink className={menuLinkClassName} viewTransition to="/uploads">My uploads</NavLink></li>
+                                        <li>
+                                            <button type="button" className={styles.menuLink} disabled={loggingOut} onClick={logout}>
+                                                <span>{loggingOut ? "Logging out" : "Log out"}</span>
+                                                <span className={styles.menuDetail}>{username}</span>
+                                            </button>
+                                        </li>
+                                    </> : (
+                                        <li><NavLink className={menuLinkClassName} viewTransition to={loginLink(location.pathname + location.search)}>Sign in</NavLink></li>
+                                    )}
                                 </ul>
                             </section>
 

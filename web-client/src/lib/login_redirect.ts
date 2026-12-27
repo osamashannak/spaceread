@@ -32,3 +32,8 @@ export function getSafeLoginRedirect(rawNext: string | null = new URLSearchParam
 export function getLoginRedirect(defaultRedirect: string | undefined = "/professor") {
     return getSafeLoginRedirect() ?? getSafeLoginRedirect(defaultRedirect) ?? "/";
 }
+
+/** The login page, which brings people back to `next` afterwards. */
+export function loginLink(next: string) {
+    return `/login?next=${encodeURIComponent(next)}`;
+}

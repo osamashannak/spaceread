@@ -8,6 +8,7 @@ import Privacy from "../pages/legal/privacy.tsx";
 import Login from "../pages/login.tsx";
 import Layout from "../layouts/layout.tsx";
 import Notifications from "../pages/notifications.tsx";
+import Uploads from "../pages/uploads.tsx";
 import PageNotFound from "../pages/page_not_found.tsx";
 import {ErrorPage} from "../pages/error_page.tsx";
 import PlannerPage, {PlannerOpening} from "../components/planner_page.tsx";
@@ -25,6 +26,10 @@ const Router = createBrowserRouter([
             {
                 path: "notifications",
                 element: <Notifications/>
+            },
+            {
+                path: "uploads",
+                element: <Uploads/>
             },
             {
                 path: "terms-of-service",

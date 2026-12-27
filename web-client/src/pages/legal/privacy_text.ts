@@ -97,7 +97,7 @@ Providers that your browser contacts directly also receive your IP address and b
 
 # Your choices and privacy rights
 
-**Choices.** You can browse most of SpaceRead without submitting content or holding an account. You can delete your own reviews and replies through SpaceRead, and manage cookies and browser storage as described in [Section 5.3](#5.3).
+**Choices.** You can browse most of SpaceRead without submitting content or holding an account. You can delete your own reviews and replies, and the files you uploaded to your account, through SpaceRead, and manage cookies and browser storage as described in [Section 5.3](#5.3).
 
 **Your rights.** Depending on applicable law, you may have the right to:
 - Know what personal information we hold about you, how it is used and who receives it.

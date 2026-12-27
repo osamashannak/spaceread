@@ -1,40 +1,25 @@
 import {Link, useLocation} from "react-router-dom";
 import styles from "../styles/components/global/header.module.scss";
-import {useState} from "react";
-import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
-import {setUnreadCount} from "../redux/slice/notification_slice.ts";
-import {logout as sendLogoutRequest} from "../api/auth.ts";
+import {useAppSelector} from "../redux/hooks.ts";
+import {PersonIcon, UploadsIcon} from "./account_icon.tsx";
 import CalendarIcon from "./calendar_icon.tsx";
 import SmallPrint from "./small_print.tsx";
 import {DarkModeButton} from "./theme_switch.tsx";
-import {clearUser} from "../redux/slice/user_slice.ts";
 import {PLANNER_OPEN} from "../lib/features.ts";
+import {loginLink} from "../lib/login_redirect.ts";
 import {plannerLink} from "../lib/planner_page.ts";
+import {useLogout} from "../lib/use_logout.ts";
 
 export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
-    const selected = useLocation().pathname.split('/')[1] || "";
-    const dispatch = useAppDispatch();
+    const {pathname, search} = useLocation();
+    const selected = pathname.split('/')[1] || "";
     const username = useAppSelector(state => state.user.username);
-    const isGuest = useAppSelector(state => state.user.status === "guest");
+    const userStatus = useAppSelector(state => state.user.status);
+    const isGuest = userStatus === "guest";
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
-    const [loggingOut, setLoggingOut] = useState(false);
+    const {loggingOut, logout} = useLogout();
 
     const navLinkClassName = (section: string) => `${styles.navLink} ${selected === section ? styles.current : ""}`;
-
-    async function handleLogout() {
-        if (loggingOut) return;
-
-        setLoggingOut(true);
-        const response = await sendLogoutRequest();
-
-        if (response?.ok || response?.status === 401) {
-            dispatch(clearUser());
-            dispatch(setUnreadCount(0));
-            return;
-        }
-
-        setLoggingOut(false);
-    }
 
     return (
         <header>
@@ -60,7 +45,7 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                             <span>Logged in as</span>
                             <strong>{username}</strong>
                             <span className={styles.accountSeparator}>·</span>
-                            <button type="button" onClick={handleLogout} disabled={loggingOut}>
+                            <button type="button" onClick={logout} disabled={loggingOut}>
                                 {loggingOut ? "Logging out" : "Log out"}
                             </button>
                         </div>
@@ -131,6 +116,20 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                             </span>
                             <span>Notifications</span>
                         </Link>
+                        {!isGuest && username ? (
+                            <Link className={navLinkClassName("uploads")} aria-current={selected === "uploads" ? "page" : undefined} viewTransition to="/uploads">
+                                <UploadsIcon filled={selected === "uploads"}/>
+                                <span>My uploads</span>
+                            </Link>
+                        ) : (
+                            // Until it's known whether they're signed in, it only keeps its place.
+                            <Link className={navLinkClassName("login")} aria-current={selected === "login" ? "page" : undefined}
+                                  style={{visibility: isGuest ? undefined : "hidden"}} viewTransition
+                                  to={selected === "login" ? pathname + search : loginLink(pathname + search)}>
+                                <PersonIcon filled={selected === "login"}/>
+                                <span>Sign in</span>
+                            </Link>
+                        )}
 
                         <a className={`${styles.navLink} ${styles.followUs}`}
                            href={"https://instagram.com/uaeu.space"} target={"_blank"}>

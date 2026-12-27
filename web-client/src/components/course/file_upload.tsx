@@ -1,8 +1,11 @@
 import {ChangeEvent, DragEvent, FormEvent, useRef, useState} from "react";
+import {Link} from "react-router-dom";
 import styles from "../../styles/components/course/file_upload.module.scss";
 import FilePreview from "./file_preview.tsx";
 import {uploadFile} from "../../api/course.ts";
 import {useToast} from "../../context/toast.ts";
+import {loginLink} from "../../lib/login_redirect.ts";
+import {useAppSelector} from "../../redux/hooks.ts";
 
 type UploadStatus = "ready" | "uploading" | "uploaded" | "failed";
 
@@ -20,6 +23,7 @@ const supportedExtensions = [".pdf", ".txt", ".jpg", ".jpeg", ".png", ".gif", ".
 export default function FileUpload(props: { courseTag: string }) {
     const nextFileId = useRef(0);
     const toast = useToast();
+    const isSignedIn = useAppSelector(state => state.user.status === "authenticated");
     const [details, setDetails] = useState<UploadDetails[]>([]);
     const [submitting, setSubmitting] = useState<boolean>(false);
     const [hasUploadError, setHasUploadError] = useState(false);
@@ -272,6 +276,14 @@ export default function FileUpload(props: { courseTag: string }) {
                         })
                     }
                 </div>
+
+                {!submitting && details.some(value => value.status === "uploaded") && (
+                    <p className={styles.afterUpload}>
+                        {isSignedIn
+                            ? <>See when they're approved, or delete them, in <Link viewTransition to="/uploads">My uploads</Link>.</>
+                            : <><Link viewTransition to={loginLink("/uploads")}>Sign in</Link> to see when they're approved, or to delete them.</>}
+                    </p>
+                )}
 
                 <input hidden={!canChooseFiles}
                        className={uploadableCount >= 1 ? styles.enabledFormSubmit : styles.disabledFormSubmit}

@@ -73,6 +73,12 @@
     }
 }
 
+.fileName {
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .modalButtons {
   display: flex;
   gap: 12px;

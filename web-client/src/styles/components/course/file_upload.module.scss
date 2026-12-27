@@ -120,6 +120,18 @@
   margin-top: 0.75rem;
 }
 
+.afterUpload {
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+  margin-top: 1rem;
+
+  a {
+    color: var(--color-link);
+    font-weight: 600;
+  }
+}
+
 .filePreview {
   display: flex;
   align-items: center;

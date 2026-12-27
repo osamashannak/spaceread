@@ -95,7 +95,7 @@ export default function LoginWithEmail({setDisplayScreen, onLoginComplete}: {
             </form>
 
             <div>
-                <a href={"/forgot"}>Forgot Password?</a>
+                Forgot your password? Email <a href="mailto:contact@spaceread.net">contact@spaceread.net</a>.
             </div>
         </CenterScreen>
     )

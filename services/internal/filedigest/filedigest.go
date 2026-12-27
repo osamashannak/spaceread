@@ -46,7 +46,8 @@ func Load(ctx context.Context, db *database.DB) (Counts, error) {
 			-- The scan runs daily, so files waiting this long mean it has stopped.
 			COALESCE(bool_or(scan_status = 'pending' AND created_at < now() - interval '3 days'), false)
 				AND COALESCE(max(scanned_at) < now() - interval '3 days', true)
-		FROM course.file`).Scan(
+		FROM course.file
+		WHERE deleted_at IS NULL`).Scan(
 		&counts.Ready, &counts.Reported, &counts.Blocked, &counts.WaitingScan, &counts.AutoHidden, &counts.ScanStalled)
 	return counts, err
 }
