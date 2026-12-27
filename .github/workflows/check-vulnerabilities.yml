@@ -1,0 +1,78 @@
+name: 'Check for known vulnerabilities'
+
+# New ones are found in code that didn't change, so this also runs every week. It doesn't
+# hold up a deploy, because the fix may not exist yet.
+on:
+  schedule:
+    - cron: '23 1 * * 1' # Mondays, 05:23 UAE time
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'services/go.mod'
+      - 'services/go.sum'
+      - '*/package-lock.json'
+      - '.github/workflows/check-vulnerabilities.yml'
+  pull_request:
+    paths:
+      - 'services/go.mod'
+      - 'services/go.sum'
+      - '*/package-lock.json'
+      - '.github/workflows/check-vulnerabilities.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: 'read'
+
+jobs:
+  # Only fails for vulnerable code that the services can reach, not for every old package.
+  go:
+    runs-on: 'ubuntu-latest'
+
+    defaults:
+      run:
+        working-directory: 'services'
+
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332' # actions/checkout@v4
+
+      - name: 'Set up Go'
+        uses: 'actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5' # actions/setup-go@v7.1.0
+        with:
+          go-version-file: 'services/go.mod'
+          cache-dependency-path: 'services/go.sum'
+
+      # It may need a newer Go than the services. Installing it first, instead of using
+      # "go run", makes it check the services with the Go version that they use.
+      - name: 'Install govulncheck'
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+        env:
+          GOTOOLCHAIN: 'auto'
+
+      - name: 'Check the Go services'
+        run: govulncheck ./...
+
+  # Only the packages that visitors download, not the build tools.
+  npm:
+    runs-on: 'ubuntu-latest'
+
+    strategy:
+      fail-fast: false
+      matrix:
+        client:
+          - 'admin-client'
+          - 'web-client'
+
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332' # actions/checkout@v4
+
+      - name: 'Setup Node.js'
+        uses: 'actions/setup-node@v4'
+        with:
+          node-version: '22.18.0'
+
+      - name: 'Check the packages of the site'
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: '${{ matrix.client }}'
