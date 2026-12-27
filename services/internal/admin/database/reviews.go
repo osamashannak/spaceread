@@ -1876,7 +1876,7 @@ func (db *AdminDB) attachReplies(ctx context.Context, ids []int64, reviewsByID m
 			ON mentioned.review_id = r.review_id AND mentioned.session_id = mention_reply.session_id
 		LEFT JOIN account.session s ON s.id = r.session_id
 		WHERE r.review_id = ANY($1::bigint[])
-		ORDER BY r.created_at ASC`,
+		ORDER BY r.created_at ASC, r.id ASC`,
 		ids,
 	)
 	if err != nil {
