@@ -86,6 +86,8 @@ gofmt -w path/to/file.go
 go test ./...
 ```
 
+If a program starts using another package in `services/`, its deploy workflow in `.github/workflows/` has to list that package. `go run ./cmd/deploytriggers` tells you what's missing.
+
 If you changed a database query, also run the database tests. They're skipped unless you give them their own empty database. With `make dev` running:
 
 ```sh

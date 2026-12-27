@@ -5,25 +5,37 @@ on:
     branches:
       - 'main'
     paths:
+      - '.github/workflows/deploy-admin.yml'
       - 'services/cmd/admin/**'
       - 'services/internal/admin/**'
-      - 'services/internal/api/v1/admin_types.go'
-      - 'services/internal/api/v1/error_types.go'
+      - 'services/internal/api/v1/**'
       - 'services/internal/filepreview/**'
       - 'services/internal/middleware/**'
+      - 'services/internal/professor/database/**'
+      - 'services/internal/professor/model/**'
+      - 'services/internal/professor/ranking/**'
       - 'services/migrations/*.go'
       - 'services/pkg/authsession/**'
+      - 'services/pkg/authutil/**'
       - 'services/pkg/azure/blobstorage/**'
+      - 'services/pkg/cache/**'
+      - 'services/pkg/coursefile/**'
       - 'services/pkg/database/**'
       - 'services/pkg/gateway/**'
       - 'services/pkg/jsonutil/**'
       - 'services/pkg/logging/**'
+      - 'services/pkg/openai/moderation/**'
       - 'services/pkg/server/**'
       - 'services/pkg/snowflake/**'
       - 'services/pkg/utils/**'
       - 'services/Dockerfile'
       - 'services/go.mod'
       - 'services/go.sum'
+
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: 'uaeu-space'

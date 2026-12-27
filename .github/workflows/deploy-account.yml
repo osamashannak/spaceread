@@ -5,15 +5,15 @@ on:
     branches:
       - 'main'
     paths:
+      - '.github/workflows/deploy-account.yml'
       - 'services/cmd/account/**'
       - 'services/internal/account/**'
-      - 'services/internal/api/v1/account_types.go'
-      - 'services/internal/api/v1/error_types.go'
-      - 'services/internal/api/v1/professor_types.go'
+      - 'services/internal/api/v1/**'
       - 'services/internal/middleware/**'
       - 'services/migrations/*.go'
       - 'services/pkg/authsession/**'
       - 'services/pkg/authutil/**'
+      - 'services/pkg/cache/**'
       - 'services/pkg/database/**'
       - 'services/pkg/gateway/**'
       - 'services/pkg/jsonutil/**'
@@ -24,6 +24,11 @@ on:
       - 'services/Dockerfile'
       - 'services/go.mod'
       - 'services/go.sum'
+
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: 'uaeu-space'

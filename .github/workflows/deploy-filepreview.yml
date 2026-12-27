@@ -9,6 +9,7 @@ on:
       - 'services/cmd/filepreview/**'
       - 'services/internal/filepreview/**'
       - 'services/pkg/azure/blobstorage/**'
+      - 'services/pkg/cache/**'
       - 'services/pkg/database/**'
       - 'services/pkg/logging/**'
       - 'services/pkg/openai/**'
@@ -16,6 +17,11 @@ on:
       - 'services/Dockerfile.filepreview'
       - 'services/go.mod'
       - 'services/go.sum'
+
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: 'uaeu-space'
