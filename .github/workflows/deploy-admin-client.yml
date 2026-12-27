@@ -6,6 +6,12 @@ on:
       - 'main'
     paths:
       - 'admin-client/**'
+      - '.github/workflows/deploy-admin-client.yml'
+
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
@@ -38,6 +44,9 @@ jobs:
 
       - name: 'Install dependencies'
         run: npm ci --no-audit --no-fund
+
+      - name: 'Test searching inside files'
+        run: npm run test:search
 
       - name: 'Build Vite app'
         run: npm run build
