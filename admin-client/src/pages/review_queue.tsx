@@ -15,7 +15,7 @@ import {useAdminData} from "@/layouts/admin_data";
 import {type AdminReview, type AdminReviewFilters, type AdminReviewReport, listAdminReviews, reopenReview, setReviewVisibility} from "@/lib/admin_api";
 import {announce, useChanges} from "@/lib/changes";
 import {count, errorMessage, formatNumber, timeAgo} from "@/lib/format";
-import {isHeld, parseReport, reviewStatus} from "@/lib/labels";
+import {isHeld, isUnchecked, parseReport, reviewStatus} from "@/lib/labels";
 import {publicSiteUrl} from "@/lib/public_site";
 import {useUrlParam} from "@/lib/url_state";
 import styles from "./review_queue.module.scss";
@@ -27,9 +27,6 @@ type Queue = {
     sorts: SelectOption<Sort>[];
     /** Whether a review still belongs in this queue. */
     needsDecision: (review: AdminReview) => boolean;
-    keep: string;
-    hide: string;
-    why: string;
     empty: [title: string, text: string];
 };
 
@@ -39,20 +36,14 @@ const queues: Record<"reported" | "held", Queue> = {
         filters: {needs_attention: true, open_reports: "has"},
         sorts: [{value: "new_reports", label: "Newest reports"}, {value: "most_reports", label: "Most reports"}, {value: "newest", label: "Newest reviews"}, {value: "oldest", label: "Oldest reviews"}],
         needsDecision: review => !review.deleted_at && review.reports.some(report => !report.resolved),
-        keep: "Keep public",
-        hide: "Hide",
-        why: "Why hide it?",
         empty: ["No reports to check", "Reviews appear here when a student reports them."],
     },
     held: {
         title: "Held by the filter",
-        filters: {needs_attention: false, visible: "hidden", reviewed: "not_reviewed"},
+        filters: {needs_attention: false, visible: "hidden", include_unchecked: true, reviewed: "not_reviewed"},
         sorts: [{value: "newest", label: "Newest first"}, {value: "oldest", label: "Oldest first"}],
-        needsDecision: isHeld,
-        keep: "Make public",
-        hide: "Keep hidden",
-        why: "Why keep it hidden?",
-        empty: ["No reviews are being held", "Reviews appear here when the filter hides them as they are posted."],
+        needsDecision: review => isHeld(review) || isUnchecked(review),
+        empty: ["No reviews are being held", "Reviews appear here when the filter hides them as they are posted, or could not check them."],
     },
 };
 
@@ -260,7 +251,7 @@ export function ReviewQueuePage({kind}: { kind: keyof typeof queues }) {
                             <h2><DetailsLink dir="auto" id={review.professor_email} type="professor">{review.professor_name}</DetailsLink></h2>
                             {review.professor_university && <span>{review.professor_university}</span>}
                             <span>{timeAgo(review.created_at)}</span>
-                            {kind === "reported" && !review.visible && <StatusBadge status={reviewStatus(review)}/>}
+                            {review.visible === (kind === "held") && <StatusBadge status={reviewStatus(review)}/>}
                         </div>
                         {review.reports.some(report => !report.resolved) && <GroupedReports reports={review.reports}/>}
                         <WrittenText className={styles.text} text={review.text}/>
@@ -290,12 +281,12 @@ export function ReviewQueuePage({kind}: { kind: keyof typeof queues }) {
             <aside aria-label="Decision" className={queueStyles.side}>
                 {error && <ErrorNotice>{error}</ErrorNotice>}
                 {choice.open ? (
-                    <ReasonPicker busy={busy} reasons={reasons} selected={choice.selected} title={config.why} onCancel={choice.cancel} onPick={code => decide(false, code)}/>
+                    <ReasonPicker busy={busy} reasons={reasons} selected={choice.selected} title={review.visible ? "Why hide it?" : "Why keep it hidden?"} onCancel={choice.cancel} onPick={code => decide(false, code)}/>
                 ) : (
                     <>
                         <div className={queueStyles.actions}>
-                            <Button disabled={busy} type="button" onClick={() => decide(true)}><Check size={16}/> {review.visible ? config.keep : "Make public"} <Key>A</Key></Button>
-                            <Button disabled={busy} type="button" variant="destructive" onClick={startHiding}><EyeOff size={16}/> {review.visible ? config.hide : "Keep hidden"} <Key>R</Key></Button>
+                            <Button disabled={busy} type="button" onClick={() => decide(true)}><Check size={16}/> {review.visible ? "Keep public" : "Make public"} <Key>A</Key></Button>
+                            <Button disabled={busy} type="button" variant="destructive" onClick={startHiding}><EyeOff size={16}/> {review.visible ? "Hide" : "Keep hidden"} <Key>R</Key></Button>
                             <Button disabled={busy} type="button" variant="outline" onClick={skip}><SkipForward size={16}/> Skip <Key>S</Key></Button>
                             {undoButton}
                         </div>

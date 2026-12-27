@@ -30,6 +30,7 @@ type ListReviewOptions struct {
 	NeedsAttention       bool
 	Deleted              string
 	Visible              *bool
+	IncludeUnchecked     bool // with Visible, also the reviews that were published unchecked
 	Reviewed             *bool
 	Positive             *bool
 	StudentVerified      *bool
@@ -1423,7 +1424,11 @@ func (db *AdminDB) listReviewIDs(ctx context.Context, opts ListReviewOptions) ([
 		add("(r.reviewed = false OR COALESCE(rc.open_report_count, 0) > 0)")
 	}
 
-	addBool("r.visible", opts.Visible)
+	if opts.Visible != nil && opts.IncludeUnchecked {
+		add(fmt.Sprintf("(r.visible = %s OR r.unchecked)", nextArg(*opts.Visible)))
+	} else {
+		addBool("r.visible", opts.Visible)
+	}
 	addBool("r.reviewed", opts.Reviewed)
 	addBool("r.positive", opts.Positive)
 	addBool("r.student_verified", opts.StudentVerified)
@@ -1621,6 +1626,7 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			r.gif,
 			r.visible,
 			r.reviewed,
+			r.unchecked,
 			r.reviewed_at,
 			r.reviewer_user_id,
 			r.deleted_at,
@@ -1701,6 +1707,7 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			&review.Gif,
 			&review.Visible,
 			&review.Reviewed,
+			&review.Unchecked,
 			&review.ReviewedAt,
 			&review.ReviewerUserID,
 			&review.DeletedAt,
