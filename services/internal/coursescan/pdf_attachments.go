@@ -27,7 +27,10 @@ type pdfAttachment struct {
 
 // rawPDFAttachments finds attachments described outside object streams. Those
 // objects sit between pictures and fonts, so each one is read on its own.
-func rawPDFAttachments(contents []byte) []pdfAttachment {
+//
+// stored has the offsets just after each /EF that is inside compressed data. The
+// object around it is not a description, so only the entry itself is read.
+func rawPDFAttachments(contents []byte, stored map[int]bool) []pdfAttachment {
 	var attachments []pdfAttachment
 	checked := map[int]bool{}
 	checks := 0
@@ -36,6 +39,10 @@ func rawPDFAttachments(contents []byte) []pdfAttachment {
 			return
 		}
 		checks++
+		if stored[end] {
+			attachments = append(attachments, readStoredPDFAttachment(contents[end:min(end+maxPDFDictionarySize, len(contents))])...)
+			return
+		}
 		start := max(end-maxPDFDictionarySize, 0)
 		object := bytes.LastIndex(contents[start:end], []byte("obj"))
 		if object < 0 {
@@ -48,6 +55,17 @@ func rawPDFAttachments(contents []byte) []pdfAttachment {
 		}
 	})
 	return attachments
+}
+
+// readStoredPDFAttachment reads the value of one /EF entry, which data starts
+// with. The name is left out because the decompressed copy has it. These entries
+// can't just be skipped: a PDF could point a reader at the compressed data itself.
+func readStoredPDFAttachment(data []byte) []pdfAttachment {
+	value, _, closed := bytes.Cut(data, []byte(">>"))
+	if !closed || bytes.Count(value, []byte("<")) != len("<<") {
+		return nil // Anything but a plain list of files counts as not understood.
+	}
+	return readPDFAttachments([]byte("<< /EF" + string(value) + ">> >>"))
 }
 
 // readPDFAttachments reads objects and returns the dictionaries that have an

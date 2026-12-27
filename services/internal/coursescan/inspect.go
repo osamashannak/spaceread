@@ -68,7 +68,11 @@ func inspectPDF(contents []byte, found *findings) {
 	encrypted, attached := false, false
 	var attachments []pdfAttachment
 	described := 0
+	stored := map[int]bool{}
 	defer func() {
+		if !encrypted {
+			attachments = append(rawPDFAttachments(contents, stored), attachments...)
+		}
 		// The marker for attached files is optional, their description isn't.
 		if (attached || len(attachments) > 0) && !onlyContentCredentials(contents, attachments, described) {
 			found.add("pdf_embedded_file", describePDFAttachments(contents, attachments))
@@ -100,7 +104,6 @@ func inspectPDF(contents []byte, found *findings) {
 	unreadable := func() {
 		found.add("pdf_unreadable", "Part of the PDF could not be read, so it can't be fully checked")
 	}
-	attachments = rawPDFAttachments(contents)
 	if len(candidates) > maxPDFObjectStreams {
 		unreadable()
 		return
@@ -111,7 +114,7 @@ func inspectPDF(contents []byte, found *findings) {
 	inspected := map[int]bool{}
 	for _, candidate := range candidates {
 		window := contents[candidate.end:min(candidate.end+maxPDFDictionarySize, len(contents))]
-		length := bytes.Index(window, []byte("stream"))
+		length := indexPDFStream(window)
 		// /First also appears in bookmarks, which are not streams.
 		if !candidate.typed && (length < 0 || bytes.Contains(window[:length], []byte("endobj"))) {
 			continue
@@ -140,7 +143,7 @@ func inspectPDF(contents []byte, found *findings) {
 		}
 
 		body := bytes.TrimLeft(contents[keyword+len("stream"):], " \r\n")
-		inflated, err := inflate(body, remaining)
+		inflated, used, err := inflate(body, remaining)
 		if err != nil {
 			unreadable()
 			return
@@ -159,12 +162,37 @@ func inspectPDF(contents []byte, found *findings) {
 		if described > before && len(attachments) < maxPDFAttachments {
 			attachments = append(attachments, readPDFAttachments(inflated)...)
 		}
+
+		// Compressed data can keep text as it is, usually when it's short. The
+		// search of the raw file then counted the same descriptions already.
+		bodyStart := len(contents) - len(body)
+		forEachPDFName(body[:used], func(name string, end int) {
+			if name == "EF" {
+				stored[bodyStart+end] = true
+			}
+		})
 	}
 }
 
 type pdfStreamCandidate struct {
 	end   int  // offset just after the name that marked it
 	typed bool // declared as /ObjStm
+}
+
+// indexPDFStream finds the keyword that starts a stream. An "endstream" means
+// that data is inside another stream, which kept its text as it is.
+func indexPDFStream(data []byte) int {
+	offset := 0
+	for {
+		at := bytes.Index(data[offset:], []byte("stream"))
+		if at < 0 {
+			return -1
+		}
+		if at += offset; !bytes.HasSuffix(data[:at], []byte("end")) {
+			return at
+		}
+		offset = at + len("stream")
+	}
 }
 
 func describePDFStream(dictionary []byte) (compressed, supported bool) {
@@ -184,20 +212,23 @@ func describePDFStream(dictionary []byte) (compressed, supported bool) {
 	return compressed, supported
 }
 
-func inflate(data []byte, limit int64) ([]byte, error) {
-	reader, err := zlib.NewReader(bytes.NewReader(data))
+// inflate also returns how many bytes of data were compressed. The rest comes
+// after the stream.
+func inflate(data []byte, limit int64) (inflated []byte, used int, err error) {
+	source := bytes.NewReader(data)
+	reader, err := zlib.NewReader(source)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer reader.Close()
-	inflated, err := io.ReadAll(io.LimitReader(reader, limit+1))
+	inflated, err = io.ReadAll(io.LimitReader(reader, limit+1))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if int64(len(inflated)) > limit {
-		return nil, fmt.Errorf("expanded size limit exceeded")
+		return nil, 0, fmt.Errorf("expanded size limit exceeded")
 	}
-	return inflated, nil
+	return inflated, len(data) - source.Len(), nil
 }
 
 // forEachPDFName visits every /Name with the offset just after it. It decodes

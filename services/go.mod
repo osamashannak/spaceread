@@ -1,8 +1,8 @@
 module github.com/osamashannak/uaeu-space/services
 
-go 1.23.0
+go 1.27.0
 
-toolchain go1.23.5
+toolchain go1.27.5
 
 require (
 	cloud.google.com/go/recaptchaenterprise/v2 v2.19.4
