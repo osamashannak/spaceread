@@ -16,6 +16,8 @@ on:
     paths:
       - 'services/**'
       - '.github/workflows/test-services.yml'
+      - '.github/workflows/deploy-*.yml'
+      - '!.github/workflows/deploy-*-client.yml'
   workflow_call:
 
 permissions:
@@ -58,6 +60,9 @@ jobs:
         with:
           go-version-file: 'services/go.mod'
           cache-dependency-path: 'services/go.sum'
+
+      - name: 'Check that every program is deployed when its code changes'
+        run: go run ./cmd/deploytriggers
 
       - name: 'Apply every migration to an empty database'
         run: go run ./cmd/migrate up

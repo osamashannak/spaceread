@@ -8,17 +8,33 @@ on:
       - '.github/workflows/deploy-coursescan.yml'
       - 'services/cmd/coursescan/**'
       - 'services/deploy/coursescan/**'
-      - 'services/internal/course/upload_*.go'
+      - 'services/internal/api/v1/**'
+      - 'services/internal/course/**'
       - 'services/internal/coursescan/**'
+      - 'services/internal/middleware/**'
+      - 'services/internal/schedule/**'
+      - 'services/pkg/authsession/**'
+      - 'services/pkg/authutil/**'
       - 'services/pkg/azure/blobstorage/**'
+      - 'services/pkg/cache/**'
       - 'services/pkg/clamav/**'
+      - 'services/pkg/coursefile/**'
       - 'services/pkg/database/**'
+      - 'services/pkg/gateway/**'
+      - 'services/pkg/jsonutil/**'
       - 'services/pkg/logging/**'
+      - 'services/pkg/schedule/**'
+      - 'services/pkg/snowflake/**'
       - 'services/pkg/utils/**'
       - 'services/pkg/virustotal/**'
       - 'services/Dockerfile.coursescan'
       - 'services/go.mod'
       - 'services/go.sum'
+
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: 'uaeu-space'

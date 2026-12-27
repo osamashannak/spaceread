@@ -5,18 +5,19 @@ on:
     branches:
       - 'main'
     paths:
+      - '.github/workflows/deploy-course.yml'
       - 'services/cmd/course/**'
-      - 'services/internal/api/v1/course_types.go'
-      - 'services/internal/api/v1/error_types.go'
-      - 'services/internal/api/v1/schedule_types.go'
+      - 'services/internal/api/v1/**'
       - 'services/internal/course/**'
       - 'services/internal/middleware/**'
       - 'services/internal/schedule/**'
       - 'services/migrations/*.go'
       - 'services/pkg/authsession/**'
+      - 'services/pkg/authutil/**'
       - 'services/pkg/azure/blobstorage/**'
       - 'services/pkg/cache/**'
       - 'services/pkg/cloudrun/**'
+      - 'services/pkg/coursefile/**'
       - 'services/pkg/database/**'
       - 'services/pkg/gateway/**'
       - 'services/pkg/jsonutil/**'
@@ -28,6 +29,11 @@ on:
       - 'services/Dockerfile'
       - 'services/go.mod'
       - 'services/go.sum'
+
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: 'uaeu-space'

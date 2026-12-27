@@ -16,6 +16,11 @@ on:
       - 'services/go.sum'
   workflow_dispatch:
 
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
+
 env:
   PROJECT_ID: 'uaeu-space'
   REGION: 'europe-west1'

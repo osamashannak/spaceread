@@ -8,13 +8,12 @@ on:
     paths:
       - '.github/workflows/deploy-professor.yml'
       - 'services/cmd/professor/**'
-      - 'services/internal/api/v1/error_types.go'
-      - 'services/internal/api/v1/professor_types.go'
-      - 'services/internal/api/v1/public_types.go'
-      - 'services/internal/professor/**'
+      - 'services/internal/api/v1/**'
       - 'services/internal/middleware/**'
+      - 'services/internal/professor/**'
       - 'services/migrations/*.go'
       - 'services/pkg/authsession/**'
+      - 'services/pkg/authutil/**'
       - 'services/pkg/azure/blobstorage/**'
       - 'services/pkg/azure/vision/**'
       - 'services/pkg/cache/**'
@@ -33,6 +32,11 @@ on:
       - 'services/Dockerfile'
       - 'services/go.mod'
       - 'services/go.sum'
+
+# One deploy at a time, so an older commit can't finish last and stay live.
+concurrency:
+  group: '${{ github.workflow }}'
+  cancel-in-progress: false
 
 env:
   PROJECT_ID: 'uaeu-space'
