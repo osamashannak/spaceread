@@ -24,7 +24,7 @@ export const privacyPolicy: LegalDocument = {
 
 **Account information.** If you create or hold an account, we collect your username, email address and sign-in credentials (such as a password or third-party sign-in information), along with technical records of sign-in activity.
 
-**Information collected automatically.** When you visit or use SpaceRead—even without submitting content—we automatically collect technical and usage data, including your IP address, browser and device information, session identifiers, pages viewed, interactions, timestamps, and error and performance logs. When you submit content or interact with reviews, we may also collect a browser or device fingerprint (an identifier derived from browser and device characteristics that may persist after clearing cookies) to prevent duplicate submissions and abuse. We also keep internal records of reports, complaints and moderation decisions.
+**Information collected automatically.** When you visit or use SpaceRead, even without submitting content, we automatically collect technical and usage data, including your IP address, browser and device information, session identifiers, pages viewed, interactions, timestamps, and error and performance logs. When you submit content or interact with reviews, we may also collect a browser or device fingerprint (an identifier derived from browser and device characteristics that may persist after clearing cookies) to prevent duplicate submissions and abuse. We also keep internal records of reports, complaints and moderation decisions.
 
 **Public and third-party sources.** We obtain faculty, course and class schedule information from publicly available university sources and user requests, and we receive sign-in information from authentication providers when you use them.
 
@@ -66,7 +66,7 @@ export const privacyPolicy: LegalDocument = {
 
 **Essential cookies and browser storage.** We use essential cookies and browser storage to recognize your browser session, protect requests, remember preferences and planner entries, let you manage your submissions, and prevent duplicate submissions and abuse. Some cookies and stored data persist across visits until they expire or you clear them.
 
-**Third-party technologies.** Third-party services described in [Section 6.1](#6.1)—including analytics, session-recording, error-monitoring, security and embedded media services—may set cookies or use similar technologies when you visit SpaceRead.
+**Third-party technologies.** Third-party services described in [Section 6.1](#6.1) (including analytics, session-recording, error-monitoring, security and embedded media services) may set cookies or use similar technologies when you visit SpaceRead.
 
 **Managing your settings.** You can block or delete cookies and browser storage through your browser settings. Doing so may prevent certain features from working, reset your preferences or planner data, and remove your ability to delete submissions posted without an account.
 
@@ -81,7 +81,7 @@ export const privacyPolicy: LegalDocument = {
 - Operational email delivery and email hosting for messages sent to contact@spaceread.net.
 Providers that your browser contacts directly also receive your IP address and browser details. Service providers may process information under their own privacy policies.
 
-**Legal compliance, safety and defense.** We may disclose information—including technical records, account information and removed content—where required by law, legal process, court order or a valid request from a competent authority; to investigate, prevent or address abuse, security issues, rights violations or harm; to establish or defend legal claims; or to our legal and professional advisers. We may notify you of a legal request where practicable and lawful, but are not obliged to do so.
+**Legal compliance, safety and defense.** We may disclose information (including technical records, account information and removed content) where required by law, legal process, court order or a valid request from a competent authority; to investigate, prevent or address abuse, security issues, rights violations or harm; to establish or defend legal claims; or to our legal and professional advisers. We may notify you of a legal request where practicable and lawful, but are not obliged to do so.
 
 **Complaints about content.** We do not disclose technical records or account information to a complainant unless required by law or a competent authority, or reasonably necessary to establish or defend legal claims or prevent serious harm. Technical records may reflect a shared device or network and do not by themselves establish who submitted content.
 
@@ -93,7 +93,7 @@ Providers that your browser contacts directly also receive your IP address and b
 
 **Retention criteria.** We retain information for as long as needed to operate SpaceRead, provide public content, maintain security, resolve disputes, enforce our Terms and comply with legal obligations. Retention depends on the nature of the information, whether the related content remains public, and whether it is needed for security, a complaint, a legal claim or an order.
 
-**Removed content and preservation.** We remove deleted or removed content from public pages, though cached copies or previously accessed media links may take time to clear. We may retain records of removed content—including associated technical records—for the purposes described in this policy, including preserving content and records subject to a complaint, claim, investigation or order. You may request erasure under [Section 8.3](#8.3).
+**Removed content and preservation.** We remove deleted or removed content from public pages, though cached copies or previously accessed media links may take time to clear. We may retain records of removed content, including associated technical records, for the purposes described in this policy, including preserving content and records subject to a complaint, claim, investigation or order. You may request erasure under [Section 8.3](#8.3).
 
 # Your choices and privacy rights
 
@@ -108,7 +108,7 @@ Providers that your browser contacts directly also receive your IP address and b
 
 **Making a request.** You may submit a privacy request by writing to contact@spaceread.net. We may ask for information to verify your identity and your connection to the records concerned, and may be unable to act on a request without verification.
 
-**Refusal of requests.** We may refuse a request, in whole or in part, where permitted by law—including where it is manifestly unfounded or repetitive, would affect the rights or privacy of others or the security of SpaceRead, involves records needed for a legal claim, investigation or legal obligation, or where we have a continuing legal basis to retain or process the information.
+**Refusal of requests.** We may refuse a request, in whole or in part, where permitted by law, including where it is manifestly unfounded or repetitive, would affect the rights or privacy of others or the security of SpaceRead, involves records needed for a legal claim, investigation or legal obligation, or where we have a continuing legal basis to retain or process the information.
 
 **Regulatory complaints.** We encourage you to contact us first so we can address your concern. You may also have the right to lodge a complaint with the competent data protection authority.
 

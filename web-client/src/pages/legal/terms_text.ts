@@ -96,7 +96,7 @@ We may report violations to the appropriate authorities where required or permit
 
 **No duty to monitor.** We are not obliged to monitor content and do not undertake to review all content or detect or remove every violation. Failure to act does not constitute approval and does not prevent us from acting later.
 
-**Orders and authorities.** We comply with valid orders of courts and competent authorities, including orders to correct, remove, block, preserve or disclose content and records. We may report content or conduct to competent authorities—in particular threats and any sexual exploitation or endangerment of a child—without notice to you where permitted by law. Official requests and orders should be sent to contact@spaceread.net identifying the issuing authority, reference number and content concerned.
+**Orders and authorities.** We comply with valid orders of courts and competent authorities, including orders to correct, remove, block, preserve or disclose content and records. We may report content or conduct to competent authorities (in particular threats and any sexual exploitation or endangerment of a child) without notice to you where permitted by law. Official requests and orders should be sent to contact@spaceread.net identifying the issuing authority, reference number and content concerned.
 
 **Requests for reconsideration.** If your content is withheld, hidden or removed, or your access is restricted, you may contact contact@spaceread.net. We may review requests at our discretion where we can verify your connection to the content or decision, are not obliged to reinstate content or provide reasons, and our decision is final.
 
@@ -116,7 +116,7 @@ We may report violations to the appropriate authorities where required or permit
 
 # Complaints and removal requests
 
-**Reporting and complaints.** Because SpaceRead hosts user-submitted content without verifying its accuracy, we rely on specific notices to identify potentially unlawful or infringing content. Anyone—whether or not they use SpaceRead—may report reviews or files using the tools on SpaceRead, or submit a complaint about any content (including replies) to contact@spaceread.net. A complaint that content is unlawful, false or breaches these Terms should include:
+**Reporting and complaints.** Because SpaceRead hosts user-submitted content without verifying its accuracy, we rely on specific notices to identify potentially unlawful or infringing content. Anyone, whether or not they use SpaceRead, may report reviews or files using the tools on SpaceRead, or submit a complaint about any content (including replies) to contact@spaceread.net. A complaint that content is unlawful, false or breaches these Terms should include:
 - Your name and email address.
 - The page address and the specific content concerned.
 - The grounds of your complaint and any supporting evidence.
