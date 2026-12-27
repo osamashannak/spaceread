@@ -77,7 +77,7 @@ GitHub builds and tests both sites on your pull request, and runs the Go tests i
 
 **Admin site**, in `admin-client/`: `npm install --no-package-lock`, then `npm run build` and `npm run test:search`.
 
-**Go code**, in `services/`, with [Go](https://go.dev/dl/) 1.23:
+**Go code**, in `services/`, with [Go](https://go.dev/dl/) 1.27:
 
 ```sh
 gofmt -w path/to/file.go

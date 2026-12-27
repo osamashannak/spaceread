@@ -78,7 +78,7 @@ func isContentCredentials(dictionary, body []byte) bool {
 		return false
 	}
 	if compressed {
-		inflated, err := inflate(body, maxContentCredentialsBytes)
+		inflated, _, err := inflate(body, maxContentCredentialsBytes)
 		return err == nil && contentCredentialsSize(inflated) == len(inflated)
 	}
 	size := contentCredentialsSize(body)

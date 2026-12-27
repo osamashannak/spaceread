@@ -15,8 +15,27 @@ func pdf(body string) []byte {
 
 func objectStream(t *testing.T, dictionary, contents string) string {
 	t.Helper()
+	return objectStreamAt(t, zlib.DefaultCompression, dictionary, contents)
+}
+
+// storedObjectStream keeps the text as it is inside the compressed data. Which
+// contents that happens to at other levels depends on the Go version.
+func storedObjectStream(t *testing.T, dictionary, contents string) string {
+	t.Helper()
+	stream := objectStreamAt(t, zlib.NoCompression, dictionary, contents)
+	if !strings.Contains(stream, contents) {
+		t.Fatal("the contents were compressed")
+	}
+	return stream
+}
+
+func objectStreamAt(t *testing.T, level int, dictionary, contents string) string {
+	t.Helper()
 	var compressed bytes.Buffer
-	writer := zlib.NewWriter(&compressed)
+	writer, err := zlib.NewWriterLevel(&compressed, level)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := writer.Write([]byte(contents)); err != nil {
 		t.Fatal(err)
 	}
@@ -143,6 +162,10 @@ func TestContentCredentials(t *testing.T) {
 	)
 	good := list + note + stream("8", marked, record)
 	compressed := strings.Replace(objectStream(t, marked+" /Filter /FlateDecode", record), "5 0 obj", "8 0 obj", 1)
+	const objects = "/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode"
+	stored := func(description string) string {
+		return list + stream("8", marked, record) + storedObjectStream(t, objects, "3 0 "+description)
+	}
 	tests := []struct {
 		name, body string
 		allowed    bool
@@ -150,7 +173,14 @@ func TestContentCredentials(t *testing.T) {
 		{"record", good, true},
 		{"compressed record", list + note + compressed, true},
 		{"unmarked record", list + note + stream("8", "", record), true},
-		{"compressed description", list + stream("8", marked, record) + objectStream(t, "/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode", "3 0 << /F (Acro00000001) /EF << /F 8 0 R >> >>"), true},
+		{"compressed description", list + stream("8", marked, record) + objectStream(t, objects, "3 0 << /F (Acro00000001) /EF << /F 8 0 R >> >>"), true},
+		{"stored description", stored("<< /F (Acro00000001) /EF << /F 8 0 R >> >>"), true},
+		{"stored description after other text", stored("<< /Title (object) >> << /F (Acro00000001) /EF << /F 8 0 R /UF 8 0 R >> >>"), true},
+		{"stored description of another file", stored("<< /F (a) /EF << /F 9 0 R >> >>") + stream("9", "", "PK"), false},
+		{"stored description with a second file", stored("<< /F (a) /EF << /F 8 0 R >> >> << /F (b) /EF << /F 9 0 R >> >>") + stream("9", "", "PK"), false},
+		{"stored description with a file inside", stored("<< /F (a) /EF << /F 9 0 R /X << /EF << /F 8 0 R >> >> >> >>") + stream("9", "", "PK"), false},
+		{"stored description that is unreadable", stored("<< /F (a) /EF 9 0 R >>") + stream("9", "", "PK"), false},
+		{"stored description and another one after it", stored("<< /F (a) /EF << /F 8 0 R >> >>") + "\n4 0 obj << /F (b) /EF << /F 9 0 R >> >> endobj\n" + stream("9", "", "PK"), false},
 		{"another file with the same name", list + note + stream("8", marked, "MZ program"), false},
 		{"file after the record", list + note + stream("8", marked, record+"MZ program"), false},
 		{"record that is cut off", list + note + stream("8", marked, record[:len(record)-4]), false},
@@ -192,6 +222,9 @@ func TestInspect(t *testing.T) {
 		{"pdf clean object stream", "a.pdf", pdf(objectStream(t, "/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode", "1 0 << /Type /Page >>")), ""},
 		{"pdf javascript", "a.pdf", pdf("1 0 obj << /S /JavaScript /JS (x) >> endobj"), "pdf_javascript"},
 		{"pdf escaped javascript", "a.pdf", pdf("1 0 obj << /S /J#61vaScr#69pt /JS (x) >> endobj"), "pdf_javascript"},
+		{"pdf stored bookmarks", "a.pdf", pdf(storedObjectStream(t, "/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode", "1 0 << /Type /Outlines /First 2 0 R >>")), ""},
+		{"pdf stored javascript", "a.pdf", pdf(storedObjectStream(t, "/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode", "1 0 << /S /JavaScript >>")), "pdf_javascript"},
+		{"pdf untyped object stream after a stored end", "a.pdf", pdf(objectStream(t, "/N 1 /First 4 /X /endstream /Filter /FlateDecode", "1 0 << /S /Launch >>")), "pdf_launch"},
 		{"pdf compressed javascript", "a.pdf", pdf(objectStream(t, "/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode", "1 0 << /S /JavaScript >>")), "pdf_javascript"},
 		{"pdf escaped object stream", "a.pdf", pdf(objectStream(t, "/Type /Obj#53tm /N 1 /First 4 /Filter /Fl", "1 0 << /S /Launch >>")), "pdf_launch"},
 		{"pdf untyped object stream", "a.pdf", pdf(objectStream(t, "/N 1 /First 4 /Filter /FlateDecode", "1 0 << /S /Launch >>")), "pdf_launch"},
