@@ -21,6 +21,11 @@
   }
 }
 
+// With no lists between them, as beside a memorial.
+.follow + .footerEnd {
+  margin-top: 36px;
+}
+
 .tile {
   align-items: center;
   background-color: var(--color-surface-subtle);
