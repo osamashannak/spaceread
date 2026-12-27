@@ -14,11 +14,24 @@ import {useToast} from "../provider/toast.tsx";
 import ReplyComposeModal from "../modal/reply_compose_modal.tsx";
 import GoogleAttribution from "../google_attribution.tsx";
 import ReviewImage from "./review_image.tsx";
+import PinLabel from "./pin_label.tsx";
+import Linkify from "linkify-react";
 
 
 type ReviewProps = ReviewAPI & {
     autoOpenReplies?: boolean;
+    // On a memorial page: a comment with its author, and no rating, course or dislikes.
+    memorial?: boolean;
 }
+
+const LINK_OPTIONS = {
+    format: {
+        url: (value: string) => (value.length > 50 ? value.slice(0, 50) + "…" : value).replace(/^(?:https?:\/\/)?(?:www\.)?/i, "")
+    },
+    target: "_blank",
+    rel: "noreferrer",
+    className: styles.adUrl
+};
 
 function Stars({score}: { score: number }) {
     return (
@@ -91,12 +104,14 @@ export default memo(function Review(review: ReviewProps) {
         }
     };
 
-    const hasTitle = Boolean(courseName || review.grade_received);
+    const hasTitle = !review.memorial && Boolean(courseName || review.grade_received);
     const verdict = (
         <div className={card.verdict}>
-            <Stars score={review.score}/>
+            {!review.memorial && <Stars score={review.score}/>}
             <span>
-                {review.positive ? "Recommended" : "Not recommended"}
+                {review.memorial
+                    ? <span className={card.author}>{review.self ? "You" : review.author}</span>
+                    : review.positive ? "Recommended" : "Not recommended"}
                 {" · "}
                 <time
                     dateTime={review.created_at.toString()}
@@ -109,6 +124,7 @@ export default memo(function Review(review: ReviewProps) {
     return (
         <div id={`review-${review.id}`} className={`${card.card} ${review.fadeIn ? card.justPosted : ""}`}>
             <article>
+                {review.pinned && <PinLabel text={review.memorial ? "Memorial note" : "Pinned"}/>}
                 <div className={card.heading}>
                     <div className={card.about}>
                         {hasTitle && <div className={card.course}>
@@ -132,7 +148,7 @@ export default memo(function Review(review: ReviewProps) {
                 <div className={card.body}>
 
                     <p dir={"auto"} id={`review_comment_${review.id}`} aria-busy={isTranslating}>
-                        {displayText}
+                        {review.memorial ? <Linkify options={LINK_OPTIONS}>{displayText}</Linkify> : displayText}
                     </p>
 
                     {review.attachment && <ReviewImage url={review.attachment.url}
@@ -150,7 +166,7 @@ export default memo(function Review(review: ReviewProps) {
                 <div className={card.actions}>
                     <div>
                         <ReviewRating dislikes={review.dislike_count} likes={review.like_count} id={review.id}
-                                      self={review.rated}/>
+                                      self={review.rated} likesOnly={review.memorial}/>
                     </div>
 
                     <button type="button" className={styles.comment} aria-label={

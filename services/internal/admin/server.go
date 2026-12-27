@@ -71,6 +71,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /ip-addresses/lookup", s.gateway.RequireAdmin(s.GetIPDetail()))
 	mux.Handle("POST /reviews/{reviewID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetReviewVisibility())))
 	mux.Handle("POST /reviews/{reviewID}/reopen", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.ReopenReview())))
+	mux.Handle("POST /reviews/{reviewID}/pin", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.PinReview())))
 	mux.Handle("POST /reviews/{reviewID}/note", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SaveReviewNote())))
 	mux.Handle("POST /course-files/{fileID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetCourseFileVisibility())))
 	mux.Handle("POST /course-files/{fileID}/reopen", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.ReopenCourseFile())))

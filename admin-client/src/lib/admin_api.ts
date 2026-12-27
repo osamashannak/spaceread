@@ -238,6 +238,7 @@ export type AdminReview = AdminSender & {
     creep_fingerprint?: string;
     moderation_reason_code?: string;
     moderation_note?: string;
+    pinned: boolean;
     reports: AdminReviewReport[];
     replies: AdminReviewReply[];
     ratings: AdminReviewRating[];
@@ -1136,6 +1137,11 @@ export async function hideSuspiciousReviewPairs(
 /** Undoes the last decision on a review, and opens the reports it closed again. */
 export async function reopenReview(reviewId: string) {
     return adminFetch<AdminDecisionResponse>(`/reviews/${encodeURIComponent(reviewId)}/reopen`, {method: "POST", body: "{}"});
+}
+
+/** Shows a review first on the professor's page, in place of the one pinned before. */
+export async function pinReview(reviewId: string, pinned: boolean) {
+    return adminFetch<AdminDecisionResponse>(`/reviews/${encodeURIComponent(reviewId)}/pin`, {method: "POST", body: JSON.stringify({pinned})});
 }
 
 export async function setCourseFileVisibility(

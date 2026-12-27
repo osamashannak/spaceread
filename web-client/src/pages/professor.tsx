@@ -20,19 +20,21 @@ import RatingSummary from "../components/professor/rating_summary.tsx";
 import {averageScore} from "../lib/review_filters.ts";
 import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
 import ReviewForm from "../components/professor/review_form.tsx";
+import MemorialForm from "../components/professor/memorial_form.tsx";
+import {isMemorial} from "../lib/memorial_professors.ts";
 import ReviewSection from "../components/professor/review_section.tsx";
 
 // The least height a review takes up, with the gap below it.
 const REVIEW_HEIGHT = 165;
 
 // Shown until the reviews are ready, so the page fills in place.
-function ReviewSkeletons({count}: { count: number }) {
+function ReviewSkeletons({count, memorial}: { count: number, memorial: boolean }) {
     return (
         <div className={listStyles.list} aria-hidden="true">
             <div className={listStyles.heading}><h2><Skeleton width={120}/></h2></div>
-            <div className={listStyles.chips}>
+            {!memorial && <div className={listStyles.chips}>
                 <div className={listStyles.chipsSkeleton}><Skeleton height={36} borderRadius={10}/></div>
-            </div>
+            </div>}
             <div className={listStyles.reviews}>
                 {Array.from({length: count}, (_, index) => <ReviewSkeleton key={index}/>)}
             </div>
@@ -54,6 +56,7 @@ function reviewIdFromHash(hash: string) {
 
 export default function Professor() {
     const {email} = useParams();
+    const memorial = isMemorial(email);
     const location = useLocation();
 
     const dispatch = useDispatch();
@@ -107,7 +110,7 @@ export default function Professor() {
 
 
     useEffect(() => {
-        if (professor) {
+        if (professor && !isMemorial(professor.email)) {
 
             const professorHistory = JSON.parse(localStorage.getItem("professorHistory") || "[]") as ProfessorHistory[];
 
@@ -175,6 +178,7 @@ export default function Professor() {
                 <PageMetadata
                     title="Professor Reviews & Ratings · SpaceRead"
                     description="Read student reviews and ratings for professors at UAE universities on SpaceRead."
+                    noIndex={memorial}
                 />
                 <BackArrow text={"Professor"} />
 
@@ -182,17 +186,17 @@ export default function Professor() {
                     <div className={styles.profIdentity}>
                         <p className={styles.universityName} style={{width: "210px"}}><Skeleton/></p>
                         {heading
-                            ? <h1 className="gliding-heading">{heading}</h1>
+                            ? <h1 className="gliding-heading">{memorial && "Dr. "}{heading}</h1>
                             : <h1><TextSkeleton text={known?.name} width={150}/></h1>}
                         <p className={styles.collegeName}><TextSkeleton text={known?.college} width={130}/></p>
                     </div>
 
-                    <div className={styles.summarySkeleton}><Skeleton height={92} borderRadius={14}/></div>
+                    {!memorial && <div className={styles.summarySkeleton}><Skeleton height={92} borderRadius={14}/></div>}
                 </section>
 
                 <DisabledReviewForm/>
 
-                <ReviewSkeletons count={Math.max(3, rowsToKeepPlace)}/>
+                <ReviewSkeletons count={Math.max(3, rowsToKeepPlace)} memorial={memorial}/>
 
             </div>
         );
@@ -209,7 +213,7 @@ export default function Professor() {
                 <PageMetadata
                     title="Professor Unavailable · SpaceRead"
                     description="This professor profile is unavailable. Search the professor directory to find reviews and ratings on SpaceRead."
-                    noIndex={missingEmail !== null && missingEmail === email}
+                    noIndex={memorial || (missingEmail !== null && missingEmail === email)}
                 />
                 <BackArrow text={"Professor"} />
                 <div className={styles.professorNotFound}>
@@ -228,26 +232,31 @@ export default function Professor() {
 
     return (
         <div key={email} className={styles.profPage}>
-            <PageMetadata {...professorPageText(professor)}/>
+            {memorial
+                ? <PageMetadata title={`${professor.name} · ${professor.university} · SpaceRead`} description="" noIndex/>
+                : <PageMetadata {...professorPageText(professor)}/>}
             <BackArrow text={"Professor"} />
 
             <section className={styles.professorHead}>
                 <div className={styles.profIdentity}>
                     <p className={styles.universityName}>{professor.university}</p>
-                    <h1 className="gliding-heading">{professor.name}</h1>
+                    <h1 className="gliding-heading">{memorial && "Dr. "}{professor.name}</h1>
                     <p className={styles.collegeName}>{professor.college}</p>
                 </div>
 
-                {reviews.length > 0 && <RatingSummary score={score} reviews={reviews}/>}
+                {reviews.length > 0 && !memorial && <RatingSummary score={score} reviews={reviews}/>}
             </section>
 
-            <ReviewForm courses={professor.courses} courseOptions={professor.course_options}
-                        professorEmail={professor.email} canReview={!professor.reviewed}/>
+            {memorial
+                ? <MemorialForm professorEmail={professor.email} canReview={!professor.reviewed}/>
+                : <ReviewForm courses={professor.courses} courseOptions={professor.course_options}
+                              professorEmail={professor.email} canReview={!professor.reviewed}/>}
 
             <ReviewSection
                 professorReviews={reviews}
                 focusedReviewId={focusedReviewId}
-                relatedReviews={professor.similar_professors}
+                relatedReviews={memorial ? undefined : professor.similar_professors?.filter((other) => !isMemorial(other.professor_email))}
+                memorial={memorial}
                 minVisible={rowsToKeepPlace}
             />
 

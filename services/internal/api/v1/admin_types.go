@@ -220,6 +220,7 @@ type AdminReview struct {
 	CreepFingerprint     *string                 `json:"creep_fingerprint,omitempty"`
 	ModerationReasonCode *string                 `json:"moderation_reason_code,omitempty"`
 	ModerationNote       *string                 `json:"moderation_note,omitempty"`
+	Pinned               bool                    `json:"pinned"`
 	Reports              []AdminReviewReport     `json:"reports"`
 	Replies              []AdminReviewReply      `json:"replies"`
 	Ratings              []AdminReviewRating     `json:"ratings"`
@@ -357,6 +358,10 @@ type AdminAttachmentVisibilityRequest struct {
 	Visible    *bool   `json:"visible" required:"true"`
 	ReasonCode *string `json:"reason_code"`
 	Note       *string `json:"note"`
+}
+
+type AdminReviewPinRequest struct {
+	Pinned *bool `json:"pinned" required:"true"`
 }
 
 type AdminReviewNoteRequest struct {

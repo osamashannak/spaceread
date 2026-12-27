@@ -1,5 +1,5 @@
 import {type ReactNode, useState} from "react";
-import {Check, ExternalLink, EyeOff, Trash2, Undo2} from "lucide-react";
+import {Check, ExternalLink, EyeOff, Pin, PinOff, Trash2, Undo2} from "lucide-react";
 import {useDetails} from "@/components/details/details_context";
 import {PanelDecision, PanelFrame} from "@/components/details/details_panel";
 import {DecisionHistory} from "@/components/details/history";
@@ -14,7 +14,7 @@ import {Button} from "@/components/ui/button";
 import {ErrorNotice} from "@/components/ui/page";
 import {useToast} from "@/components/ui/toast";
 import {useAdminData} from "@/layouts/admin_data";
-import {type AdminReview, getAdminReview, getAdminReviewReply, setReviewAttachmentVisibility} from "@/lib/admin_api";
+import {type AdminReview, getAdminReview, getAdminReviewReply, pinReview, setReviewAttachmentVisibility} from "@/lib/admin_api";
 import {announce, useChanges} from "@/lib/changes";
 import {errorMessage, formatDateTime} from "@/lib/format";
 import {isHeld, reviewStatus} from "@/lib/labels";
@@ -35,12 +35,14 @@ export function ReviewDetails({id}: { id: string }) {
                 <div className={styles.lead}>
                     <div className={styles.badges}>
                         <StatusBadge status={reviewStatus(review)}/>
+                        {review.pinned && <Badge variant="info">Pinned</Badge>}
                         <span>{formatDateTime(review.created_at)}</span>
                     </div>
                     <WrittenText className={styles.leadText} text={review.text}/>
                     <ReviewMedia review={review}/>
                     <ReviewFacts review={review}/>
                     {review.attachment && <PhotoActions review={review} onOutdated={reload}/>}
+                    {(review.pinned || (review.visible && !review.deleted_at)) && <PinAction review={review}/>}
                     {review.moderation_note && <p className={styles.hint} dir="auto">Note: {review.moderation_note}</p>}
                 </div>
                 {review.reports.length > 0 && <Section title="Reports" total={review.reports.length}><ReportList reports={review.reports}/></Section>}
@@ -211,6 +213,28 @@ function PhotoActions({review, onOutdated}: { review: AdminReview; onOutdated: (
                     onOutdated={onOutdated}
                 />
             )}
+        </div>
+    );
+}
+
+function PinAction({review}: { review: AdminReview }) {
+    const toast = useToast();
+    const [busy, setBusy] = useState(false);
+    const toggle = () => {
+        setBusy(true);
+        pinReview(review.id, !review.pinned)
+            .then(response => {
+                announce({kind: "review", review: response.review});
+                toast(review.pinned ? "Review unpinned" : "Pinned to the top of the professor's page");
+            })
+            .catch((err: unknown) => toast(errorMessage(err)))
+            .finally(() => setBusy(false));
+    };
+    return (
+        <div className={styles.buttons}>
+            <Button disabled={busy} size="sm" title="Only one review can be pinned on each page" type="button" variant="outline" onClick={toggle}>
+                {review.pinned ? <><PinOff size={15}/> Unpin</> : <><Pin size={15}/> Pin to the top</>}
+            </Button>
         </div>
     );
 }

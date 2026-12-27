@@ -76,6 +76,11 @@
   }
 }
 
+.author {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 .verified {
   align-items: center;
   color: var(--color-link);

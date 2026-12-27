@@ -30,10 +30,12 @@ export default function ReviewSection(props: {
     focusedReviewId?: string;
     relatedReviews?: SimilarProfessors[],
     // Enough reviews to reach the place the reader had scrolled to before a refresh.
-    minVisible?: number
+    minVisible?: number,
+    // Comments in the order they came, with nothing to sort or filter by.
+    memorial?: boolean
 }) {
 
-    const {professorReviews} = props;
+    const {professorReviews, memorial} = props;
     const totalCount = professorReviews.length;
     const relatedReviews = props.relatedReviews || [];
 
@@ -41,7 +43,11 @@ export default function ReviewSection(props: {
     const filter = useAppSelector((state) => state.professor.filter);
     const courses = useMemo(() => courseChoices(professorReviews), [professorReviews]);
     const starCounts = useMemo(() => countByStars(professorReviews), [professorReviews]);
-    const reviews = useMemo(() => filterReviews(professorReviews, filter), [professorReviews, filter]);
+    const reviews = useMemo(() => {
+        const matching = filterReviews(professorReviews, filter);
+        // The pinned review comes first, whichever way the others are sorted.
+        return [...matching.filter((review) => review.pinned), ...matching.filter((review) => !review.pinned)];
+    }, [professorReviews, filter]);
     const reviewCount = reviews.length;
     const isFiltered = filter.stars !== null || filter.course !== "";
     const postedReviewId = professorReviews.find((review) => review.fadeIn)?.id;
@@ -106,7 +112,7 @@ export default function ReviewSection(props: {
     }, [reviews, shownCount]);
 
     const list = shownReviews.map((value) => (
-        <Review key={value.id} {...value} autoOpenReplies={props.focusedReviewId === value.id}/>
+        <Review key={value.id} {...value} autoOpenReplies={props.focusedReviewId === value.id} memorial={memorial}/>
     ));
 
     // Always in the page, even with no reviews at all, so search engines can follow the links.
@@ -119,7 +125,7 @@ export default function ReviewSection(props: {
             {totalCount > 0 && <div className={styles.heading}>
                 <h2>
                     <span role="status">
-                        {isFiltered && `${reviewCount} of `}{totalCount} {pluralize(totalCount, "review")}
+                        {isFiltered && `${reviewCount} of `}{totalCount} {pluralize(totalCount, memorial ? "comment" : "review")}
                         {filter.course && filter.stars === null && (
                             <span className={styles.average}>
                                 <span className={styles.srOnly}>, </span>
@@ -134,10 +140,10 @@ export default function ReviewSection(props: {
                     </span>
                 </h2>
 
-                {totalCount > 1 && <SortReviews onSort={refresh}/>}
+                {totalCount > 1 && !memorial && <SortReviews onSort={refresh}/>}
             </div>}
 
-            {totalCount >= MIN_REVIEWS_FOR_FILTERS && (
+            {totalCount >= MIN_REVIEWS_FOR_FILTERS && !memorial && (
                 <ReviewFilters filter={filter} onChange={changeFilter} courses={courses} starCounts={starCounts}/>
             )}
 
@@ -148,8 +154,8 @@ export default function ReviewSection(props: {
 
             {/* Older reviews may exist but aren't sent to the page, so this can't say "no reviews yet". */}
             {totalCount === 0 && <div className={styles.empty}>
-                <h3>No recent reviews</h3>
-                <p>Your review would help other students decide.</p>
+                <h3>No recent {memorial ? "comments" : "reviews"}</h3>
+                {!memorial && <p>Your review would help other students decide.</p>}
             </div>}
 
             {list.length > 0 && <div ref={listRef} className={styles.reviews}>

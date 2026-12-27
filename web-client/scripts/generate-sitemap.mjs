@@ -10,6 +10,7 @@ import {
     PROFESSOR_LOOKUP_TEXT,
     professorPageText,
 } from '../src/lib/page_metadata_text.ts';
+import {isMemorial, MEMORIAL_PROFESSOR_EMAILS} from '../src/lib/memorial_professors.ts';
 
 export const UNIVERSITIES = [
     'United Arab Emirates University',
@@ -24,8 +25,6 @@ const DEFAULT_OUTPUT = fileURLToPath(new URL('../dist/sitemap.xml', import.meta.
 const DEFAULT_TEMPLATE = fileURLToPath(new URL('../dist/index.html', import.meta.url));
 const DEFAULT_PAGES_DIR = fileURLToPath(new URL('../dist/pages', import.meta.url));
 const PRODUCTION_ENV = fileURLToPath(new URL('../.env.production', import.meta.url));
-// This route displays a restriction notice rather than a public professor profile.
-const RESTRICTED_PROFESSORS = new Set(['jawadh@uaeu.ac.ae']);
 // App routes other than professor and course pages (see src/router/default.tsx). They get
 // a plain copy of index.html so they keep answering 200 once unknown URLs answer 404.
 export const APP_ROUTES = ['login', 'notifications', 'schedule', 'privacy', 'terms-of-service'];
@@ -72,7 +71,7 @@ export function buildSitemap(professors, courses, {plannerOpen = false} = {}) {
         urls.add(SITE_ORIGIN + PLANNER_TEXT.canonicalPath);
     }
     for (const {email} of professors) {
-        if (!RESTRICTED_PROFESSORS.has(email.toLowerCase())) {
+        if (!isMemorial(email)) {
             urls.add(`${SITE_ORIGIN}/professor/${encodeSegment(email)}`);
         }
     }
@@ -152,12 +151,12 @@ export function buildPages(template, professors, courses, {plannerOpen = false} 
             skipped++;
             continue;
         }
-        add(`professor/${professor.email}`, RESTRICTED_PROFESSORS.has(professor.email.toLowerCase())
+        add(`professor/${professor.email}`, isMemorial(professor.email)
             ? template
             : applyPageText(template, professorPageText({...professor, name, university})));
     }
-    for (const restricted of RESTRICTED_PROFESSORS) {
-        add(`professor/${restricted}`, template);
+    for (const memorial of MEMORIAL_PROFESSOR_EMAILS) {
+        add(`professor/${memorial}`, template);
     }
 
     for (const course of courses) {

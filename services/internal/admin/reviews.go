@@ -495,6 +495,31 @@ func (s *Server) ReopenReview() http.Handler {
 	})
 }
 
+func (s *Server) PinReview() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reviewID, ok := parsePathID(w, r, "reviewID")
+		if !ok {
+			return
+		}
+		var request v1.AdminReviewPinRequest
+		code, err := jsonutil.Unmarshal(w, r, &request)
+		if err != nil {
+			jsonutil.MarshalResponse(w, code, v1.ErrorResponse{Error: code, Message: err.Error()})
+			return
+		}
+		review, err := s.db.PinReview(r.Context(), reviewID, *request.Pinned, s.actorUserID(r.Context()))
+		if errors.Is(err, admindb.ErrNotPublic) {
+			writeError(w, http.StatusConflict, "only a public review can be pinned")
+			return
+		}
+		if err != nil {
+			s.writeDecisionError(w, r, err, "failed to pin the review")
+			return
+		}
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminDecisionResponse{Success: true, Review: *review, Action: "edit"})
+	})
+}
+
 func (s *Server) SetAttachmentVisibility() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()

@@ -16,7 +16,7 @@ const professors = [
     {email: 'z@example.edu', name: 'Z'},
     {email: 'o\'neil+math&science@example.edu', name: 'O\'Neil'},
     {email: 'z@example.edu', name: 'Z duplicate'},
-    {email: 'jawadh@uaeu.ac.ae', name: 'Restricted'},
+    {email: 'jawadh@uaeu.ac.ae', name: 'Memorial'},
 ];
 const courses = [{tag: 'CS/101 & "Intro"'}, {tag: 'CS/101 & "Intro"'}, {tag: 'ARAB \u0623'}];
 
@@ -179,7 +179,7 @@ const pageProfessors = [
     {email: 'b.prof@uaeu.ac.ae', name: 'Duplicate', university: 'Zayed University'},
     {email: 'o\'neil+x@example.edu', name: 'Unsafe Key', university: 'Khalifa University'},
     {email: 'blank@uaeu.ac.ae', name: '  ', university: 'United Arab Emirates University'},
-    {email: 'jawadh@uaeu.ac.ae', name: 'Restricted', university: 'United Arab Emirates University'},
+    {email: 'jawadh@uaeu.ac.ae', name: 'Memorial', university: 'United Arab Emirates University'},
 ];
 const pageCourses = [
     {tag: 'MATH105', name: 'Calculus I'},
@@ -219,7 +219,7 @@ test('buildPages writes one page per safe professor and course, plus every app r
     });
     assert.deepEqual(head(byPath.get('routes/professor')).canonicals, ['https://spaceread.net/professor']);
     assert.deepEqual(head(byPath.get('routes/course')).canonicals, ['https://spaceread.net/course']);
-    // The restricted profile and other app routes keep the generic page and its noindex handling in the app.
+    // The memorial page and other app routes keep the generic page and its noindex handling in the app.
     assert.equal(byPath.get('professor/jawadh@uaeu.ac.ae'), template);
     for (const route of APP_ROUTES) {
         assert.equal(byPath.get(`routes/${route}`), template);

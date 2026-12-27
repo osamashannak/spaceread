@@ -95,13 +95,13 @@ async function pagesFixture(t, serve) {
   await mkdir(join(pages, 'course'), { recursive: true });
   const files = {
     '/professor': '<!doctype html><title>Directory</title><link rel="canonical" href="https://spaceread.net/professor">',
-    // The restricted profile is a plain copy of index.html, so it is not used as a sample.
-    restricted: '<!doctype html><title>Generic</title>',
+    // The memorial page is a plain copy of index.html, so it is not used as a sample.
+    memorial: '<!doctype html><title>Generic</title>',
     '/professor/b%40uaeu.ac.ae': '<!doctype html><title>B</title><link rel="canonical" href="x">',
     '/course/MATH105': '<!doctype html><title>Math</title><link rel="canonical" href="y">',
   };
   await writeFile(join(pages, 'routes', 'professor'), files['/professor']);
-  await writeFile(join(pages, 'professor', 'a@uaeu.ac.ae'), files.restricted);
+  await writeFile(join(pages, 'professor', 'a@uaeu.ac.ae'), files.memorial);
   await writeFile(join(pages, 'professor', 'b@uaeu.ac.ae'), files['/professor/b%40uaeu.ac.ae']);
   await writeFile(join(pages, 'course', 'MATH105'), files['/course/MATH105']);
   const requested = [];

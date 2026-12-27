@@ -74,6 +74,7 @@ type Review struct {
 	Self          bool              `json:"self"`
 	Rated         *string           `json:"rated,omitempty"`
 	UaeuOrigin    bool              `json:"uaeu_origin"`
+	Pinned        bool              `json:"pinned,omitempty"`
 }
 
 type ReviewAttachment struct {

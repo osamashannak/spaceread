@@ -10,7 +10,6 @@ import Layout from "../layouts/layout.tsx";
 import Notifications from "../pages/notifications.tsx";
 import PageNotFound from "../pages/page_not_found.tsx";
 import {ErrorPage} from "../pages/error_page.tsx";
-import RestrictedProfessor from "../pages/restricted_professor.tsx";
 import PlannerPage, {PlannerOpening} from "../components/planner_page.tsx";
 import {openPlanner} from "../lib/planner_page.ts";
 import {PLANNER_OPEN} from "../lib/features.ts";
@@ -38,11 +37,6 @@ const Router = createBrowserRouter([
             {
                 path: "professor",
                 element: <ProfessorLookup/>
-            },
-            {
-                path: "professor/jawadh@uaeu.ac.ae",
-                errorElement: <ErrorPage/>,
-                element: <RestrictedProfessor/>,
             },
             {
                 path: "professor/:email",

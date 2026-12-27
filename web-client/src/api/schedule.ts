@@ -1,7 +1,7 @@
 import type {DegreeCatalog} from "../typed/degree.ts";
 import {CURRENT_CATALOG} from "../lib/schedule/catalogs.ts";
 import type {ScheduleCatalogAPI, ScheduleSectionAPI} from "../typed/schedule.ts";
-import {RESTRICTED_PROFESSOR_EMAILS} from "../lib/restricted_professors.ts";
+import {isMemorial} from "../lib/memorial_professors.ts";
 
 const HOST = import.meta.env.VITE_COURSE_ENDPOINT;
 // Seats change during registration, so sections are fetched again after this.
@@ -54,7 +54,7 @@ export const getScheduleSections = async (term: string, courses: string[]): Prom
         if (!response) {
             return undefined;
         }
-        const byCrn = new Map(response.sections.map((section) => [section.crn, hideRestrictedScores(section)]));
+        const byCrn = new Map(response.sections.map((section) => [section.crn, hideMemorialScores(section)]));
         for (const course of missing) {
             const own = Array.from(byCrn.values()).filter((section) => section.course_tag === course);
             const linked = own.flatMap((section) => (section.links ?? []).flat()).flatMap((crn) => byCrn.get(crn) ?? []);
@@ -92,11 +92,11 @@ export const getDegreeCatalog = async (year = CURRENT_CATALOG): Promise<DegreeCa
     }
 }
 
-function hideRestrictedScores(section: ScheduleSectionAPI): ScheduleSectionAPI {
+function hideMemorialScores(section: ScheduleSectionAPI): ScheduleSectionAPI {
     return {
         ...section,
         instructors: section.instructors.map((instructor) =>
-            instructor.professor_email && RESTRICTED_PROFESSOR_EMAILS.includes(instructor.professor_email.toLowerCase())
+            instructor.professor_email && isMemorial(instructor.professor_email)
                 ? {...instructor, score: null, review_count: 0}
                 : instructor),
     };

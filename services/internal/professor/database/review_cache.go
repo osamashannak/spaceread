@@ -51,13 +51,15 @@ const reviewColumns = `
 		ra.mime_type AS attachment_mime_type,
 		r.session_id,
 		r.user_id,
-		r.gif
+		r.gif,
+		COALESCE(r.id = (SELECT pinned_review_id FROM professor.professor WHERE email = $1), false) AS pinned
 	FROM professor.review r
 	LEFT JOIN course.course c ON c.tag = r.course_taken
 	LEFT JOIN professor.review_attachment ra ON r.attachment = ra.id AND ra.visible
 	WHERE r.professor_email = $1
 	  AND r.deleted_at IS NULL
-	  AND r.created_at >= NOW() - INTERVAL '2 years'`
+	  AND (r.created_at >= NOW() - INTERVAL '2 years'
+	       OR r.id = (SELECT pinned_review_id FROM professor.professor WHERE email = $1))`
 
 const visibleReviewsSQL = reviewColumns + `
 	  AND r.visible`
@@ -211,7 +213,8 @@ func buildReviews(
 
 	reviews := make([]v1.Review, 0, len(rows))
 	sessionIDs := make([]int64, 0, len(rows))
-	scoreSum := 0.0
+	scoreSum, scored := 0.0, 0
+	oldest := time.Now().AddDate(-2, 0, 0)
 	reviewed := false
 
 	for _, row := range rows {
@@ -237,7 +240,11 @@ func buildReviews(
 			}
 		}
 
-		scoreSum += float64(rev.Score)
+		// A pinned review stays on the page after two years, but no longer counts.
+		if !rev.Pinned || rev.CreatedAt.After(oldest) {
+			scoreSum += float64(rev.Score)
+			scored++
+		}
 		reviews = append(reviews, rev)
 
 		if row.sessionID != nil {
@@ -246,8 +253,8 @@ func buildReviews(
 	}
 
 	averageScore := 0.0
-	if len(reviews) > 0 {
-		averageScore = scoreSum / float64(len(reviews))
+	if scored > 0 {
+		averageScore = scoreSum / float64(scored)
 	}
 
 	return reviews, averageScore, sessionIDs, reviewed
@@ -362,6 +369,7 @@ func scanCachedReview(rows pgx.Rows, prefix ...any) (cachedReview, error) {
 		&row.sessionID,
 		&row.userID,
 		&row.review.Gif,
+		&row.review.Pinned,
 	)
 
 	if err := rows.Scan(dest...); err != nil {

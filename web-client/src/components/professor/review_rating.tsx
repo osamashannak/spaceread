@@ -3,7 +3,7 @@ import styles from "../../styles/components/global/rating.module.scss";
 import {addRating, removeRating} from "../../api/professor.ts";
 import {collectReviewClientFingerprint} from "../../lib/browser_fingerprint.ts";
 
-export default function ReviewRating(props: { id: string, likes: number, dislikes: number, self: string | null, restricted?: boolean }) {
+export default function ReviewRating(props: { id: string, likes: number, dislikes: number, self: string | null, likesOnly?: boolean }) {
 
     const [liked, setLiked] = useState<boolean | null>(props.self === "like" ? true : props.self === "dislike" ? false : null);
 
@@ -145,7 +145,7 @@ export default function ReviewRating(props: { id: string, likes: number, dislike
                 {likeCount > 0 &&
                     <span className={styles.ratingCount} {...hoverShowBg(`bg-like-${props.id}`)} onClick={onLikeClick} {...likeRatingClick(props.id)}>{likeCount}</span>}
             </div>
-            {!props.restricted && <div className={styles.dislike} title={"Dislike"}>
+            {!props.likesOnly && <div className={styles.dislike} title={"Dislike"}>
                 <button type="button" aria-label="Dislike" aria-pressed={liked === false}
                      id={`dislike-button-${props.id}`} onClick={onDislikeClick} {...dislikeRatingClick(props.id)}
                      className={styles.buttonWrapper}>

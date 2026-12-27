@@ -29,7 +29,7 @@ import {useToast} from "../provider/toast.tsx";
 import {trackGifEvent} from "../../lib/klipy.ts";
 import {MAX_REVIEW_LENGTH, reviewLength} from "../../lib/review_length.ts";
 
-export default function RestrictedReviewForm(props: { professorEmail: string; canReview: boolean }) {
+export default function MemorialForm(props: { professorEmail: string; canReview: boolean }) {
     const [details, setDetails] = useState<ReviewFormDraft>({
         score: 5,
         comment: "",
@@ -260,7 +260,8 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
             <ReviewSubmitProgress active={submitting === true} label={submitProgressLabel}/>
 
             <section
-                className={styles.reviewForm}
+                className={`${styles.reviewForm} ${styles.starReviewForm}`}
+                aria-busy={submitting}
                 onClick={event => {
                     event.preventDefault();
                 }}
@@ -288,6 +289,7 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
                                         <ContentEditable
                                             style={{outline: "none"}}
                                             role={"textbox"}
+                                            ariaLabel="Comment"
                                             spellCheck={"true"}
                                             className={styles.postContent}
                                         />
@@ -327,15 +329,16 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
 
 
                 <div className={styles.submitButtonWrapper}>
-                    <div
-                        title={"Post"}
-                        className={
+                    <button
+                        type="button"
+                        className={`${styles.formSubmitText} ${
                             submitting
                                 ? styles.veryDisabledFormSubmit
                                 : formFilled()
                                     ? styles.enabledFormSubmit
                                     : styles.disabledFormSubmit
-                        }
+                        }`}
+                        disabled={submitting || !formFilled()}
                         onClick={async event => {
                             event.stopPropagation();
                             if (submitting || !props.canReview) return;
@@ -343,31 +346,16 @@ export default function RestrictedReviewForm(props: { professorEmail: string; ca
                                 showToastError(`Please keep it to ${MAX_REVIEW_LENGTH} characters.`);
                                 return;
                             }
-                            if (!formFilled()) {
-                                const invalidFields = Array.from(document.querySelectorAll("input:invalid"));
-                                const score = invalidFields.find(field => field.id === "score-field");
-
-                                if (score) {
-                                    // @ts-expect-error types are not up-to-date
-                                    score.reportValidity();
-                                    return;
-                                }
-
-                                if (invalidFields.length > 1) {
-                                    // @ts-expect-error types are not up-to-date
-                                    invalidFields[0].reportValidity();
-                                }
-
-                                return;
-                            }
                             await handleSubmit();
                         }}
                     >
                         <span>Post</span>
-                    </div>
+                    </button>
                 </div>
 
                 <div className={styles.disclaimer} onClick={e => e.stopPropagation()}>
+                    By posting, you agree to our <a href={"/terms-of-service"} target={"_blank"}>Terms of Service</a> and <a href={"/privacy"} target={"_blank"}>Privacy Policy</a>.
+                    <br/>
                     This site is protected by reCAPTCHA and the Google{" "}
                     <a href="https://policies.google.com/privacy" target={"_blank"}>
                         Privacy Policy

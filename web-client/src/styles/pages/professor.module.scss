@@ -79,39 +79,6 @@
   }
 }
 
-.profInfoHead {
-  padding: 14px 16px 16px;
-  margin: auto;
-  width: 100%;
-  border-bottom: 1px solid var(--color-border);
-  backdrop-filter: blur(12px);
-  background-color: var(--color-bg-translucent);
-
-  @media (max-width: 815px) {
-    max-width: 100%;
-  }
-}
-
-.infoRight {
-  width: 100%;
-  font-size: 0.85rem;
-  line-height: 1.5rem;
-
-  .collegeName {
-    font-size: 1rem;
-  }
-
-  .universityName {
-    font-weight: 600;
-    color: var(--color-text-muted);
-    font-size: 12px;
-
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
 .professorHead {
   padding: 20px 20px 0;
 
@@ -169,28 +136,6 @@
 }
 
 
-.sortButtonWrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  // The sort button's height, so the count keeps its spacing when there is nothing to sort.
-  min-height: 48px;
-  padding-right: 16px;
-  padding-left: 16px;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.commentsCount {
-  font-weight: 500;
-}
-
-.score {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
-}
-
 .sortByMenu {
   position: relative;
   opacity: 1;
@@ -242,18 +187,6 @@
   }
 
 }
-
-.commentsSection {
-  margin: 1rem auto auto;
-  width: 100%;
-  max-width: 600px;
-  min-height: 500px;
-
-  @media (max-width: 815px) {
-    max-width: 100%;
-  }
-}
-
 
 .professorNotFound {
   height: calc(100vh - 10rem);

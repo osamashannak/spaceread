@@ -1214,6 +1214,73 @@ func (db *AdminDB) DeleteAttachments(ctx context.Context, attachmentIDs []int64,
 	return result, nil
 }
 
+// ErrNotPublic means a hidden or deleted review can't be pinned.
+var ErrNotPublic = errors.New("the review isn't public")
+
+// PinReview shows a review first on its professor's page, in place of the one pinned before, or stops doing so.
+func (db *AdminDB) PinReview(ctx context.Context, reviewID int64, pinned bool, actorUserID *int64) (*v1.AdminReview, error) {
+	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		var public bool
+		var before *int64
+		err := tx.QueryRow(ctx, `
+			SELECT r.visible AND r.deleted_at IS NULL, p.pinned_review_id
+			FROM professor.review r
+			JOIN professor.professor p ON p.email = r.professor_email
+			WHERE r.id = $1
+			FOR UPDATE`, reviewID).Scan(&public, &before)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if pinned && !public {
+			return ErrNotPublic
+		}
+		if pinned == (before != nil && *before == reviewID) {
+			return nil
+		}
+
+		var after *int64
+		note := "Unpinned."
+		if pinned {
+			after, note = &reviewID, "Pinned to the top of the page."
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE professor.professor p
+			SET pinned_review_id = $2
+			FROM professor.review r
+			WHERE r.id = $1 AND p.email = r.professor_email`, reviewID, after); err != nil {
+			return err
+		}
+		previousState, err := json.Marshal(map[string]*int64{"pinned_review_id": before})
+		if err != nil {
+			return err
+		}
+		nextState, err := json.Marshal(map[string]*int64{"pinned_review_id": after})
+		if err != nil {
+			return err
+		}
+		return insertActionLog(ctx, tx, actionLogInput{
+			ActorUserID:   actorUserID,
+			TargetType:    "professor_review",
+			TargetID:      strconv.FormatInt(reviewID, 10),
+			Action:        "edit",
+			Note:          &note,
+			PreviousState: previousState,
+			NextState:     nextState,
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	review, err := db.GetReview(ctx, reviewID)
+	if err == nil && review == nil {
+		err = ErrNotFound
+	}
+	return review, err
+}
+
 func (db *AdminDB) SaveReviewNote(ctx context.Context, decision ReviewNoteDecision) (*DecisionResult, error) {
 	tx, err := db.db.Pool.Begin(ctx)
 	if err != nil {
@@ -1566,6 +1633,7 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			r.creep_fingerprint,
 			r.moderation_reason_code,
 			r.moderation_note,
+			COALESCE(p.pinned_review_id = r.id, false),
 			a.id,
 			a.mime_type,
 			a.size,
@@ -1645,6 +1713,7 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			&review.CreepFingerprint,
 			&review.ModerationReasonCode,
 			&review.ModerationNote,
+			&review.Pinned,
 			&attachmentID,
 			&attachmentMimeType,
 			&attachmentSize,

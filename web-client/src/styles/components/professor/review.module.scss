@@ -15,31 +15,6 @@
 }
 
 
-.reviewWrapper {
-  &:last-of-type {
-    margin-bottom: 40px;
-  }
-
-  @media (max-width: 768px) {
-    &:last-of-type {
-      // Mobile end spacing belongs to the page so empty and related-review states match.
-      margin-bottom: 0;
-    }
-  }
-}
-
-.noComments {
-  border-top: solid 1px var(--color-border);
-  color: var(--color-text-muted);
-  padding-top: 12px;
-
-  span {
-    display: block;
-    margin: 0 auto;
-    width: fit-content;
-  }
-}
-
 @keyframes fadeIn {
   0% {
     opacity: 0;
@@ -336,33 +311,6 @@
   border-radius: 12px;
   max-width: 112px;
   width: 112px;
-}
-
-.translateText {
-  @include button.reset;
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  margin-top: 8px;
-  color: var(--color-link);
-  user-select: none;
-  -webkit-user-select: none;
-  width: fit-content;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-}
-
-.reviewFooter {
-  display: flex;
-  align-items: center;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  // Leaves room for the 8px round highlight that surrounds each icon.
-  padding: 8px 0;
-
 }
 
 .star {
