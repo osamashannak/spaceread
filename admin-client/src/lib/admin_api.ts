@@ -106,6 +106,8 @@ export type AdminReviewFilters = {
     needs_attention: boolean;
     deleted?: "exclude" | "only";
     visible?: "any" | "visible" | "hidden";
+    /** Adds the reviews published while the safety check was failing to the visible or hidden ones. */
+    include_unchecked?: boolean;
     reviewed?: "any" | "reviewed" | "not_reviewed";
     media?: "any" | "with_media";
     open_reports?: "any" | "has";
@@ -226,6 +228,8 @@ export type AdminReview = AdminSender & {
     gif?: string;
     visible: boolean;
     reviewed: boolean;
+    /** Published while the safety check was failing. */
+    unchecked: boolean;
     reviewed_at?: string;
     reviewer_user_id?: string;
     deleted_at?: string;

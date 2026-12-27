@@ -39,6 +39,7 @@ type Review struct {
 	DeletedAt            *time.Time
 	Visible              bool
 	Reviewed             bool
+	Unchecked            bool
 	LikeCount            int
 	DislikeCount         int
 	Language             string

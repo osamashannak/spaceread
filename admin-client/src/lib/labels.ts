@@ -3,15 +3,21 @@ import type {AdminCourseFileScanStatus, AdminCourseFileSummary, AdminReview} fro
 export type Tone = "default" | "success" | "warning" | "danger" | "info" | "outline";
 export type Status = { label: string; tone: Tone };
 
-type ReviewState = Pick<AdminReview, "visible" | "reviewed" | "deleted_at">;
+type ReviewState = Pick<AdminReview, "visible" | "reviewed" | "deleted_at"> & Partial<Pick<AdminReview, "unchecked">>;
 
 /** A review the filter hid when it was posted, that no admin has looked at. */
 export function isHeld(review: ReviewState) {
     return !review.visible && !review.reviewed && !review.deleted_at;
 }
 
+/** A public review that the filter could not check when it was posted, and no admin has looked at. */
+export function isUnchecked(review: ReviewState) {
+    return review.visible && Boolean(review.unchecked) && !review.reviewed && !review.deleted_at;
+}
+
 export function reviewStatus(review: ReviewState): Status {
     if (review.deleted_at) return {label: "Deleted by the student", tone: "default"};
+    if (isUnchecked(review)) return {label: "Public, not checked", tone: "warning"};
     if (review.visible) return {label: "Public", tone: "success"};
     return isHeld(review) ? {label: "Held by the filter", tone: "warning"} : {label: "Hidden", tone: "danger"};
 }
