@@ -2,7 +2,7 @@ import {ChangeEvent, DragEvent, FormEvent, useRef, useState} from "react";
 import styles from "../../styles/components/course/file_upload.module.scss";
 import FilePreview from "./file_preview.tsx";
 import {uploadFile} from "../../api/course.ts";
-import {useToast} from "../provider/toast.tsx";
+import {useToast} from "../../context/toast.ts";
 
 type UploadStatus = "ready" | "uploading" | "uploaded" | "failed";
 
@@ -191,8 +191,7 @@ export default function FileUpload(props: { courseTag: string }) {
 
         addFiles(Array.from(event.target.files));
 
-        // @ts-ignore
-        event.target.value = null;
+        event.target.value = "";
     }
 
     const onDragOver = (event: DragEvent<HTMLLabelElement>) => {

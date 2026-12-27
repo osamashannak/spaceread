@@ -1,4 +1,4 @@
-import {createContext} from "react";
+import {createContext, useContext} from "react";
 
 export type ToastType = "success" | "error" | "info";
 
@@ -16,3 +16,9 @@ type ToastContextProps = {
 };
 
 export const ToastContext = createContext<ToastContextProps | undefined>(undefined);
+
+export function useToast() {
+    const ctx = useContext(ToastContext);
+    if (!ctx) throw new Error("useToast must be used within ToastProvider");
+    return ctx;
+}

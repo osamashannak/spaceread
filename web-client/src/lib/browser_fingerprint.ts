@@ -149,11 +149,10 @@ function runCreepRuntimeFrame(): Promise<CreepRuntimeResult> {
         iframe.style.pointerEvents = "none";
 
         let settled = false;
-        let timeoutId: number | undefined;
         let frameWindow: Window | null = null;
 
         const cleanup = () => {
-            if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+            window.clearTimeout(timeoutId);
             window.removeEventListener("message", handleMessage);
             iframe.remove();
         };
@@ -196,7 +195,7 @@ function runCreepRuntimeFrame(): Promise<CreepRuntimeResult> {
         };
 
         window.addEventListener("message", handleMessage);
-        timeoutId = window.setTimeout(() => {
+        const timeoutId = window.setTimeout(() => {
             finish(() => reject(new Error("creep runtime timed out")));
         }, CREEP_RUNTIME_TIMEOUT_MS);
 

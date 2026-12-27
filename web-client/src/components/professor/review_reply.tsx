@@ -1,6 +1,6 @@
 import styles from "../../styles/components/professor/review.module.scss";
 import dayjs from "dayjs";
-import {formatRelativeTime} from "../../utils.tsx";
+import {formatRelativeTime} from "../../utils.ts";
 import {parseText} from "../../lib/emoji.ts";
 import {ReviewReplyAPI} from "../../typed/professor.ts";
 import {useEffect, useRef, useState} from "react";
@@ -9,7 +9,7 @@ import ReviewGif from "./review_gif.tsx";
 import {deleteReply} from "../../api/professor.ts";
 import {useDispatch} from "react-redux";
 import {removeReply} from "../../redux/slice/professor_slice.ts";
-import {useReply} from "../provider/reply.tsx";
+import {useReply} from "../../context/reply.ts";
 import ReplyComposeModal from "../modal/reply_compose_modal.tsx";
 
 

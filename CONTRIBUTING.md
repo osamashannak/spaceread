@@ -65,14 +65,14 @@ If any of this doesn't work for you, please open an issue.
 
 ## Check your change
 
-GitHub builds and tests both sites on your pull request, and runs the Go tests if you changed something in `services/`. It doesn't run lint, so please run that yourself. Running the rest first saves you from waiting for GitHub.
+GitHub builds and tests both sites on your pull request, runs lint on the public site, and runs the Go tests if you changed something in `services/`. Running these yourself first saves you from waiting for GitHub.
 
 **Public site**, in `web-client/`:
 
 | Command | What it does |
 |---|---|
 | `npm run build` | Checks types and builds the site |
-| `npm run lint` | Finds common mistakes. It already lists some older problems, so just don't add new ones. |
+| `npm run lint` | Finds common mistakes. Your pull request needs it to pass. |
 | `npm run test:planner` | Tests the schedule planner |
 | `npm run test:emojis` | Tests the emojis and the review length |
 | `npm run test:discovery` | Tests the pages and sitemap made for search engines |

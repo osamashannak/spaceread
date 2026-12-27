@@ -1,4 +1,4 @@
-import {createContext, Dispatch, SetStateAction} from "react";
+import {createContext, Dispatch, SetStateAction, useContext} from "react";
 import {ReviewReplyAPI} from "../typed/professor.ts";
 
 interface ReplyCContextProps {
@@ -11,3 +11,7 @@ export const ReplyContext = createContext<ReplyCContextProps>({
     setReplies(): void {
     }
 });
+
+export function useReply() {
+    return useContext(ReplyContext);
+}

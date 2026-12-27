@@ -1,7 +1,7 @@
 import {useEffect, useId, useRef, useState} from "react";
 import {getDownloadLink, getPreviewLink} from "../../api/course.ts";
 import {CourseFileAPI} from "../../typed/course.ts";
-import {formatBytes} from "../../utils.tsx";
+import {formatBytes} from "../../utils.ts";
 import styles from "../../styles/components/course/pdf_preview.module.scss";
 import PreviewLoading from "./preview_loading.tsx";
 import {supportsDialog, usePreviewDialog} from "../../lib/preview_dialog.ts";

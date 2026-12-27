@@ -1,4 +1,4 @@
-import {type CSSProperties, useEffect, useRef, useState} from "react";
+import {type CSSProperties, useCallback, useEffect, useRef, useState} from "react";
 import type {GifPreview} from "../typed/professor.ts";
 import {
     fetchTrendingKlipyGifs,
@@ -27,41 +27,7 @@ export default function KlipyGifPicker(props: {
         "--picker-width": typeof props.width === "number" ? `${props.width}px` : props.width,
     } as CSSProperties;
 
-    useEffect(() => {
-        scrollResultsToTop();
-
-        if (!klipyApiConfigured()) {
-            setItems([]);
-            setError("GIF search is unavailable.");
-            return;
-        }
-
-        const controller = new AbortController();
-        const timeout = window.setTimeout(() => {
-            void loadPage(undefined, false, controller.signal);
-        }, query.trim() ? 250 : 0);
-
-        return () => {
-            window.clearTimeout(timeout);
-            controller.abort();
-        };
-    }, [query]);
-
-    useEffect(() => {
-        items.forEach(gif => {
-            if (gif.kind !== "gif" || !gif.id || trackedLoads.current.has(gif.id)) return;
-            trackedLoads.current.add(gif.id);
-            trackGifEvent(gif, "onload");
-        });
-    }, [items]);
-
-    function scrollResultsToTop() {
-        if (!bodyRef.current) return;
-
-        bodyRef.current.scrollTop = 0;
-    }
-
-    async function loadPage(cursor: string | undefined, append: boolean, signal?: AbortSignal) {
+    const loadPage = useCallback(async (cursor: string | undefined, append: boolean, signal?: AbortSignal) => {
         setLoading(true);
         setError(null);
 
@@ -88,6 +54,40 @@ export default function KlipyGifPicker(props: {
                 setLoading(false);
             }
         }
+    }, [query]);
+
+    useEffect(() => {
+        scrollResultsToTop();
+
+        if (!klipyApiConfigured()) {
+            setItems([]);
+            setError("GIF search is unavailable.");
+            return;
+        }
+
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => {
+            void loadPage(undefined, false, controller.signal);
+        }, query.trim() ? 250 : 0);
+
+        return () => {
+            window.clearTimeout(timeout);
+            controller.abort();
+        };
+    }, [query, loadPage]);
+
+    useEffect(() => {
+        items.forEach(gif => {
+            if (gif.kind !== "gif" || !gif.id || trackedLoads.current.has(gif.id)) return;
+            trackedLoads.current.add(gif.id);
+            trackGifEvent(gif, "onload");
+        });
+    }, [items]);
+
+    function scrollResultsToTop() {
+        if (!bodyRef.current) return;
+
+        bodyRef.current.scrollTop = 0;
     }
 
     function getAdSlotWidth() {

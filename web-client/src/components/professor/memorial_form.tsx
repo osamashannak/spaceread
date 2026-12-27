@@ -22,10 +22,11 @@ import EmojiSelector from "../lexical_editor/emoji_selector.tsx";
 import ReviewAttachment from "./review_attachment.tsx";
 import ReviewSubmittedNotice from "./review_submitted_notice.tsx";
 import ReviewSubmitProgress from "./review_submit_progress.tsx";
-import {useModal} from "../provider/modal.tsx";
-import FlaggedModal, {preloadFlaggedModalImage} from "../modal/flagged_modal.tsx";
+import {useModal} from "../../context/modal.ts";
+import FlaggedModal from "../modal/flagged_modal.tsx";
+import {preloadFlaggedModalImage} from "../../lib/flagged_modal_image.ts";
 import {runWithRecaptchaRetry} from "../../lib/recaptcha.ts";
-import {useToast} from "../provider/toast.tsx";
+import {useToast} from "../../context/toast.ts";
 import {trackGifEvent} from "../../lib/klipy.ts";
 import {MAX_REVIEW_LENGTH, reviewLength} from "../../lib/review_length.ts";
 
@@ -99,7 +100,7 @@ export default function MemorialForm(props: { professorEmail: string; canReview:
                     return undefined;
                 });
         }
-    }, [details.attachment?.src, showAttachmentUploadError])
+    }, [details.attachment, showAttachmentUploadError])
 
     function formFilled() {
         return (

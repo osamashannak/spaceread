@@ -10,7 +10,7 @@ import {isMemorial} from "../lib/memorial_professors.ts";
 import {fileItems, popularFiles, popularProfessors, professorItems, type List} from "../lib/popular_lists.tsx";
 import {universities} from "../lib/universities.ts";
 import {useAppSelector} from "../redux/hooks.ts";
-import {pluralize} from "../utils.tsx";
+import {pluralize} from "../utils.ts";
 
 const UAEU = universities[0].name;
 const LONG = 5;

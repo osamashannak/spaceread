@@ -1,5 +1,5 @@
 import styles from "../../styles/components/course/file_upload.module.scss";
-import {formatBytes, getIconFromMIME} from "../../utils.tsx";
+import {formatBytes, getIconFromMIME} from "../../utils.ts";
 
 export default function FilePreview(props: {
     id: string,

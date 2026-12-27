@@ -31,7 +31,9 @@ export default function ReviewAttachment(props: {
         }));
         try {
             URL.revokeObjectURL(media.url);
-        } catch {}
+        } catch {
+            // The preview is already gone from the page, so there is nothing left to do.
+        }
     };
 
     const key = media.kind === "attachment" ? media.id : `gif:${media.url}`;

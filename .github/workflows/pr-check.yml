@@ -33,6 +33,12 @@ jobs:
         run: npm ci --no-audit --no-fund
         working-directory: '${{ matrix.client }}'
 
+      # The admin site has no lint setup.
+      - name: 'Lint'
+        if: matrix.client == 'web-client'
+        run: npm run lint
+        working-directory: web-client
+
       - name: 'Build Vite app (Dry Run)'
         run: npm run build
         working-directory: '${{ matrix.client }}'

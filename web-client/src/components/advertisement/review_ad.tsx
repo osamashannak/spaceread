@@ -1,6 +1,6 @@
 import reviewStyles from "../../styles/components/professor/review.module.scss";
 import {useState} from "react";
-import {useModal} from "../provider/modal.tsx";
+import {useModal} from "../../context/modal.ts";
 import AdvertisementModal from "../modal/advertisement_modal.tsx";
 
 interface ReviewAdProps {

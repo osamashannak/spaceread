@@ -1,6 +1,6 @@
 import styles from "../../styles/components/global/modal.module.scss";
 import {useState} from "react";
-import {useToast} from "../provider/toast.tsx";
+import {useToast} from "../../context/toast.ts";
 import Dropdown from "../dropdown.tsx";
 
 type ReportModalProps = {

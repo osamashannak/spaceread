@@ -2,7 +2,7 @@ import styles from "../../styles/components/professor/review.module.scss";
 import {useEffect, useRef, useState} from "react";
 import sortStyles from "../../styles/pages/professor.module.scss";
 import {ReviewAPI} from "../../typed/professor.ts";
-import {useModal} from "../provider/modal.tsx";
+import {useModal} from "../../context/modal.ts";
 import ReviewDeletionModal from "../modal/review_deletion_modal.tsx";
 import ReportReviewModal from "../modal/report_review_modal.tsx";
 

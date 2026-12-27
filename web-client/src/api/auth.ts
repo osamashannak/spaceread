@@ -16,7 +16,7 @@ export async function sendLoginRequest(id: string, password: string) {
             },
             credentials: "include"
         })
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -35,7 +35,7 @@ export async function sendSignUpRequest(id: string, email: string, password: str
             },
             credentials: "include"
         })
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -54,7 +54,7 @@ export async function sendGoogleLogin(credential: string) {
             },
             credentials: "include"
         })
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -73,7 +73,7 @@ export async function sendGoogleSignup(credential: string, username: string) {
             },
             credentials: "include"
         })
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -87,7 +87,7 @@ export async function getAccountSettings() {
         response = await fetch(HOST + "/gate/account/settings", {
             credentials: "include"
         })
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -104,7 +104,7 @@ export async function logout() {
             headers: csrfHeader(),
             credentials: "include"
         })
-    } catch (error) {
+    } catch {
         return undefined;
     }
 

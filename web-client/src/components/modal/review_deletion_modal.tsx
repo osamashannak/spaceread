@@ -2,7 +2,7 @@ import {deleteReview} from "../../api/professor.ts";
 import {useDispatch} from "react-redux";
 import {removeReview} from "../../redux/slice/professor_slice.ts";
 import styles from "../../styles/components/global/modal.module.scss";
-import {useToast} from "../provider/toast.tsx";
+import {useToast} from "../../context/toast.ts";
 
 
 export default function ReviewDeletionModal({reviewId, onClose}: {

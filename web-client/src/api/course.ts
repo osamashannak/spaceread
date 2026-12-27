@@ -68,7 +68,7 @@ export const getCourse = async (id: string) => {
             return null;
         }
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 

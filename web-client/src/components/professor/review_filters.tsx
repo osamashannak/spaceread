@@ -1,7 +1,7 @@
 import {useMemo} from "react";
 import styles from "../../styles/components/professor/review_list.module.scss";
 import {type CourseChoice, type ReviewFilter, STAR_LEVELS} from "../../lib/review_filters.ts";
-import {pluralize} from "../../utils.tsx";
+import {pluralize} from "../../utils.ts";
 import Dropdown from "../dropdown.tsx";
 
 export default function ReviewFilters(props: {

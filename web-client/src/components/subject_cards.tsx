@@ -3,7 +3,7 @@ import Skeleton from "react-loading-skeleton";
 import {Link} from "react-router-dom";
 import styles from "../styles/components/subject_cards.module.scss";
 import {getSubjects, type Subject} from "../lib/subjects.ts";
-import {pluralize} from "../utils.tsx";
+import {pluralize} from "../utils.ts";
 import ChevronIcon from "./chevron_icon.tsx";
 import SubjectIcon from "./subject_icon.tsx";
 
