@@ -22,6 +22,15 @@ type GoogleSignupRequest struct {
 	Username   string `json:"username" required:"true"`
 }
 
+type ForgotPasswordRequest struct {
+	Email string `json:"email" required:"true"`
+}
+
+type ResetPasswordRequest struct {
+	Token    string `json:"token" required:"true"`
+	Password string `json:"password" required:"true"`
+}
+
 type AuthResponse struct {
 	Redirect string `json:"redirect,omitempty"`
 	Status   string `json:"status"`

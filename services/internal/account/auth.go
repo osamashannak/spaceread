@@ -596,10 +596,21 @@ func validateSignup(username, email, password string) error {
 	if err := validateUsername(username); err != nil {
 		return err
 	}
+	if err := validateEmail(email); err != nil {
+		return err
+	}
+	return validatePassword(password)
+}
+
+func validateEmail(email string) error {
 	parsedEmail, err := mail.ParseAddress(email)
 	if err != nil || parsedEmail.Address != email {
 		return fmt.Errorf("invalid email")
 	}
+	return nil
+}
+
+func validatePassword(password string) error {
 	if len(password) < minPasswordLength || len(password) > maxPasswordLength {
 		return fmt.Errorf("password must be between 8 and 256 characters long")
 	}

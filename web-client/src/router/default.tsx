@@ -9,6 +9,7 @@ import Login from "../pages/login.tsx";
 import Layout from "../layouts/layout.tsx";
 import Notifications from "../pages/notifications.tsx";
 import Uploads from "../pages/uploads.tsx";
+import ResetPassword from "../pages/reset_password.tsx";
 import PageNotFound from "../pages/page_not_found.tsx";
 import {ErrorPage} from "../pages/error_page.tsx";
 import PlannerPage, {PlannerOpening} from "../components/planner_page.tsx";
@@ -69,6 +70,10 @@ const Router = createBrowserRouter([
             {
                 path: "login",
                 element: <Login/>
+            },
+            {
+                path: "reset-password",
+                element: <ResetPassword/>
             },
             {
                 path: "*",

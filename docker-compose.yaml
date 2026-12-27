@@ -142,6 +142,9 @@ services:
     environment:
       <<: *api-environment
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-503811163032-7sb2rm7k4r4knulc0ig7ubp9jcjanaco.apps.googleusercontent.com}
+      SITE_URL: ${SITE_URL:-http://localhost:5173}
+      # Password reset links are written to this service's log.
+      EMAIL_BYPASS: ${EMAIL_BYPASS:-true}
     ports:
       - "${ACCOUNT_PORT:-8083}:8080"
     depends_on:

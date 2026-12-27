@@ -95,7 +95,8 @@ export default function LoginWithEmail({setDisplayScreen, onLoginComplete}: {
             </form>
 
             <div>
-                Forgot your password? Email <a href="mailto:contact@spaceread.net">contact@spaceread.net</a>.
+                {/* Not a router link: that page has to load on its own to be left out of the reports, see main.tsx. */}
+                <a href="/reset-password">Forgot your password?</a>
             </div>
         </CenterScreen>
     )

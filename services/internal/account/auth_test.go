@@ -25,6 +25,7 @@ type signInTest struct {
 	*testing.T
 	pool   *pgxpool.Pool
 	server *httptest.Server
+	mailer *testMailer
 	google googleProfile // who signs in at /test/google
 }
 
@@ -47,17 +48,18 @@ func newSignInTest(t *testing.T) *signInTest {
 
 	db := &database.DB{Pool: pool}
 	generator := snowflake.New(7)
-	cfg := Config{PasswordPepper: "pepper", Gateway: gateway.Config{
+	cfg := Config{PasswordPepper: "pepper", SiteURL: "https://spaceread.test", Gateway: gateway.Config{
 		SessionCookieName: "gid", AuthCookieName: "aid", CSRFCookieName: "sr_c", CookieMaxAgeDays: 1,
 		JWTSecret: strings.Repeat("j", 32), CSRFSecret: strings.Repeat("c", 32),
 	}}
 	sessions := authpostgres.New(db)
-	s, err := NewServer(accountdb.New(db), generator, gateway.New(sessions, generator, cfg.Gateway, sessions), cfg)
+	mailer := &testMailer{}
+	s, err := NewServer(accountdb.New(db), generator, gateway.New(sessions, generator, cfg.Gateway, sessions), mailer, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	test := &signInTest{T: t, pool: pool}
+	test := &signInTest{T: t, pool: pool, mailer: mailer}
 	mux := http.NewServeMux()
 	mux.Handle("/", s.Routes())
 	// Google's own check can't run here, so this starts right after it.
