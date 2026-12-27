@@ -86,9 +86,9 @@ func (db *ProfessorDB) InsertReview(ctx context.Context, review *model.Review) e
 		`INSERT INTO professor.review (
 			sort_index, id, score, positive, content, attachment, professor_email, ip_address, session_id, user_id,
 			visible, uaeu_origin, language, created_at, gif, grade_received, course_taken,
-			browser_fingerprint, thumbmark_fingerprint, creep_fingerprint, user_agent, ip_checked
+			browser_fingerprint, thumbmark_fingerprint, creep_fingerprint, user_agent, ip_checked, unchecked
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, $20, $21, true)`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, $20, $21, true, $22)`,
 		review.SortIndex,
 		review.ID,
 		review.Score,
@@ -109,7 +109,8 @@ func (db *ProfessorDB) InsertReview(ctx context.Context, review *model.Review) e
 		review.BrowserFingerprint,
 		review.ThumbmarkFingerprint,
 		review.CreepFingerprint,
-		review.Sender.UserAgent)
+		review.Sender.UserAgent,
+		review.Unchecked)
 	return err
 }
 

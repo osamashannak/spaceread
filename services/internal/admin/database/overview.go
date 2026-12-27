@@ -11,9 +11,9 @@ import (
 const (
 	// undecidedReviewSQL and heldReviewSQL expect professor.review to be aliased as r.
 	// The review lists use the same rules, through needs_attention with open_reports,
-	// and visible with reviewed.
+	// and visible with reviewed and include_unchecked.
 	undecidedReviewSQL = `r.deleted_at IS NULL AND NOT (r.visible = false AND r.reviewed = true)`
-	heldReviewSQL      = `r.deleted_at IS NULL AND r.visible = false AND r.reviewed = false`
+	heldReviewSQL      = `r.deleted_at IS NULL AND (r.visible = false OR r.unchecked) AND r.reviewed = false`
 
 	// readyCourseFileSQL expects course.file to be aliased as cf.
 	readyCourseFileSQL   = `cf.scan_status = 'clean' AND (cf.reviewed = false OR ` + hasOpenReportSQL + `)`
