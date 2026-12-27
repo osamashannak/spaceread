@@ -29,7 +29,7 @@ jobs:
           node-version: '22.18.0'
 
       - name: 'Install dependencies'
-        run: npm install --no-package-lock --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
         working-directory: '${{ matrix.client }}'
 
       - name: 'Build Vite app (Dry Run)'

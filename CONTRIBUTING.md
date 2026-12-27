@@ -16,11 +16,13 @@ This is enough for most changes to the public site. You need [Node.js](https://n
 ```sh
 git clone https://github.com/<your-username>/spaceread.git
 cd spaceread/web-client
-npm install --no-package-lock
+npm ci
 npm run dev
 ```
 
 Open http://localhost:5173. Your changes show up as you save.
+
+`npm ci` installs the exact versions in `package-lock.json`. To add or update a package, use `npm install <package>` and commit both `package.json` and `package-lock.json`.
 
 This uses the real SpaceRead servers, so you'll see real professors and reviews. Please don't submit reviews, files or reports while testing.
 
@@ -75,7 +77,7 @@ GitHub builds and tests both sites on your pull request, and runs the Go tests i
 | `npm run test:emojis` | Tests the emojis and the review length |
 | `npm run test:discovery` | Tests the pages and sitemap made for search engines |
 
-**Admin site**, in `admin-client/`: `npm install --no-package-lock`, then `npm run build` and `npm run test:search`.
+**Admin site**, in `admin-client/`: `npm ci`, then `npm run build` and `npm run test:search`.
 
 **Go code**, in `services/`, with [Go](https://go.dev/dl/) 1.23:
 
