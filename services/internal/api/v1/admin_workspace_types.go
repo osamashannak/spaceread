@@ -8,7 +8,8 @@ import "time"
 type AdminQueueCounts struct {
 	// ReportedReviews have an open report and were not already hidden by an admin.
 	ReportedReviews int64 `json:"reported_reviews"`
-	// HeldReviews were hidden automatically when they were posted.
+	// HeldReviews were hidden automatically when they were posted, or published
+	// unchecked because the check failed.
 	HeldReviews       int64 `json:"held_reviews"`
 	CourseFiles       int64 `json:"course_files"`
 	ProfessorRequests int64 `json:"professor_requests"`

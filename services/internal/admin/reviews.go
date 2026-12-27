@@ -155,6 +155,7 @@ func (s *Server) ListReviews() http.Handler {
 			NeedsAttention:       parseBoolQuery(r, "needs_attention", true),
 			Deleted:              parseChoiceQuery(r, "deleted", "exclude", "exclude", "include", "only"),
 			Visible:              parseBoolChoiceQuery(r, "visible", "visible", "hidden"),
+			IncludeUnchecked:     parseBoolQuery(r, "include_unchecked", false),
 			Reviewed:             parseBoolChoiceQuery(r, "reviewed", "reviewed", "not_reviewed"),
 			Positive:             parseBoolChoiceQuery(r, "positive", "recommended", "not_recommended"),
 			StudentVerified:      parseBoolChoiceQuery(r, "student_verified", "verified", "not_verified"),

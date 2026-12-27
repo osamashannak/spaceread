@@ -27,14 +27,14 @@ var reviewScoreLimits = map[moderation.Category]float64{
 const arabicHarassmentLimit = 0.5
 
 // unsafeReviewText reports whether the text should be hidden. If the check
-// fails the review is published anyway, so the failure is logged with the
-// review ID to be counted and followed up.
-func (s *Server) unsafeReviewText(ctx context.Context, reviewID int64, text string) bool {
+// fails the review is published anyway, and unchecked is true so that it is
+// saved for the moderators to look at.
+func (s *Server) unsafeReviewText(ctx context.Context, reviewID int64, text string) (unsafe, unchecked bool) {
 	unsafe, err := s.unsafeText(ctx, "review hidden", reviewID, text)
 	if err != nil {
 		logging.FromContext(ctx).Errorw("review moderation failed, publishing unchecked", "review_id", reviewID, "error", err)
 	}
-	return unsafe
+	return unsafe, err != nil
 }
 
 // unsafeText runs the word list, then the outside check. The outcome says in
