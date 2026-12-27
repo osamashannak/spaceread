@@ -8,8 +8,10 @@ on:
       - '.github/workflows/deploy-schedulesync.yml'
       - 'services/cmd/schedulesync/**'
       - 'services/internal/schedule/**'
+      - 'services/migrations/*.go'
       - 'services/pkg/database/**'
       - 'services/pkg/logging/**'
+      - 'services/pkg/migrator/**'
       - 'services/pkg/schedule/**'
       - 'services/Dockerfile'
       - 'services/go.mod'
@@ -29,14 +31,20 @@ env:
   WORKLOAD_IDENTITY_PROVIDER: 'projects/503811163032/locations/global/workloadIdentityPools/github-actions-pool/providers/spaceread'
 
 jobs:
-  test:
-    uses: './.github/workflows/test-services.yml'
+  migrate:
+    uses: './.github/workflows/migrate.yml'
     permissions:
       contents: 'read'
+      id-token: 'write'
 
   deploy:
-    needs: 'test'
+    needs: 'migrate'
     runs-on: 'ubuntu-latest'
+
+    # The deploys of other programs use this job too, to apply migrations.
+    concurrency:
+      group: 'schedulesync-job'
+      queue: 'max'
 
     permissions:
       contents: 'read'

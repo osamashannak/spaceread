@@ -115,6 +115,8 @@ go run ./cmd/migrate down 1
 go run ./cmd/migrate up
 ```
 
+After your change is merged, GitHub applies the migration to the real database before it deploys the code. If it removes something that the live code still uses, make `-- After deploy` the first line. A maintainer then runs the "Test Go services and migrate the database" workflow once the deploys are done.
+
 ## Send a pull request
 
 - Keep it to one change, and match the style of the code around it.

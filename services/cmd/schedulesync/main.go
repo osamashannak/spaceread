@@ -1,10 +1,16 @@
 // Command schedulesync copies UAEU's class schedule into the database once and exits.
+//
+// With the argument "migrate" it applies the database migrations that this build needs
+// instead, and with "migrate after-deploy" also the ones that wait for the deploy. GitHub
+// does that through this program's Cloud Run job, which already has the database settings.
 package main
 
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -13,6 +19,7 @@ import (
 	scheduledb "github.com/osamashannak/uaeu-space/services/internal/schedule/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
+	"github.com/osamashannak/uaeu-space/services/pkg/migrator"
 	"github.com/osamashannak/uaeu-space/services/pkg/schedule/banner"
 	"github.com/sethvargo/go-envconfig"
 )
@@ -33,10 +40,29 @@ func main() {
 	logger := logging.DefaultLogger()
 	ctx = logging.WithLogger(ctx, logger)
 
+	if len(os.Args) > 1 {
+		if err := migrate(ctx, os.Args[1:]); err != nil {
+			logger.Fatal(err)
+		}
+		return
+	}
+
 	if err := run(ctx); err != nil {
 		logger.Fatal(err)
 	}
 	logger.Info("schedule sync finished")
+}
+
+func migrate(ctx context.Context, args []string) error {
+	afterDeploy := slices.Equal(args, []string{"migrate", "after-deploy"})
+	if !afterDeploy && !slices.Equal(args, []string{"migrate"}) {
+		return fmt.Errorf("unknown arguments %q", args)
+	}
+	var cfg database.Config
+	if err := envconfig.Process(ctx, &cfg); err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+	return migrator.Apply(cfg.ConnectionURL(), afterDeploy)
 }
 
 func run(ctx context.Context) error {

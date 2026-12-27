@@ -1,14 +1,15 @@
 name: 'Test Go services'
 
-# Runs on pull requests, and before every deploy of a Go service or job: their
-# workflows call this one and only deploy when it passes.
+# Runs on pull requests, and through migrate.yml before every deploy of a Go service or
+# job, which only starts when it passes.
 on:
-  # Pushing these doesn't deploy anything, so no deploy would test them.
+  # Pushing these doesn't start a deploy or a migration, so nothing else would test them.
   push:
     branches:
       - 'main'
     paths:
-      - 'services/migrations/*.sql'
+      - 'services/migrations/*.down.sql'
+      - 'services/cmd/deploytriggers/**'
       - 'services/cmd/migrate/**'
       - 'services/cmd/seed/**'
       - '.github/workflows/test-services.yml'
