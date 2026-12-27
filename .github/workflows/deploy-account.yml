@@ -5,6 +5,7 @@ on:
     branches:
       - 'main'
     paths:
+      - '.github/actions/deploy-service/**'
       - '.github/workflows/deploy-account.yml'
       - 'services/cmd/account/**'
       - 'services/internal/account/**'
@@ -92,8 +93,7 @@ jobs:
           rm job.json
 
       - name: 'Deploy to Cloud Run'
-        id: 'deploy'
-        uses: 'google-github-actions/deploy-cloudrun@33553064113a37d688aa6937bacbdc481580be17' # google-github-actions/deploy-cloudrun@v2
+        uses: './.github/actions/deploy-service'
         with:
           service: '${{ env.SERVICE }}'
           region: '${{ env.REGION }}'

@@ -5,6 +5,7 @@ on:
     branches:
       - 'main'
     paths:
+      - '.github/actions/deploy-service/**'
       - '.github/workflows/deploy-admin.yml'
       - 'services/cmd/admin/**'
       - 'services/internal/admin/**'
@@ -82,14 +83,9 @@ jobs:
           docker push "${DOCKER_TAG}"
 
       - name: 'Deploy to Cloud Run'
-        id: 'deploy'
-        uses: 'google-github-actions/deploy-cloudrun@33553064113a37d688aa6937bacbdc481580be17' # google-github-actions/deploy-cloudrun@v2
+        uses: './.github/actions/deploy-service'
         with:
           service: '${{ env.SERVICE }}'
           region: '${{ env.REGION }}'
           project_id: '${{ env.PROJECT_ID }}'
           image: '${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE }}/admin:${{ github.sha }}'
-
-      - name: 'Show output'
-        run: |-
-          echo "${{ steps.deploy.outputs.url }}"

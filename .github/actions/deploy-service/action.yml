@@ -1,0 +1,56 @@
+name: 'Deploy a service to Cloud Run'
+description: 'Deploys an image that is already pushed, and goes back to the previous version when the new one does not answer like it should.'
+
+inputs:
+  service:
+    description: 'The Cloud Run service. go-live.sh lists what to check for each one.'
+    required: true
+  image:
+    description: 'The image to deploy.'
+    required: true
+  region:
+    description: 'The region of the service.'
+    required: true
+  project_id:
+    description: 'The Google Cloud project of the service.'
+    required: true
+  env_vars:
+    description: 'Environment variables to add, as NAME=value, one on each line.'
+    required: false
+
+runs:
+  using: 'composite'
+  steps:
+    - name: 'Set up gcloud'
+      uses: 'google-github-actions/setup-gcloud@v2'
+
+    - name: 'Find out which version visitors get now'
+      id: 'before'
+      shell: 'bash'
+      env:
+        SERVICE: '${{ inputs.service }}'
+        PROJECT_ID: '${{ inputs.project_id }}'
+        REGION: '${{ inputs.region }}'
+      run: |-
+        version=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format json |
+          jq --exit-status --raw-output '.status.traffic | max_by(.percent // 0) | .revisionName')
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    # Cloud Run keeps the previous version when the new one doesn't start.
+    - name: 'Deploy to Cloud Run'
+      uses: 'google-github-actions/deploy-cloudrun@33553064113a37d688aa6937bacbdc481580be17' # google-github-actions/deploy-cloudrun@v2
+      with:
+        service: '${{ inputs.service }}'
+        region: '${{ inputs.region }}'
+        project_id: '${{ inputs.project_id }}'
+        image: '${{ inputs.image }}'
+        env_vars: '${{ inputs.env_vars }}'
+
+    - name: 'Check the new version'
+      shell: 'bash'
+      env:
+        SERVICE: '${{ inputs.service }}'
+        PREVIOUS: '${{ steps.before.outputs.version }}'
+        PROJECT_ID: '${{ inputs.project_id }}'
+        REGION: '${{ inputs.region }}'
+      run: '"$GITHUB_ACTION_PATH/go-live.sh"'
