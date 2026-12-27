@@ -4,21 +4,13 @@ import SearchBox from "../components/searchbox.tsx";
 import UniversitySelector from "../components/professor/university_selector.tsx";
 import {universities} from "../lib/universities.ts";
 import {chooseUniversity} from "../lib/chosen_university.ts";
-import {createContext, type FormEvent, useEffect, useRef, useState} from "react";
+import {type FormEvent, useEffect, useRef, useState} from "react";
 import PlannerLink from "../components/planner_link.tsx";
 import PageMetadata from "../components/page_metadata.tsx";
 import {PROFESSOR_LOOKUP_TEXT} from "../lib/page_metadata_text.ts";
 import {prepareProfessorRequest, submitProfessorRequest} from "../api/professor.ts";
-import {useToast} from "../components/provider/toast.tsx";
-
-export type GlobalContent = {
-    university: string | null,
-    setUniversity: (c: string) => void
-}
-export const UniversityContext = createContext<GlobalContent>({
-    setUniversity(_c: string): void {
-    }, university: null
-});
+import {UniversityContext} from "../context/university.ts";
+import {useToast} from "../context/toast.ts";
 
 type ProfessorRequestDraft = {
     professorName: string;

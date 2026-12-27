@@ -24,10 +24,11 @@ import ReviewAttachment from "./review_attachment.tsx";
 import ReviewStarInput from "./review_star_input.tsx";
 import ReviewSubmittedNotice from "./review_submitted_notice.tsx";
 import ReviewSubmitProgress from "./review_submit_progress.tsx";
-import {useModal} from "../provider/modal.tsx";
-import FlaggedModal, {preloadFlaggedModalImage} from "../modal/flagged_modal.tsx";
+import {useModal} from "../../context/modal.ts";
+import FlaggedModal from "../modal/flagged_modal.tsx";
+import {preloadFlaggedModalImage} from "../../lib/flagged_modal_image.ts";
 import {runWithRecaptchaRetry} from "../../lib/recaptcha.ts";
-import {useToast} from "../provider/toast.tsx";
+import {useToast} from "../../context/toast.ts";
 import {getCoursesList} from "../../api/course.ts";
 import type {CourseItem} from "../../typed/searchbox.ts";
 import {createSearchIndex, searchPreparedIndex} from "../../lib/search.ts";
@@ -279,7 +280,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                 prev.attachment ? { ...prev, attachment: { ...prev.attachment, id: "UPLOADING" } } : prev
             );
         }
-    }, [details.attachment?.src, showAttachmentUploadError])
+    }, [details.attachment, showAttachmentUploadError])
 
     async function ensureAttachmentUploaded(): Promise<string | undefined> {
         const att = details.attachment;

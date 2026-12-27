@@ -3,7 +3,7 @@ import {getPopularCourseFiles, type CourseWithFiles} from "../api/course.ts";
 import {getPopularProfessors} from "../api/professor.ts";
 import FileIcon from "../components/file_icon.tsx";
 import type {ProfessorSummaryAPI} from "../typed/professor.ts";
-import {pluralize} from "../utils.tsx";
+import {pluralize} from "../utils.ts";
 import {universities} from "./universities.ts";
 
 // The lists of professors and files shown beside a page and on the search pages.

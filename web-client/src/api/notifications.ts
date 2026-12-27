@@ -13,7 +13,7 @@ export async function getNotifications(limit = 50) {
 
         if (!request.ok) return undefined;
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -30,7 +30,7 @@ export async function getNotificationSummary() {
 
         if (!request.ok) return undefined;
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -48,7 +48,7 @@ export async function markAllNotificationsRead() {
         if (!request.ok) return false;
         const response = await request.json();
         return response.success as boolean;
-    } catch (error) {
+    } catch {
         return false;
     }
 }
@@ -64,7 +64,7 @@ export async function markNotificationRead(notificationId: string) {
         if (!request.ok) return false;
         const response = await request.json();
         return response.success as boolean;
-    } catch (error) {
+    } catch {
         return false;
     }
 }

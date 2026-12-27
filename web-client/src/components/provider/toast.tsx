@@ -1,4 +1,4 @@
-import {ReactNode, useCallback, useContext, useEffect, useRef, useState} from "react";
+import {ReactNode, useCallback, useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {ToastContext, ToastOptions, ToastType} from "../../context/toast.ts";
 import styles from "../../styles/components/global/toast.module.scss";
@@ -101,10 +101,4 @@ export function ToastProvider({children}: { children: ReactNode }) {
             )}
         </ToastContext.Provider>
     );
-}
-
-export function useToast() {
-    const ctx = useContext(ToastContext);
-    if (!ctx) throw new Error("useToast must be used within ToastProvider");
-    return ctx;
 }

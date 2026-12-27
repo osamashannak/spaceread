@@ -1,6 +1,6 @@
-import {Link} from "react-router-dom";
+import {Link, useLocation} from "react-router-dom";
 import styles from "../styles/components/global/header.module.scss";
-import {useEffect, useState} from "react";
+import {useState} from "react";
 import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
 import {setUnreadCount} from "../redux/slice/notification_slice.ts";
 import {logout as sendLogoutRequest} from "../api/auth.ts";
@@ -12,16 +12,12 @@ import {PLANNER_OPEN} from "../lib/features.ts";
 import {plannerLink} from "../lib/planner_page.ts";
 
 export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
-    const [selected, setSelected] = useState<string>((window.location.pathname || "").toString().split('/')[1] || "");
+    const selected = useLocation().pathname.split('/')[1] || "";
     const dispatch = useAppDispatch();
     const username = useAppSelector(state => state.user.username);
     const isGuest = useAppSelector(state => state.user.status === "guest");
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
     const [loggingOut, setLoggingOut] = useState(false);
-
-    useEffect(() => {
-        setSelected((window.location.pathname || "").toString().split('/')[1] || "");
-    }, [window.location.pathname]);
 
     const navLinkClassName = (section: string) => `${styles.navLink} ${selected === section ? styles.current : ""}`;
 

@@ -94,8 +94,8 @@ export default function Professor() {
                 isFirstPage.current = false;
                 setMissingEmail(data === null ? email : null);
                 dispatch(setProfessor(data));
-            } catch (err: any) {
-                if (err?.name === "AbortError" || ac.signal.aborted || latestReq.current !== reqToken) return;
+            } catch (err) {
+                if ((err instanceof Error && err.name === "AbortError") || ac.signal.aborted || latestReq.current !== reqToken) return;
                 isFirstPage.current = false;
                 setMissingEmail(null);
                 // Without a connection, a refresh shows the reviews that were already here.
@@ -203,8 +203,8 @@ export default function Professor() {
     }
 
     if (professor === null) {
-        if (typeof window !== "undefined" && (window as any).clarity) {
-            (window as any).clarity("set", "NoProfessor", "true");
+        if (typeof window !== "undefined" && window.clarity) {
+            window.clarity("set", "NoProfessor", "true");
         }
 
         return (

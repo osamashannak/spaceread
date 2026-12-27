@@ -6,7 +6,7 @@ import {
     ImageAttachment,
     ReviewFormDraft
 } from "../../typed/professor.ts";
-import {useToast} from "../provider/toast.tsx";
+import {useToast} from "../../context/toast.ts";
 import KlipyGifPicker from "../klipy_gif_picker.tsx";
 
 
@@ -17,7 +17,7 @@ export default function ReviewFormFooter(props: {
     setEmojiOpen: Dispatch<SetStateAction<boolean>>,
 }) {
 
-    const {details, setDetails} = props;
+    const {details, setDetails, setEmojiOpen} = props;
     const toast = useToast();
     const uploadInputId = useId();
     const gifPickerId = useId();
@@ -149,7 +149,7 @@ export default function ReviewFormFooter(props: {
     }
 
     function setEmojiSelectorVisibility(visible: boolean) {
-        props.setEmojiOpen(visible);
+        setEmojiOpen(visible);
     }
 
     function setGifSelectorVisibility(visible: boolean) {
@@ -180,12 +180,12 @@ export default function ReviewFormFooter(props: {
             if (emojiSelector?.contains(event.target as Node)) return;
             if (gifSelector?.contains(event.target as Node)) return;
 
-            hideEmojiSelector();
-            hideGifSelector();
+            setEmojiOpen(false);
+            setGifOpen(false);
         }
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+    }, [setEmojiOpen]);
 
     let width;
 

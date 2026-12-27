@@ -4,7 +4,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {getReviewReplies} from "../../api/professor.ts";
 import {useDispatch} from "react-redux";
 import {changeRepliesCount} from "../../redux/slice/professor_slice.ts";
-import {useReply} from "../provider/reply.tsx";
+import {useReply} from "../../context/reply.ts";
 
 
 export default function ReplySection({reviewId, comments, op, autoOpen = false}: { reviewId: string, comments: number, op: boolean, autoOpen?: boolean }) {

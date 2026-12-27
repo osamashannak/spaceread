@@ -56,7 +56,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
             } else {
                 setError("Failed to send code. Please try again.");
             }
-        } catch (err) {
+        } catch {
             setError("An error occurred. Please try again.");
         } finally {
             setLoading(false);
@@ -117,7 +117,7 @@ export default function StudentVerifyModal({onClose}: { onClose: () => void }) {
                 setOtp(new Array(6).fill(""));
                 otpInputs.current[0]?.focus();
             }
-        } catch (err) {
+        } catch {
             setError("Verification failed.");
         } finally {
             setLoading(false);

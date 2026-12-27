@@ -1,7 +1,7 @@
 import type {KeyboardEvent} from "react";
 import styles from "../../styles/components/professor/review.module.scss";
-import {isGifUrl} from "../../utils.tsx";
-import {useModal} from "../provider/modal.tsx";
+import {isGifUrl} from "../../utils.ts";
+import {useModal} from "../../context/modal.ts";
 import ImagePreviewModal from "../modal/image_preview_modal.tsx";
 
 export default function ReviewImage(props: {

@@ -27,7 +27,7 @@ const fetchProfessorsList = async (university: string) => {
             return undefined;
         }
         return await request.json() as ProfessorItem[];
-    } catch (error) {
+    } catch {
         return undefined;
     }
 }
@@ -55,7 +55,7 @@ export const prepareProfessorRequest = async () => {
         await fetch(HOST + "/professor/request", {
             credentials: "include",
         });
-    } catch (error) {
+    } catch {
         return false;
     }
 
@@ -76,7 +76,7 @@ export const submitProfessorRequest = async (options: ProfessorRequestFormAPI) =
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -88,24 +88,18 @@ export const submitProfessorRequest = async (options: ProfessorRequestFormAPI) =
 }
 
 export const getProfessor = async (id: string, abortController: AbortController) => {
-    let response;
-
-    try {
-        const request = await fetch(HOST + "/professor?email=" + id, {
-            credentials: "include",
-            signal: abortController.signal
-        });
-        // A confirmed missing professor, as opposed to a failed request.
-        if (request.status === 404) {
-            return null;
-        }
-        if (!request.ok) {
-            throw new Error(getUserFacingError(request, "professorLoad"));
-        }
-        response = await request.json();
-    } catch (error) {
-        throw error
+    const request = await fetch(HOST + "/professor?email=" + id, {
+        credentials: "include",
+        signal: abortController.signal
+    });
+    // A confirmed missing professor, as opposed to a failed request.
+    if (request.status === 404) {
+        return null;
     }
+    if (!request.ok) {
+        throw new Error(getUserFacingError(request, "professorLoad"));
+    }
+    const response = await request.json();
 
     if (response.error) {
         throw new Error("We couldn't load this professor. Refresh the page and try again.");
@@ -128,7 +122,7 @@ export const uploadImageAttachment = async (file: File | Blob) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -152,7 +146,7 @@ export const uploadVideoAttachment = async (file: File | Blob) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -167,7 +161,7 @@ export const getReplyName = async (reviewId: string) => {
             credentials: "include",
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return null;
     }
 
@@ -186,7 +180,7 @@ export const getReviewReplies = async (reviewId: string, current: string[]) => {
             credentials: "include",
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return null;
     }
 
@@ -219,7 +213,7 @@ export const postReply = async (reviewId: string, content: {comment: string, gif
             return "refused";
         }
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -243,7 +237,7 @@ export const likeReply = async (replyId: string) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return false;
     }
 
@@ -265,7 +259,7 @@ export const removeLikeReply = async (replyId: string) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return false;
     }
 
@@ -317,7 +311,7 @@ export const deleteReview = async (reviewId: string) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -339,7 +333,7 @@ export const translateReview = async (reviewId: string) => {
             }
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -368,7 +362,7 @@ export const reportReview = async (reviewId: string, reason: string) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -388,7 +382,7 @@ export const deleteReply = async (replyId: string) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -415,7 +409,7 @@ export const addRating = async (review_id: string, rating: string, client_finger
             }),
             credentials: "include"
         });
-    } catch (error) {
+    } catch {
         return false;
     }
 
@@ -431,7 +425,7 @@ export const removeRating = async (reviewId: string) => {
             headers: csrfHeader(),
             credentials: "include"
         });
-    } catch (error) {
+    } catch {
         return false;
     }
 
@@ -452,7 +446,7 @@ export const verifyStudentEmail = async (email: string) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 
@@ -477,7 +471,7 @@ export const submitOTP = async (email: string, otp: string) => {
             credentials: "include"
         });
         response = await request.json();
-    } catch (error) {
+    } catch {
         return undefined;
     }
 

@@ -3,7 +3,7 @@ import {SimilarProfessors} from "../../typed/professor.ts";
 import {Link} from "react-router-dom";
 import {encodePathSegment} from "../../lib/metadata.ts";
 import {glideFrom, type HeadingState} from "../../lib/view_transition.ts";
-import {pluralize} from "../../utils.tsx";
+import {pluralize} from "../../utils.ts";
 
 // Sits between reviews, so it stays one short row that is easy to scroll past.
 export default function RelatedReviews(props: {reviews: SimilarProfessors[]}) {
@@ -19,8 +19,8 @@ export default function RelatedReviews(props: {reviews: SimilarProfessors[]}) {
                     return <Link key={value.professor_email} className={styles.relatedProfessor} viewTransition state={state}
                                  to={`/professor/${encodePathSegment(value.professor_email)}`} onClick={(event) => {
                         glideFrom(event.currentTarget.querySelector<HTMLElement>(`.${styles.relatedName}`));
-                        if (typeof window !== "undefined" && (window as any).clarity) {
-                            (window as any).clarity("set", "UsedRecommendation", "true");
+                        if (typeof window !== "undefined" && window.clarity) {
+                            window.clarity("set", "UsedRecommendation", "true");
                         }
                     }}>
                         <span className={styles.relatedName}>{value.professor_name}</span>

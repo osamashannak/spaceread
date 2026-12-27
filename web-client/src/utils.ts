@@ -1,5 +1,4 @@
 import icons from "./icons";
-import styles from "./styles/components/professor/review.module.scss";
 import tlds from "tlds";
 import {JSX} from "react";
 
@@ -20,44 +19,6 @@ export const URL_REGEX = new RegExp(
     "(?:/[a-zA-Z0-9-._~:/?#[\\]@!$&'()*+,;=%]*)?" +
     "$"
 );
-
-
-const FullStar = () => (
-    <svg className={styles.star} xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 24 24">
-        <path fill="currentColor"
-              d="m5.825 22l1.625-7.025L2 10.25l7.2-.625L12 3l2.8 6.625l7.2.625l-5.45 4.725L18.175 22L12 18.275Z"/>
-    </svg>
-)
-const HalfStar = () => (
-    <svg className={styles.star} xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 24 24">
-        <path fill="currentColor"
-              d="M12 8.125v7.8l3.15 1.925l-.825-3.6l2.775-2.4l-3.65-.325ZM5.825 22l1.625-7.025L2 10.25l7.2-.625L12 3l2.8 6.625l7.2.625l-5.45 4.725L18.175 22L12 18.275Z"/>
-    </svg>
-)
-const EmptyStar = () => (
-    <svg className={styles.star} xmlns="http://www.w3.org/2000/svg" width="16px" height="16px" viewBox="0 0 24 24">
-        <path fill="currentColor"
-              d="m8.85 17.825l3.15-1.9l3.15 1.925l-.825-3.6l2.775-2.4l-3.65-.325l-1.45-3.4l-1.45 3.375l-3.65.325l2.775 2.425ZM5.825 22l1.625-7.025L2 10.25l7.2-.625L12 3l2.8 6.625l7.2.625l-5.45 4.725L18.175 22L12 18.275ZM12 13.25Z"/>
-    </svg>
-)
-
-export const ratingToIcon = (rating: number) => {
-    let i;
-    rating = Math.round(rating * 2) / 2;
-    const output = [];
-
-    for (i = rating; i >= 1; i--) {
-        output.push(<FullStar key={Math.random()}/>);
-    }
-    if (i === .5) {
-        output.push(<HalfStar key={Math.random()}/>);
-    }
-    for (let i = (5 - rating); i >= 1; i--) {
-        output.push(<EmptyStar key={Math.random()}/>);
-    }
-
-    return output;
-}
 
 export const formatBytes = (bytes: number, decimals: number = 1) => {
     if (!+bytes) return '0 B'
@@ -149,7 +110,7 @@ export const formatRelativeTime = (inputDate: Date) => {
     return diffSeconds + "s";
 }
 
-export const convertArabicNumeral = (s: any) => s.replace(/[٠-٩]/g, (d: any) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+export const convertArabicNumeral = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
 export const pluralize = (count: number, noun: string) => `${noun}${count !== 1 ? "s" : ''}`;
 

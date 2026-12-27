@@ -1,10 +1,10 @@
 import dayjs from "dayjs";
 import relativeTime from 'dayjs/plugin/relativeTime';
-import {formatBytes, getIconFromMIME} from "../../utils.tsx";
+import {formatBytes, getIconFromMIME} from "../../utils.ts";
 import {CourseFileAPI} from "../../typed/course.ts";
 import styles from "../../styles/components/course/file.module.scss";
 import {getDownloadLink, getPreviewLink} from "../../api/course.ts";
-import {useModal} from "../provider/modal.tsx";
+import {useModal} from "../../context/modal.ts";
 import PdfPreviewModal from "../modal/pdf_preview_modal.tsx";
 import ReportFileModal from "../modal/report_file_modal.tsx";
 import ImagePreviewModal, {type PreviewKind} from "../modal/image_preview_modal.tsx";

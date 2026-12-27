@@ -1,7 +1,7 @@
 import styles from "../../styles/components/professor/rating_summary.module.scss";
 import {countByStars, STAR_LEVELS} from "../../lib/review_filters.ts";
 import type {ReviewAPI} from "../../typed/professor.ts";
-import {pluralize} from "../../utils.tsx";
+import {pluralize} from "../../utils.ts";
 
 export default function RatingSummary(props: { score: number, reviews: ReviewAPI[] }) {
     const total = props.reviews.length;

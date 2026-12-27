@@ -1,11 +1,11 @@
 import {useCombobox} from "downshift";
-import {type KeyboardEvent, startTransition, useContext, useEffect, useRef, useState} from "react";
+import {type KeyboardEvent, startTransition, useCallback, useContext, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import styles from "../styles/components/global/searchbox.module.scss";
 import type {CourseItem, Item, ProfessorItem} from "../typed/searchbox.ts";
 import {getCoursesList} from "../api/course.ts";
 import {getProfessorsList} from "../api/professor.ts";
-import {UniversityContext} from "../pages/professor_lookup.tsx";
+import {UniversityContext} from "../context/university.ts";
 import {glideFrom, type HeadingState} from "../lib/view_transition.ts";
 import {createSearchIndex, searchPreparedIndex} from "../lib/search.ts";
 import type {PreparedSearchIndex, SearchMode} from "../lib/search.ts";
@@ -129,7 +129,7 @@ export default function SearchBox(props: SearchBoxProps) {
         debounceTimer.current = undefined;
     };
 
-    const runSearch = async (): Promise<Item[]> => {
+    const runSearch = useCallback(async (): Promise<Item[]> => {
         if (!searchMode || !searchKey || !lastInputValue.current.trim()) {
             activeSearchId.current++;
             setItems([]);
@@ -160,7 +160,7 @@ export default function SearchBox(props: SearchBoxProps) {
             setSettledQuery(query);
         });
         return results;
-    };
+    }, [searchKey, searchMode]);
 
     const scheduleSearch = (nextInputValue?: string | null) => {
         lastInputValue.current = nextInputValue ?? "";
@@ -241,7 +241,7 @@ export default function SearchBox(props: SearchBoxProps) {
     useEffect(() => {
         cancelScheduledSearch();
         void runSearch();
-    }, [searchKey]);
+    }, [runSearch]);
 
     useEffect(() => cancelScheduledSearch, []);
 

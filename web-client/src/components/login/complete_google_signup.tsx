@@ -2,7 +2,7 @@ import styles from "../../styles/pages/login.module.scss";
 import {GoogleSignUpProps} from "../../typed/user.ts";
 import {FormEvent, useEffect, useState} from "react";
 import {sendGoogleSignup} from "../../api/auth.ts";
-import {isUsernameValid} from "../../utils.tsx";
+import {isUsernameValid} from "../../utils.ts";
 import CenterScreen from "../center_screen.tsx";
 import {getUserFacingResponseError} from "../../api/errors.ts";
 import {useAppDispatch} from "../../redux/hooks.ts";

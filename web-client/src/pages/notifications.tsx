@@ -6,7 +6,7 @@ import {NotificationAPI} from "../typed/notification.ts";
 import {getNotifications, markAllNotificationsRead, markNotificationRead} from "../api/notifications.ts";
 import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
 import {clearUnreadCount, setUnreadCount} from "../redux/slice/notification_slice.ts";
-import {formatRelativeTime, pluralize} from "../utils.tsx";
+import {formatRelativeTime, pluralize} from "../utils.ts";
 
 export default function Notifications() {
     const dispatch = useAppDispatch();

@@ -1,5 +1,5 @@
 import styles from "../../styles/pages/login.module.scss";
-import {isEmailValid, isPasswordValid, isUsernameValid} from "../../utils.tsx";
+import {isEmailValid, isPasswordValid, isUsernameValid} from "../../utils.ts";
 import {FormEvent, useEffect, useState} from "react";
 import {sendSignUpRequest} from "../../api/auth.ts";
 import CenterScreen from "../center_screen.tsx";
@@ -107,7 +107,11 @@ export default function RegisterForm({setDisplayScreen, onLoginComplete}: {
                                        if (!email) return;
 
                                        const emailValid = isEmailValid(email);
-                                       !emailValid ? e.target.classList.add(styles.invalid) : e.target.classList.remove(styles.invalid);
+                                       if (!emailValid) {
+                                           e.target.classList.add(styles.invalid);
+                                       } else {
+                                           e.target.classList.remove(styles.invalid);
+                                       }
                                    }}
                                    required
                                    autoComplete={"email"}

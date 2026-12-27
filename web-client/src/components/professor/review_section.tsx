@@ -1,7 +1,7 @@
 import {startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {ReviewAPI, SimilarProfessors} from "../../typed/professor.ts";
 import styles from "../../styles/components/professor/review_list.module.scss";
-import {pluralize} from "../../utils.tsx";
+import {pluralize} from "../../utils.ts";
 import Review from "./review.tsx";
 import ReviewFilters from "./review_filters.tsx";
 import SortReviews from "./sort_reviews.tsx";

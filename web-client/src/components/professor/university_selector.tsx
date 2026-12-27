@@ -1,5 +1,5 @@
 import {useContext} from "react";
-import {UniversityContext} from "../../pages/professor_lookup.tsx";
+import {UniversityContext} from "../../context/university.ts";
 import {universities} from "../../lib/universities.ts";
 import styles from "../../styles/pages/search_page.module.scss";
 
