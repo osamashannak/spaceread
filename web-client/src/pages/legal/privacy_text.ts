@@ -5,7 +5,7 @@ export const privacyPolicy: LegalDocument = {
     title: "Privacy Policy",
     description: "How SpaceRead collects, uses, shares, and retains information when you use SpaceRead or are listed on it.",
     lastUpdated: "December 27, 2026",
-    notice: "Reviews are published without your name, but they are not anonymous to us. We collect technical records when you use SpaceRead, and third-party providers process information as described in Section 6.",
+    notice: "Reviews are published without your name. We collect technical records when you use SpaceRead, and third-party providers process information as described in Section 6.",
     sections: parseLegalText(`
 # About this policy
 
@@ -56,7 +56,7 @@ export const privacyPolicy: LegalDocument = {
 
 **Public content.** Published reviews, ratings, replies, images, GIFs, course files and file names are publicly visible, together with associated details such as dates and times, courses, grades and university network or verification indicators.
 
-**Anonymity and internal records.** Reviews and replies are displayed without your real name, but they are not anonymous to us. Submissions are linked in our internal records to your browser session, technical records and, where applicable, your account (and signing in may link earlier submissions from the same browser to your account). We do not publish these internal records, though we may use them in aggregated form for features such as related professor suggestions. We do not guarantee anonymity: the details in a submission may allow others to identify you, and courts or competent authorities may be able to identify you from records we hold.
+**Anonymity and internal records.** Reviews and replies are displayed without your real name. Submissions are linked in our internal records to your browser session, technical records and, where applicable, your account (and signing in may link earlier submissions from the same browser to your account). We do not publish these internal records, though we may use them in aggregated form for features such as related professor suggestions. We do not guarantee anonymity: the details in a submission may allow others to identify you, and courts or competent authorities may be able to identify you from records we hold.
 
 **Third-party copies.** Public content may be copied, cached or indexed by search engines and other third parties. We do not control those copies, and removing content from SpaceRead does not remove copies held elsewhere.
 

@@ -53,7 +53,7 @@ We may report violations to the appropriate authorities where required or permit
 
 **Purpose and scope.** Reviews allow students to share honest, constructive feedback about teaching based on their own first-hand experience as a student of the professor concerned. This section applies equally to reviews, ratings, replies, images and GIFs.
 
-**Anonymity.** Reviews and replies are displayed without your real name, but they are not anonymous to us. We collect technical information, including your IP address and browser details, which may be linked to your submissions and disclosed where the law requires or permits. See our [Privacy Policy](/privacy) for details.
+**Anonymity.** Reviews and replies are displayed without your real name. We collect technical information, including your IP address and browser details, which may be linked to your submissions and disclosed where the law requires or permits. See our [Privacy Policy](/privacy) for details.
 
 **Permitted subjects.** Reviews may address teaching style, clarity and effectiveness; grading practices and fairness; accessibility, responsiveness and office hours; course difficulty and workload; and the overall student experience. Critical reviews are permitted provided they comply with [Section 4.4](#4.4).
 
