@@ -7,6 +7,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -62,14 +63,43 @@ func Check(ctx context.Context, db Queryer) error {
 	return nil
 }
 
+// Files returns the migrations that a deploy needs, and the number of the newest one. With
+// afterDeploy it also returns the newer ones that have to wait until the deploy is done.
+func Files(afterDeploy bool) (fs.FS, int, error) {
+	last, err := newest(files, afterDeploy)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read migrations: %w", err)
+	}
+	return upTo{files, last}, last, nil
+}
+
+// upTo hides the migrations that are newer than the last one.
+type upTo struct {
+	fs.FS
+	last int
+}
+
+func (f upTo) ReadDir(name string) ([]fs.DirEntry, error) {
+	entries, err := fs.ReadDir(f.FS, name)
+	return slices.DeleteFunc(entries, func(entry fs.DirEntry) bool {
+		number, _, _ := strings.Cut(entry.Name(), "_")
+		version, err := strconv.Atoi(number)
+		return err == nil && version > f.last
+	}), err
+}
+
 // newestRequired returns the newest migration that has to be applied before a deploy.
 func newestRequired(fsys fs.FS) (int, error) {
+	return newest(fsys, false)
+}
+
+func newest(fsys fs.FS, includeAfterDeploy bool) (int, error) {
 	names, err := fs.Glob(fsys, "*.up.sql")
 	if err != nil {
 		return 0, err
 	}
 
-	newest := 0
+	last := 0
 	for _, name := range names {
 		number, _, _ := strings.Cut(name, "_")
 		version, err := strconv.Atoi(number)
@@ -80,9 +110,9 @@ func newestRequired(fsys fs.FS) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if version > newest && !strings.HasPrefix(string(content), afterDeploy) {
-			newest = version
+		if version > last && (includeAfterDeploy || !strings.HasPrefix(string(content), afterDeploy)) {
+			last = version
 		}
 	}
-	return newest, nil
+	return last, nil
 }

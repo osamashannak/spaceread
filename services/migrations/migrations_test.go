@@ -3,6 +3,7 @@ package migrations
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"strings"
 	"testing"
@@ -65,6 +66,13 @@ func TestNewestRequired(t *testing.T) {
 	}
 	if got, err := newestRequired(fsys); err != nil || got != 2 {
 		t.Fatalf("got %d, %v, want 2: a migration for after the deploy can't hold it up", got, err)
+	}
+	if got, err := newest(fsys, true); err != nil || got != 3 {
+		t.Fatalf("got %d, %v, want 3 once the deploy is done", got, err)
+	}
+	entries, err := fs.ReadDir(upTo{fsys, 2}, ".")
+	if err != nil || len(entries) != 2 || entries[1].Name() != "000002_second.up.sql" {
+		t.Fatalf("got %v, %v, want the first two", entries, err)
 	}
 
 	fsys["000004_fourth.up.sql"] = file("CREATE TABLE c ();")

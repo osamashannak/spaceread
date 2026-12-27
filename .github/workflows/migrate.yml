@@ -1,0 +1,114 @@
+name: 'Test Go services and migrate the database'
+
+# Every deploy of a Go service or job calls this first. It tests the code, then applies the
+# migrations that the code needs to the production database. It leaves out the newest ones
+# if they start with "-- After deploy", because the live code still uses what they remove.
+# To apply those once the deploys are done, run this workflow by hand.
+on:
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'services/migrations/*.up.sql'
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      after_deploy:
+        description: 'Also apply the migrations for after the deploy'
+        type: 'boolean'
+        default: true
+
+permissions:
+  contents: 'read'
+
+# The schedule sync job has the database settings, and its program can also migrate. Only
+# this one run gets other arguments and another port, so its schedule isn't affected.
+env:
+  PROJECT_ID: 'uaeu-space'
+  REGION: 'europe-west1'
+  JOB: 'spaceread-schedulesync'
+  IMAGE: 'europe-west1-docker.pkg.dev/uaeu-space/spaceread-prof/schedulesync:${{ github.sha }}'
+  WORKLOAD_IDENTITY_PROVIDER: 'projects/503811163032/locations/global/workloadIdentityPools/github-actions-pool/providers/spaceread'
+
+jobs:
+  test:
+    uses: './.github/workflows/test-services.yml'
+    permissions:
+      contents: 'read'
+
+  migrate:
+    needs: 'test'
+    runs-on: 'ubuntu-latest'
+
+    # One at a time, without dropping any, because a push can deploy several services at once.
+    # deploy-schedulesync.yml shares the group, so it can't change the job in between.
+    concurrency:
+      group: 'schedulesync-job'
+      queue: 'max'
+
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332' # actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: 'auth'
+        name: 'Authenticate to Google Cloud'
+        uses: 'google-github-actions/auth@f112390a2df9932162083945e46d439060d66ec2' # google-github-actions/auth@v2
+        with:
+          workload_identity_provider: '${{ env.WORKLOAD_IDENTITY_PROVIDER }}'
+
+      - name: 'Set up gcloud'
+        uses: 'google-github-actions/setup-gcloud@v2'
+
+      # Another deploy of this commit, or of a newer one, may already have done it.
+      - id: 'job'
+        name: 'Find out what was migrated last'
+        run: |-
+          describe() { gcloud run jobs describe "$JOB" --project "$PROJECT_ID" --region "$REGION" --format "value($1)"; }
+          CURRENT=$(describe 'spec.template.spec.template.spec.containers[0].image')
+          MIGRATED=$(describe 'metadata.labels.migrated')
+          echo "image=${CURRENT}" >> "$GITHUB_OUTPUT"
+          if [ "$AFTER_DEPLOY" != true ] && git merge-base --is-ancestor "$GITHUB_SHA" "${MIGRATED:-none}" 2> /dev/null; then
+            echo "Already migrated for ${MIGRATED}."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          AFTER_DEPLOY: '${{ inputs.after_deploy }}'
+
+      - name: 'Docker Auth'
+        if: steps.job.outputs.needed
+        uses: 'docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567' # docker/login-action@v3
+        with:
+          username: 'oauth2accesstoken'
+          password: '${{ steps.auth.outputs.auth_token }}'
+          registry: '${{ env.REGION }}-docker.pkg.dev'
+
+      - name: 'Build and Push Container'
+        if: steps.job.outputs.needed
+        run: |-
+          docker build --file services/Dockerfile --build-arg SERVICE=schedulesync --tag "$IMAGE" services
+          docker push "$IMAGE"
+
+      # Errors are only in the logs of the Cloud Run job, because everyone can read these.
+      # Port 5432 keeps the session, which the migrations need for their lock.
+      - name: 'Apply the migrations'
+        if: steps.job.outputs.needed
+        run: |-
+          gcloud run jobs update "$JOB" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE"
+          gcloud run jobs execute "$JOB" --project "$PROJECT_ID" --region "$REGION" --wait \
+            --args "$ARGS" --update-env-vars DB_PORT=5432
+          gcloud run jobs update "$JOB" --project "$PROJECT_ID" --region "$REGION" --update-labels "migrated=${GITHUB_SHA}"
+        env:
+          ARGS: "${{ inputs.after_deploy && 'migrate,after-deploy' || 'migrate' }}"
+
+      - name: 'Put the previous version of the job back'
+        if: ${{ !success() && steps.job.outputs.needed && steps.job.outputs.image }}
+        run: gcloud run jobs update "$JOB" --project "$PROJECT_ID" --region "$REGION" --image "$PREVIOUS"
+        env:
+          PREVIOUS: '${{ steps.job.outputs.image }}'
