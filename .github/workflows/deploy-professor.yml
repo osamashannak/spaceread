@@ -6,6 +6,7 @@ on:
     branches:
       - 'main'
     paths:
+      - '.github/actions/deploy-service/**'
       - '.github/workflows/deploy-professor.yml'
       - 'services/cmd/professor/**'
       - 'services/internal/api/v1/**'
@@ -81,16 +82,11 @@ jobs:
           DOCKER_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE }}/professor:${{ github.sha }}"
           docker build --file services/Dockerfile --build-arg SERVICE=professor --tag "${DOCKER_TAG}" services
           docker push "${DOCKER_TAG}"
-        
+
       - name: 'Deploy to Cloud Run'
-        id: 'deploy'
-        uses: 'google-github-actions/deploy-cloudrun@33553064113a37d688aa6937bacbdc481580be17' # google-github-actions/deploy-cloudrun@v2
+        uses: './.github/actions/deploy-service'
         with:
           service: '${{ env.SERVICE }}'
           region: '${{ env.REGION }}'
           project_id: '${{ env.PROJECT_ID }}'
           image: '${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE }}/professor:${{ github.sha }}'
-
-      - name: 'Show output'
-        run: |2-
-          echo "${{ steps.deploy.outputs.url }}"

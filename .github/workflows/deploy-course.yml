@@ -5,6 +5,7 @@ on:
     branches:
       - 'main'
     paths:
+      - '.github/actions/deploy-service/**'
       - '.github/workflows/deploy-course.yml'
       - 'services/cmd/course/**'
       - 'services/internal/api/v1/**'
@@ -78,10 +79,9 @@ jobs:
           DOCKER_TAG="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE }}/course:${{ github.sha }}"
           docker build --file services/Dockerfile --build-arg SERVICE=course --tag "${DOCKER_TAG}" services
           docker push "${DOCKER_TAG}"
-        
+
       - name: 'Deploy to Cloud Run'
-        id: 'deploy'
-        uses: 'google-github-actions/deploy-cloudrun@33553064113a37d688aa6937bacbdc481580be17' # google-github-actions/deploy-cloudrun@v2
+        uses: './.github/actions/deploy-service'
         with:
           service: '${{ env.SERVICE }}'
           region: '${{ env.REGION }}'
@@ -90,7 +90,3 @@ jobs:
           # Visits to the schedule planner start this job when its copy gets old.
           env_vars: |-
             SCHEDULE_SYNC_JOB=projects/${{ env.PROJECT_ID }}/locations/${{ env.REGION }}/jobs/spaceread-schedulesync
-
-      - name: 'Show output'
-        run: |2-
-          echo "${{ steps.deploy.outputs.url }}"
