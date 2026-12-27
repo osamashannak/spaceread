@@ -4,7 +4,7 @@ import {useDetails} from "@/components/details/details_context";
 import {PanelFrame} from "@/components/details/details_panel";
 import {Row, Section, detailsStyles as styles} from "@/components/details/parts";
 import {useLoaded} from "@/components/details/use_loaded";
-import {IpLink, Stars, StatusBadge, WrittenText, maskAddress, plainAddress} from "@/components/review/review_parts";
+import {AddressNotes, IpLink, Stars, StatusBadge, WrittenText, maskAddress, plainAddress} from "@/components/review/review_parts";
 import {Badge} from "@/components/ui/badge";
 import {useAdminData} from "@/layouts/admin_data";
 import {type AdminEntityActivity, type AdminEntitySession, type AdminEntityStats, getAdminIPDetail, getAdminSessionDetail, getAdminUserDetail} from "@/lib/admin_api";
@@ -23,7 +23,7 @@ export function SessionDetails({id}: { id: string }) {
             <Numbers activity={activity} stats={stats}/>
             <Section title="About this visitor">
                 <ul className={styles.rows}>
-                    <li><Row title="IP address"><p><IpLink address={session.ip_address}/></p></Row></li>
+                    <li><Row title="Address at first visit"><p><IpLink address={session.ip_address}/></p><p><AddressNotes unchecked={!session.ip_checked}/></p></Row></li>
                     {session.user_id && <li><Row title="Signed in to an account" onOpen={() => open("user", session.user_id!)}/></li>}
                     {session.user_agent && <li><Row title="Browser"><p>{session.user_agent}</p></Row></li>}
                 </ul>

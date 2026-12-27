@@ -184,9 +184,10 @@ func (db *CourseDB) UpdateAccessToken(ctx context.Context, accessToken *model.Fi
 
 func (db *CourseDB) InsertCourseFile(ctx context.Context, file *model.CourseFile) error {
 	_, err := db.Db.Pool.Exec(ctx, `INSERT INTO 
-	course.file (id, course_tag, name, type, size, blob_name, user_id, session_id)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		file.ID, file.CourseTag, file.Name, file.Type, file.Size, file.BlobName, file.UserId, file.SessionId)
+	course.file (id, course_tag, name, type, size, blob_name, user_id, session_id, ip_address, user_agent, ip_checked)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, '')::inet, $10, true)`,
+		file.ID, file.CourseTag, file.Name, file.Type, file.Size, file.BlobName, file.UserId, file.SessionId,
+		file.Sender.IPAddress, file.Sender.UserAgent)
 
 	return err
 }

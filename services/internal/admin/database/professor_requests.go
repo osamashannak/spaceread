@@ -757,8 +757,9 @@ func (db *AdminDB) loadProfessorRequests(
 			pr.reviewer_user_id,
 			pr.moderation_reason_code,
 			pr.moderation_note,
-			pr.resolved_professor_email
+			pr.resolved_professor_email,`+senderColumns("pr", "s")+`
 		FROM professor.professor_request pr
+		LEFT JOIN account.session s ON s.id = pr.session_id
 		WHERE pr.id = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return nil, err
@@ -768,7 +769,7 @@ func (db *AdminDB) loadProfessorRequests(
 	requestsByID := make(map[int64]*v1.AdminProfessorRequest, len(ids))
 	for rows.Next() {
 		var request v1.AdminProfessorRequest
-		if err := rows.Scan(
+		if err := rows.Scan(append([]any{
 			&request.ID,
 			&request.ProfessorName,
 			&request.ProfessorEmail,
@@ -783,7 +784,7 @@ func (db *AdminDB) loadProfessorRequests(
 			&request.ModerationReasonCode,
 			&request.ModerationNote,
 			&request.ResolvedProfessorEmail,
-		); err != nil {
+		}, senderTargets(&request.AdminSender)...)...); err != nil {
 			return nil, err
 		}
 		requestMetadata, ok := metadata[request.ID]

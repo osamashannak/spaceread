@@ -118,7 +118,7 @@ func realMain(ctx context.Context) error {
 
 	adminStore := adminDB.New(db,
 		adminDB.WithAttachmentURLFormatter(func(blobName string) string {
-			return blobStorage.FormatSASURL(blobName, "")
+			return blobStorage.TemporaryURL(blobName)
 		}),
 		adminDB.WithCourseFileURLFormatter(func(blobName string) string {
 			return materialStorage.FormatSASURL(blobName, "")

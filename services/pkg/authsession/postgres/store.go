@@ -38,8 +38,8 @@ func (s *Store) GetSessionID(ctx context.Context, token string) (*int64, error) 
 
 func (s *Store) CreateSession(ctx context.Context, id int64, token, userAgent, ipAddress string) error {
 	_, err := s.db.Pool.Exec(ctx,
-		`INSERT INTO account.session (token, user_agent, ip_address, id)
-		 VALUES ($1, $2, COALESCE(NULLIF($3, ''), '0.0.0.0')::inet, $4)`,
+		`INSERT INTO account.session (token, user_agent, ip_address, id, ip_checked)
+		 VALUES ($1, $2, COALESCE(NULLIF($3, ''), '0.0.0.0')::inet, $4, true)`,
 		token, userAgent, ipAddress, id)
 
 	return classifyCreateSessionError(err)
@@ -60,8 +60,8 @@ func classifyCreateSessionError(err error) error {
 
 func (s *Store) RecoverSession(ctx context.Context, id int64, token, userAgent, ipAddress string) error {
 	_, err := s.db.Pool.Exec(ctx,
-		`INSERT INTO account.session (token, user_agent, ip_address, id)
-		 VALUES ($1, $2, COALESCE(NULLIF($3, ''), '0.0.0.0')::inet, $4)
+		`INSERT INTO account.session (token, user_agent, ip_address, id, ip_checked)
+		 VALUES ($1, $2, COALESCE(NULLIF($3, ''), '0.0.0.0')::inet, $4, true)
 		 ON CONFLICT (id) DO NOTHING`,
 		token, userAgent, ipAddress, id)
 

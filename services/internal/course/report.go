@@ -11,6 +11,7 @@ import (
 	"github.com/osamashannak/uaeu-space/services/internal/course/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/jsonutil"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
+	"github.com/osamashannak/uaeu-space/services/pkg/utils"
 )
 
 const maxReportDetails = 500
@@ -55,6 +56,7 @@ func (s *Server) ReportCourseFile() http.Handler {
 			Reason:    request.Reason,
 			Details:   details,
 			SessionID: profile.SessionId,
+			Sender:    utils.SenderOf(r),
 		})
 		switch {
 		case errors.Is(err, database.ErrFileNotFound):

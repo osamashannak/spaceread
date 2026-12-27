@@ -1,12 +1,13 @@
 import {type ReactNode, useState} from "react";
-import {Check, ExternalLink, EyeOff, Undo2} from "lucide-react";
+import {Check, ExternalLink, EyeOff, Trash2, Undo2} from "lucide-react";
 import {useDetails} from "@/components/details/details_context";
 import {PanelDecision, PanelFrame} from "@/components/details/details_panel";
 import {DecisionHistory} from "@/components/details/history";
 import {Row, Section, detailsStyles as styles} from "@/components/details/parts";
 import {useLoaded} from "@/components/details/use_loaded";
 import {InlineReasonPicker} from "@/components/queue/reason_picker";
-import {Identity, ReportList, ReviewFacts, ReviewMedia, StatusBadge, WrittenText} from "@/components/review/review_parts";
+import {DeletePhotosDialog} from "@/components/review/delete_photos_dialog";
+import {Identity, ReportList, ReviewFacts, ReviewMedia, SentFrom, StatusBadge, WrittenText} from "@/components/review/review_parts";
 import {useDecisions} from "@/components/review/use_decisions";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
@@ -39,11 +40,11 @@ export function ReviewDetails({id}: { id: string }) {
                     <WrittenText className={styles.leadText} text={review.text}/>
                     <ReviewMedia review={review}/>
                     <ReviewFacts review={review}/>
-                    {review.attachment && <PhotoToggle review={review}/>}
+                    {review.attachment && <PhotoActions review={review} onOutdated={reload}/>}
                     {review.moderation_note && <p className={styles.hint} dir="auto">Note: {review.moderation_note}</p>}
                 </div>
                 {review.reports.length > 0 && <Section title="Reports" total={review.reports.length}><ReportList reports={review.reports}/></Section>}
-                <Section title="Written by"><Identity author={review}/></Section>
+                <Section title="Written by"><Identity author={review}/>{review.attachment && <SentFrom author={review.attachment} label="Photo sent from"/>}</Section>
                 {review.replies.length > 0 && (
                     <Section title="Replies" total={review.replies.length}>
                         <ul className={styles.rows}>
@@ -182,10 +183,12 @@ export function Decision({hideLabel, canHide, reasons, onHide, children}: {
     );
 }
 
-function PhotoToggle({review}: { review: AdminReview }) {
+function PhotoActions({review, onOutdated}: { review: AdminReview; onOutdated: () => void }) {
     const toast = useToast();
     const photo = review.attachment!;
+    const shown = photo.visible && review.visible && !review.deleted_at;
     const [busy, setBusy] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const toggle = () => {
         setBusy(true);
         setReviewAttachmentVisibility(photo.id, {visible: !photo.visible, reason_code: photo.visible ? "unsafe_or_explicit_media" : undefined})
@@ -196,7 +199,20 @@ function PhotoToggle({review}: { review: AdminReview }) {
             .catch((err: unknown) => toast(errorMessage(err)))
             .finally(() => setBusy(false));
     };
-    return <div><Button disabled={busy} size="sm" type="button" variant="outline" onClick={toggle}>{photo.visible ? "Hide only the photo" : "Make the photo public"}</Button></div>;
+    return (
+        <div className={styles.buttons}>
+            <Button disabled={busy} size="sm" type="button" variant="outline" onClick={toggle}>{photo.visible ? "Hide only the photo" : "Make the photo public"}</Button>
+            {!shown && <Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => setDeleting(true)}><Trash2 size={15}/> Delete photo permanently</Button>}
+            {deleting && (
+                <DeletePhotosDialog
+                    photos={[{id: photo.id, created_at: photo.created_at, review_id: review.id}]}
+                    onClose={() => setDeleting(false)}
+                    onDeleted={ids => ids.length > 0 && announce({kind: "review", review: {...review, attachment: undefined}})}
+                    onOutdated={onOutdated}
+                />
+            )}
+        </div>
+    );
 }
 
 export function SiteLink({email}: { email: string }) {

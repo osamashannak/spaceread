@@ -51,6 +51,7 @@ func TestOnlyAlternativesAreKeptForTwelveHours(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	server.listRefresh.latest = func(context.Context) (string, error) { return "", nil }
 	routes := server.Routes()
 
 	for _, test := range []struct{ path, param, lifetime string }{

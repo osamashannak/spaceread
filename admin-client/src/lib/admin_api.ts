@@ -195,7 +195,17 @@ export type AdminCourseFileDecisionResponse = {
     action: string;
 };
 
-export type AdminReview = {
+/** Where something was sent from. Older things only have the address and browser of the visitor's first visit. */
+export type AdminSender = {
+    ip_address?: string;
+    ip_from?: "submission" | "first_visit";
+    /** False when the address was saved while the sender could still choose it. */
+    ip_checked: boolean;
+    user_agent?: string;
+    user_agent_from?: "submission" | "first_visit";
+};
+
+export type AdminReview = AdminSender & {
     sort_index: string;
     id: string;
     professor_email: string;
@@ -223,8 +233,6 @@ export type AdminReview = {
     student_verified: boolean;
     session_id?: string;
     user_id?: string;
-    ip_address?: string;
-    user_agent?: string;
     browser_fingerprint?: AdminClientFingerprint;
     thumbmark_fingerprint?: string;
     creep_fingerprint?: string;
@@ -298,7 +306,7 @@ export type AdminClientFingerprintComponent = {
     error?: string;
 };
 
-export type AdminReviewAttachment = {
+export type AdminReviewAttachment = AdminSender & {
     id: string;
     mime_type: string;
     size: number;
@@ -313,10 +321,9 @@ export type AdminReviewAttachment = {
     created_at: string;
     url: string;
     blob_name: string;
-    ip_address?: string;
 };
 
-export type AdminReviewReport = {
+export type AdminReviewReport = AdminSender & {
     id: string;
     review_id: string;
     reason: string;
@@ -331,7 +338,7 @@ export type AdminReviewReport = {
     resolution_note?: string;
 };
 
-export type AdminReviewReply = {
+export type AdminReviewReply = AdminSender & {
     id: string;
     review_id: string;
     text: string;
@@ -350,16 +357,13 @@ export type AdminReviewReply = {
     like_count: number;
     session_id: string;
     user_id?: string;
-    ip_address?: string;
 };
 
-export type AdminReviewRating = {
+export type AdminReviewRating = AdminSender & {
     review_id: string;
     value: "like" | "dislike";
     session_id: string;
     user_id?: string;
-    ip_address: string;
-    user_agent?: string;
     thumbmark_fingerprint?: string;
     creep_fingerprint?: string;
     created_at: string;
@@ -398,6 +402,7 @@ export type AdminEntitySession = {
     user_id?: string;
     user_agent?: string;
     ip_address: string;
+    ip_checked: boolean;
     created_at?: string;
 };
 
@@ -519,7 +524,7 @@ export type AdminReviewRatingSummary = {
     created_at: string;
 };
 
-export type AdminReviewAttachmentSummary = {
+export type AdminReviewAttachmentSummary = AdminSender & {
     id: string;
     review_id?: string;
     mime_type: string;
@@ -529,15 +534,15 @@ export type AdminReviewAttachmentSummary = {
     visible: boolean;
     reviewed: boolean;
     blob_name: string;
-    ip_address?: string;
     created_at: string;
     url: string;
     professor_name?: string;
     review_text?: string;
     review_deleted: boolean;
+    review_hidden: boolean;
 };
 
-export type AdminProfessorRequestSummary = {
+export type AdminProfessorRequestSummary = AdminSender & {
     id: string;
     professor_name: string;
     professor_email?: string;
@@ -606,13 +611,14 @@ export type AdminCourseFilePreview = {
     more_hidden?: number;
 };
 
-export type AdminCourseFileReport = {
+export type AdminCourseFileReport = AdminSender & {
+    session_id: string;
     reason: string;
     details?: string;
     created_at: string;
 };
 
-export type AdminCourseFileSummary = {
+export type AdminCourseFileSummary = AdminSender & {
     id: string;
     name: string;
     type: string;
@@ -943,7 +949,7 @@ export async function listAdminReviewPhotos(query: FeedQuery & { all_uploads?: b
 
 export type AdminDeleteReviewPhotosResponse = {
     deleted_ids: string[];
-    /** On a review, so they can only be hidden. */
+    /** Shown on a review, so they have to be hidden first. */
     in_use_ids: string[];
     /** The stored file couldn't be deleted, so they were kept. */
     failed_ids: string[];

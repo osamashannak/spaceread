@@ -2,10 +2,13 @@ package blobstorage
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
+	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
 	"github.com/osamashannak/uaeu-space/services/pkg/utils"
@@ -81,5 +84,38 @@ func TestDeleteObject(t *testing.T) {
 	}
 	if err := storage.DeleteObject(context.Background(), "forbidden"); err == nil {
 		t.Error("a refused delete should return an error")
+	}
+}
+
+func TestTemporaryURL(t *testing.T) {
+	t.Setenv("AZURE_STORAGE_ACCOUNT", "photos")
+	t.Setenv("AZURE_STORAGE_ACCESS_KEY", base64.StdEncoding.EncodeToString([]byte("test")))
+	storage, err := New("attachments")
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := func(clock string) string {
+		now, err := time.Parse(time.RFC3339, clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return storage.temporaryURL("1.jpg", now)
+	}
+
+	first := link("2026-01-02T10:00:00Z")
+	parsed, err := url.Parse(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := parsed.Query()
+	if parsed.Path != "/attachments/1.jpg" || query.Get("sig") == "" || query.Get("sp") != "r" || query.Get("spr") != "https" ||
+		query.Get("se") != "2026-01-02T12:00:00Z" || query.Get("rscc") != TemporaryCacheControl {
+		t.Errorf("got %s", first)
+	}
+	if link("2026-01-02T10:59:59Z") != first {
+		t.Error("the link should stay the same within an hour, so that browsers can keep the photo")
+	}
+	if link("2026-01-02T11:00:00Z") == first {
+		t.Error("the link should change every hour")
 	}
 }

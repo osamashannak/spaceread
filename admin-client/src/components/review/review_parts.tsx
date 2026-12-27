@@ -4,8 +4,8 @@ import {DetailsLink} from "@/components/details/details_context";
 import {Badge} from "@/components/ui/badge";
 import {ZoomImage} from "@/components/ui/zoom_image";
 import {useAdminData} from "@/layouts/admin_data";
-import type {AdminReview, AdminReviewReport} from "@/lib/admin_api";
-import {count, deviceName, formatNumber, timeAgo} from "@/lib/format";
+import type {AdminReview, AdminReviewReport, AdminSender} from "@/lib/admin_api";
+import {count, deviceName, formatExactTime, formatNumber, timeAgo} from "@/lib/format";
 import {type Status, parseReport} from "@/lib/labels";
 import {cn} from "@/lib/utils";
 import styles from "./review.module.scss";
@@ -75,6 +75,7 @@ export function ReportList({reports}: { reports: AdminReviewReport[] }) {
                         <strong dir="auto">{category}</strong>
                         {report.resolved ? <span className={styles.closed}>Closed</span> : <time dateTime={report.created_at}>{timeAgo(report.created_at)}</time>}
                         {details && <p dir="auto">{details}</p>}
+                        <SentFrom author={report}/>
                     </li>
                 );
             })}
@@ -82,7 +83,7 @@ export function ReportList({reports}: { reports: AdminReviewReport[] }) {
     );
 }
 
-type Author = { session_id?: string; user_id?: string; ip_address?: string; user_agent?: string; thumbmark_fingerprint?: string; creep_fingerprint?: string };
+type Author = AdminSender & { session_id?: string; user_id?: string; created_at?: string; thumbmark_fingerprint?: string; creep_fingerprint?: string };
 
 /** Who sent something, as far as SpaceRead can tell. Most students have no account. */
 export function Identity({author}: { author: Author }) {
@@ -91,11 +92,34 @@ export function Identity({author}: { author: Author }) {
         <dl className={styles.identity}>
             {author.user_id && <><dt>Account</dt><dd><DetailsLink id={author.user_id} type="user">Open account</DetailsLink></dd></>}
             {author.session_id && <><dt>Visitor</dt><dd><DetailsLink id={author.session_id} type="session">Everything they sent</DetailsLink></dd></>}
-            {author.ip_address && <><dt>IP address</dt><dd><IpLink address={author.ip_address}/></dd></>}
-            {author.user_agent && <><dt>Device</dt><dd title={author.user_agent}>{deviceName(author.user_agent)}</dd></>}
+            {author.created_at && <><dt>Sent</dt><dd>{formatExactTime(author.created_at).map(time => <span key={time}>{time}</span>)}</dd></>}
+            {author.ip_address && (
+                <>
+                    <dt>{author.ip_from === "submission" ? "Address when sent" : "Address at first visit"}</dt>
+                    <dd><IpLink address={author.ip_address}/><AddressNotes firstVisit={author.ip_from !== "submission"} unchecked={!author.ip_checked}/></dd>
+                </>
+            )}
+            {author.user_agent && (
+                <><dt>{author.user_agent_from === "submission" ? "Device when sent" : "Device at first visit"}</dt><dd title={author.user_agent}>{deviceName(author.user_agent)}</dd></>
+            )}
             {fingerprint && <><dt>Browser</dt><dd><Fingerprint value={fingerprint}/></dd></>}
         </dl>
     );
+}
+
+/** What to know before relying on an address. */
+export function AddressNotes({firstVisit, unchecked}: { firstVisit?: boolean; unchecked: boolean }) {
+    return (
+        <>
+            {firstVisit && <small>May be someone else, if they shared the browser or changed network since</small>}
+            {unchecked && <small>Unreliable: at that time, senders could fake their address</small>}
+        </>
+    );
+}
+
+/** Closed at first, for lists where who sent it rarely matters. */
+export function SentFrom({author, label = "Sent from"}: { author: Author; label?: string }) {
+    return <details className={styles.sentFrom}><summary>{label}</summary><Identity author={author}/></details>;
 }
 
 export function IpLink({address}: { address: string }) {

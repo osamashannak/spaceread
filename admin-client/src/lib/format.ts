@@ -22,6 +22,14 @@ export function formatDateTime(value: string) {
     return dateTimes.format(new Date(value));
 }
 
+/** The time to the second in the UAE and in UTC, wherever the admin is. */
+export function formatExactTime(value: string) {
+    return [["Asia/Dubai", "UAE time"], ["UTC", "UTC"]].map(([timeZone, name]) => {
+        const time = new Intl.DateTimeFormat("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone});
+        return `${time.format(new Date(value))} ${name}`;
+    });
+}
+
 export function formatTime(value: string) {
     return times.format(new Date(value));
 }

@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -278,19 +279,15 @@ func buildSuspiciousReviewRatingPairsQuery(opts ListSuspiciousReviewRatingPairOp
 			CASE WHEN rr1.value THEN 'like' ELSE 'dislike' END,
 			rr1.session_id,
 			rr1.user_id,
-			rr1.ip_address::text,
-			s1.user_agent,
 			rr1.thumbmark_fingerprint,
 			rr1.creep_fingerprint,
-			rr1.created_at,
+			rr1.created_at,`+senderColumns("rr1", "s1")+`,
 			CASE WHEN rr2.value THEN 'like' ELSE 'dislike' END,
 			rr2.session_id,
 			rr2.user_id,
-			rr2.ip_address::text,
-			s2.user_agent,
 			rr2.thumbmark_fingerprint,
 			rr2.creep_fingerprint,
-			rr2.created_at,
+			rr2.created_at,`+senderColumns("rr2", "s2")+`,
 			page.suspicion_score,
 			page.created_delta_seconds,
 			page.same_ip,
@@ -326,7 +323,7 @@ func (db *AdminDB) ListSuspiciousReviewRatingPairs(ctx context.Context, opts Lis
 	pairs := make([]v1.AdminSuspiciousReviewRatingPair, 0)
 	err := db.queryInMemory(ctx, query, args, func(rows pgx.Rows) error {
 		var pair v1.AdminSuspiciousReviewRatingPair
-		if err := rows.Scan(
+		if err := rows.Scan(slices.Concat([]any{
 			&pair.Review.ID,
 			&pair.Review.ProfessorEmail,
 			&pair.Review.ProfessorName,
@@ -340,19 +337,17 @@ func (db *AdminDB) ListSuspiciousReviewRatingPairs(ctx context.Context, opts Lis
 			&pair.Rating1.Value,
 			&pair.Rating1.SessionID,
 			&pair.Rating1.UserID,
-			&pair.Rating1.IPAddress,
-			&pair.Rating1.UserAgent,
 			&pair.Rating1.ThumbmarkFingerprint,
 			&pair.Rating1.CreepFingerprint,
 			&pair.Rating1.CreatedAt,
+		}, senderTargets(&pair.Rating1.AdminSender), []any{
 			&pair.Rating2.Value,
 			&pair.Rating2.SessionID,
 			&pair.Rating2.UserID,
-			&pair.Rating2.IPAddress,
-			&pair.Rating2.UserAgent,
 			&pair.Rating2.ThumbmarkFingerprint,
 			&pair.Rating2.CreepFingerprint,
 			&pair.Rating2.CreatedAt,
+		}, senderTargets(&pair.Rating2.AdminSender), []any{
 			&pair.SuspicionScore,
 			&pair.CreatedDeltaSeconds,
 			&pair.SameIP,
@@ -361,7 +356,7 @@ func (db *AdminDB) ListSuspiciousReviewRatingPairs(ctx context.Context, opts Lis
 			&pair.SameCreep,
 			&pair.SameValue,
 			&pair.CloseTiming,
-		); err != nil {
+		})...); err != nil {
 			return err
 		}
 

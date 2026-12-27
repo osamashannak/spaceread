@@ -1,13 +1,14 @@
 import {useState} from "react";
 import {Trash2} from "lucide-react";
 import {DetailsLink} from "@/components/details/details_context";
+import {DeletePhotosDialog} from "@/components/review/delete_photos_dialog";
+import {SentFrom} from "@/components/review/review_parts";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
-import {Dialog} from "@/components/ui/dialog";
-import {Empty, ErrorNotice, FilterTabs, ListState, LoadMore, Page, Spinner} from "@/components/ui/page";
+import {Empty, ErrorNotice, FilterTabs, ListState, LoadMore, Page} from "@/components/ui/page";
 import {useToast} from "@/components/ui/toast";
 import {ZoomImage} from "@/components/ui/zoom_image";
-import {type AdminReviewAttachmentSummary, deleteAdminReviewPhotos, listAdminReviewPhotos, setReviewAttachmentVisibility} from "@/lib/admin_api";
+import {type AdminReviewAttachmentSummary, listAdminReviewPhotos, setReviewAttachmentVisibility} from "@/lib/admin_api";
 import {announce, useChanges} from "@/lib/changes";
 import {count, errorMessage, timeAgo} from "@/lib/format";
 import {useList} from "@/lib/use_list";
@@ -30,8 +31,9 @@ export function PhotosPage() {
     }, photo => photo.id);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [deleting, setDeleting] = useState<Photo[]>([]);
-    const deletable = list.items.filter(photo => !photo.review_id);
-    const chosen = deletable.filter(photo => selected.has(photo.id));
+    // Photos on a review are deleted one at a time, so that nobody deletes them by accident.
+    const selectable = list.items.filter(photo => !photo.review_id);
+    const chosen = selectable.filter(photo => selected.has(photo.id));
 
     function select(id: string, on: boolean) {
         setSelected(current => {
@@ -43,9 +45,11 @@ export function PhotosPage() {
     }
 
     useChanges(change => {
-        if (change.kind !== "review" || !change.review.attachment) return;
-        const {id, visible: shown, reviewed} = change.review.attachment;
-        list.setItems(current => current.map(item => item.id === id ? {...item, visible: shown, reviewed} : item));
+        if (change.kind !== "review") return;
+        const {id: reviewId, attachment, visible: reviewShown} = change.review;
+        list.setItems(current => attachment
+            ? current.map(item => item.id === attachment.id ? {...item, visible: attachment.visible, reviewed: attachment.reviewed, review_hidden: !reviewShown} : item)
+            : current.filter(item => item.review_id !== reviewId));
     });
 
     return (
@@ -55,14 +59,14 @@ export function PhotosPage() {
                 setShow(value);
             }}/>
             <ListState empty={<Empty title="No photos found"/>} list={list} shape="photos"/>
-            {deletable.length > 0 && (
+            {selectable.length > 0 && (
                 <div className={styles.toolbar}>
                     <label>
                         <input
-                            checked={chosen.length === deletable.length}
+                            checked={chosen.length === selectable.length}
                             className={listStyles.checkbox}
                             type="checkbox"
-                            onChange={event => setSelected(new Set(event.target.checked ? deletable.map(photo => photo.id) : []))}
+                            onChange={event => setSelected(new Set(event.target.checked ? selectable.map(photo => photo.id) : []))}
                         />
                         Select all that aren’t on a review
                     </label>
@@ -82,7 +86,7 @@ export function PhotosPage() {
                     <Button type="button" variant="destructive" onClick={() => setDeleting(chosen)}><Trash2 size={16}/> Delete</Button>
                 </div>
             )}
-            {deleting.length > 0 && <DeleteDialog photos={deleting} onClose={() => setDeleting([])} onDeleted={list.remove} onKept={setDeleting} onOutdated={list.reload}/>}
+            {deleting.length > 0 && <DeletePhotosDialog photos={deleting} onClose={() => setDeleting([])} onDeleted={list.remove} onKept={setDeleting} onOutdated={list.reload}/>}
         </Page>
     );
 }
@@ -93,6 +97,7 @@ function PhotoCard({photo, selected, onSelect, onDelete}: { photo: Photo; select
     const [missing, setMissing] = useState(false);
     // Only these are shown to anyone, so only these can be hidden.
     const posted = photo.review_id && !photo.review_deleted;
+    const shown = posted && !photo.review_hidden && photo.visible;
 
     async function decide(shown: boolean) {
         setBusy(true);
@@ -129,76 +134,14 @@ function PhotoCard({photo, selected, onSelect, onDelete}: { photo: Photo; select
             )}
             <div className={styles.caption}>
                 {photo.review_id && <DetailsLink dir="auto" id={photo.review_id} type="review">{photo.professor_name}</DetailsLink>}
-                {!posted && <p>{photo.review_id ? "Review deleted" : "Not on a review"}</p>}
+                {!photo.review_id ? <p>Not on a review</p> : photo.review_deleted ? <p>Review deleted</p> : photo.review_hidden && <p>Review hidden</p>}
                 <p>{timeAgo(photo.created_at)}</p>
+                <SentFrom author={photo}/>
             </div>
-            {posted && (
-                <div className={styles.actions}>
-                    <Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => void decide(!photo.visible)}>{photo.visible ? "Hide photo" : "Make public"}</Button>
-                </div>
-            )}
-            {!photo.review_id && (
-                <div className={styles.actions}>
-                    <Button size="sm" type="button" variant="outline" onClick={onDelete}><Trash2 size={15}/> Delete</Button>
-                </div>
-            )}
+            <div className={styles.actions}>
+                {posted && <Button disabled={busy} size="sm" type="button" variant="outline" onClick={() => void decide(!photo.visible)}>{photo.visible ? "Hide photo" : "Make public"}</Button>}
+                {!shown && <Button disabled={busy} size="sm" type="button" variant="outline" onClick={onDelete}><Trash2 size={15}/> Delete</Button>}
+            </div>
         </li>
-    );
-}
-
-type DeleteDialogProps = {
-    photos: Photo[];
-    onClose: () => void;
-    onDeleted: (ids: string[]) => void;
-    /** Some files couldn't be deleted. The dialog stays open to try those again. */
-    onKept: (photos: Photo[]) => void;
-    /** Some were put on a review after the page was loaded. */
-    onOutdated: () => void;
-};
-
-function DeleteDialog({photos, onClose, onDeleted, onKept, onOutdated}: DeleteDialogProps) {
-    const toast = useToast();
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
-    const one = photos.length === 1;
-    const recent = photos.filter(photo => Date.now() - Date.parse(photo.created_at) < 3_600_000).length;
-
-    async function remove() {
-        setBusy(true);
-        setError("");
-        try {
-            const {deleted_ids: deleted, in_use_ids: inUse, failed_ids: failed} = await deleteAdminReviewPhotos(photos.map(photo => photo.id));
-            onDeleted(deleted);
-            if (failed.length > 0) {
-                onKept(photos.filter(photo => failed.includes(photo.id)));
-                setError(`${deleted.length > 0 ? `${count(deleted.length, "photo")} deleted, but ` : ""}${count(failed.length, "photo")} couldn’t be. Please try again.`);
-                setBusy(false);
-                return;
-            }
-            const kept = inUse.length > 0 && `${count(inUse.length, "photo")} kept, because ${inUse.length === 1 ? "it is" : "they are"} on a review now`;
-            toast([deleted.length > 0 && `${count(deleted.length, "photo")} deleted`, kept].filter(Boolean).join(". "));
-            onClose();
-            if (kept) onOutdated();
-        } catch (err) {
-            setError(errorMessage(err));
-            setBusy(false);
-        }
-    }
-
-    return (
-        <Dialog
-            actions={(
-                <>
-                    <Button autoFocus disabled={busy} type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button disabled={busy} type="button" variant="destructive" onClick={() => void remove()}>{busy ? <Spinner/> : <Trash2 size={16}/>} Delete{!one && ` ${photos.length}`}</Button>
-                </>
-            )}
-            title={one ? "Delete this photo?" : `Delete ${count(photos.length, "photo")}?`}
-            onClose={() => !busy && onClose()}
-        >
-            <p>{one ? "It" : "They"} will be removed from SpaceRead’s storage. This can’t be undone.</p>
-            {recent > 0 && <p>{one ? "It was" : `${recent} of them ${recent === 1 ? "was" : "were"}`} uploaded less than an hour ago, so someone may still be writing a review with {recent === 1 ? "it" : "them"}.</p>}
-            {error && <ErrorNotice>{error}</ErrorNotice>}
-        </Dialog>
     );
 }

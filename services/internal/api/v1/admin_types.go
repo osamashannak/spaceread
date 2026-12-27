@@ -215,8 +215,6 @@ type AdminReview struct {
 	StudentVerified      bool                    `json:"student_verified"`
 	SessionID            *int64                  `json:"session_id,string,omitempty"`
 	UserID               *int64                  `json:"user_id,string,omitempty"`
-	IPAddress            *string                 `json:"ip_address,omitempty"`
-	UserAgent            *string                 `json:"user_agent,omitempty"`
 	BrowserFingerprint   *json.RawMessage        `json:"browser_fingerprint,omitempty"`
 	ThumbmarkFingerprint *string                 `json:"thumbmark_fingerprint,omitempty"`
 	CreepFingerprint     *string                 `json:"creep_fingerprint,omitempty"`
@@ -226,6 +224,20 @@ type AdminReview struct {
 	Replies              []AdminReviewReply      `json:"replies"`
 	Ratings              []AdminReviewRating     `json:"ratings"`
 	ActionHistory        []AdminModerationAction `json:"action_history"`
+	AdminSender
+}
+
+// AdminSender is where a submission came from. Older ones have no address or browser of their own, so
+// those of the visitor's first visit are used. Someone else may have been using the browser then.
+type AdminSender struct {
+	IPAddress *string `json:"ip_address,omitempty"`
+	// IPFrom is "submission" or "first_visit".
+	IPFrom *string `json:"ip_from,omitempty"`
+	// IPChecked is false when the address was saved while the sender could still choose it.
+	IPChecked bool    `json:"ip_checked"`
+	UserAgent *string `json:"user_agent,omitempty"`
+	// UserAgentFrom is "submission" or "first_visit".
+	UserAgentFrom *string `json:"user_agent_from,omitempty"`
 }
 
 type AdminReviewAttachment struct {
@@ -243,7 +255,7 @@ type AdminReviewAttachment struct {
 	CreatedAt            time.Time  `json:"created_at"`
 	URL                  string     `json:"url"`
 	BlobName             string     `json:"blob_name"`
-	IPAddress            *string    `json:"ip_address,omitempty"`
+	AdminSender
 }
 
 type AdminReviewReport struct {
@@ -259,6 +271,7 @@ type AdminReviewReport struct {
 	ResolutionAction     *string    `json:"resolution_action,omitempty"`
 	ResolutionReasonCode *string    `json:"resolution_reason_code,omitempty"`
 	ResolutionNote       *string    `json:"resolution_note,omitempty"`
+	AdminSender
 }
 
 type AdminReviewReply struct {
@@ -280,7 +293,7 @@ type AdminReviewReply struct {
 	LikeCount            int16      `json:"like_count"`
 	SessionID            int64      `json:"session_id,string"`
 	UserID               *int64     `json:"user_id,string,omitempty"`
-	IPAddress            *string    `json:"ip_address,omitempty"`
+	AdminSender
 }
 
 type AdminReviewRating struct {
@@ -288,11 +301,10 @@ type AdminReviewRating struct {
 	Value                string    `json:"value"`
 	SessionID            int64     `json:"session_id,string"`
 	UserID               *int64    `json:"user_id,string,omitempty"`
-	IPAddress            string    `json:"ip_address"`
-	UserAgent            *string   `json:"user_agent,omitempty"`
 	ThumbmarkFingerprint *string   `json:"thumbmark_fingerprint,omitempty"`
 	CreepFingerprint     *string   `json:"creep_fingerprint,omitempty"`
 	CreatedAt            time.Time `json:"created_at"`
+	AdminSender
 }
 
 type AdminModerationAction struct {
@@ -442,6 +454,7 @@ type AdminEntitySession struct {
 	UserID    *int64     `json:"user_id,string,omitempty"`
 	UserAgent *string    `json:"user_agent,omitempty"`
 	IPAddress string     `json:"ip_address"`
+	IPChecked bool       `json:"ip_checked"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 }
 
@@ -573,13 +586,14 @@ type AdminReviewAttachmentSummary struct {
 	Visible   bool      `json:"visible"`
 	Reviewed  bool      `json:"reviewed"`
 	BlobName  string    `json:"blob_name"`
-	IPAddress *string   `json:"ip_address,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	URL       string    `json:"url"`
 	// Set when the photo is attached to a review.
 	ProfessorName *string `json:"professor_name,omitempty"`
 	ReviewText    *string `json:"review_text,omitempty"`
 	ReviewDeleted bool    `json:"review_deleted"`
+	ReviewHidden  bool    `json:"review_hidden"`
+	AdminSender
 }
 
 type AdminReviewAttachmentsDeleteRequest struct {
@@ -588,7 +602,7 @@ type AdminReviewAttachmentsDeleteRequest struct {
 
 type AdminReviewAttachmentsDeleteResponse struct {
 	DeletedIDs []string `json:"deleted_ids"`
-	// InUseIDs are photos on a review, which can only be hidden.
+	// InUseIDs are photos shown on a review, which have to be hidden first.
 	InUseIDs []string `json:"in_use_ids"`
 	// FailedIDs are photos whose stored file couldn't be deleted. They are kept.
 	FailedIDs []string `json:"failed_ids"`
@@ -609,6 +623,7 @@ type AdminProfessorRequestSummary struct {
 	ModerationReasonCode   *string    `json:"moderation_reason_code,omitempty"`
 	ModerationNote         *string    `json:"moderation_note,omitempty"`
 	ResolvedProfessorEmail *string    `json:"resolved_professor_email,omitempty"`
+	AdminSender
 }
 
 type AdminProfessorRequest struct {
@@ -664,12 +679,15 @@ type AdminCourseFileSummary struct {
 	Scan                 AdminCourseFileScan     `json:"scan"`
 	OpenReports          []AdminCourseFileReport `json:"open_reports,omitempty"`
 	ActionHistory        []AdminModerationAction `json:"action_history,omitempty"`
+	AdminSender
 }
 
 type AdminCourseFileReport struct {
+	SessionID int64     `json:"session_id,string"`
 	Reason    string    `json:"reason"`
 	Details   *string   `json:"details,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	AdminSender
 }
 
 // AdminCourseFileScan is the result of the malware scan. Only files with

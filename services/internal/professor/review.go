@@ -8,6 +8,7 @@ import (
 	"github.com/osamashannak/uaeu-space/services/internal/professor/model"
 	"github.com/osamashannak/uaeu-space/services/internal/professor/policywarning"
 	"github.com/osamashannak/uaeu-space/services/internal/professor/ranking"
+	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
 	"github.com/osamashannak/uaeu-space/services/pkg/google/recaptcha"
 	"github.com/osamashannak/uaeu-space/services/pkg/jsonutil"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
@@ -185,19 +186,21 @@ func (s *Server) PostReview() http.Handler {
 		request.Text = utils.ReviewTextCleaner(request.Text)
 
 		var attachmentInfo *v1.ReviewAttachment
+		attachmentVisible := false
 
 		if request.Attachment != nil {
-			attachment, err := s.db.GetReviewAttachment(ctx, *request.Attachment)
+			attachment, err := s.db.GetUnusedReviewAttachment(ctx, *request.Attachment)
 
 			if err != nil || attachment == nil {
 				logger.Debugf("failed to get review attachment: %v", err)
 			} else {
 				logger.Debugf("review attachment: %v", attachment)
+				attachmentVisible = attachment.Visible
 				attachmentInfo = &v1.ReviewAttachment{
 					ID:       attachment.ID,
 					Height:   attachment.Height,
 					Width:    attachment.Width,
-					URL:      s.storage.FormatSASURL(attachment.BlobName, ""),
+					URL:      s.storage.TemporaryURL(attachment.BlobName),
 					MimeType: attachment.MimeType,
 				}
 			}
@@ -243,7 +246,7 @@ func (s *Server) PostReview() http.Handler {
 
 		moderationWarning := policywarning.ReviewModerationWarning(request.Text, s.unsafeReviewText(ctx, reviewID, request.Text))
 
-		ipAddress := utils.GetClientIP(r)
+		sender := utils.SenderOf(r)
 		now := time.Now()
 		browserFingerprint, thumbmarkFingerprint, creepFingerprint := sanitizeClientFingerprint(request.ClientFingerprint)
 
@@ -255,10 +258,10 @@ func (s *Server) PostReview() http.Handler {
 			CourseTaken:          request.CourseTaken,
 			GradeReceived:        request.GradeReceived,
 			ProfessorEmail:       *request.ProfessorEmail,
-			UaeuOrigin:           subnetchecker.CheckIP(ipAddress),
+			UaeuOrigin:           subnetchecker.CheckIP(sender.IPAddress),
 			Visible:              moderationWarning == nil,
 			Language:             reviewLanguage(request.Text),
-			IpAddress:            ipAddress,
+			Sender:               sender,
 			SessionId:            &profile.SessionId,
 			UserId:               profile.UserId,
 			CreatedAt:            now,
@@ -320,6 +323,11 @@ func (s *Server) PostReview() http.Handler {
 			if err != nil {
 				logger.Warnf("failed to get course name for review %d: %v", review.ID, err)
 			}
+		}
+
+		// Kept for the admins, but not even its uploader gets a link to share.
+		if !attachmentVisible {
+			attachmentInfo = nil
 		}
 
 		var response = v1.ReviewPostResponse{
@@ -603,7 +611,7 @@ func (s *Server) TranslateReview() http.Handler {
 			return
 		}
 
-		review, err := s.db.GetReview(ctx, reviewId)
+		review, err := s.db.GetPublicReview(ctx, reviewId)
 
 		if err != nil {
 			logger.Errorf("failed to get review: %v", err)
@@ -727,7 +735,7 @@ func (s *Server) ReportReview() http.Handler {
 
 		logger.Debugf("received request to translate review with ID: %d", request.ReviewID)
 
-		review, err := s.db.GetReview(ctx, request.ReviewID)
+		review, err := s.db.GetPublicReview(ctx, request.ReviewID)
 
 		if err != nil {
 			logger.Errorf("failed to get review: %v", err)
@@ -754,6 +762,7 @@ func (s *Server) ReportReview() http.Handler {
 			ReviewId:  review.ID,
 			Reason:    request.Reason,
 			SessionId: profile.SessionId,
+			Sender:    utils.SenderOf(r),
 		})
 
 		if err != nil {
@@ -871,7 +880,7 @@ func (s *Server) UploadReviewAttachment() http.Handler {
 
 		attachmentId := int64(s.generator.Next())
 		finalBlobName := fmt.Sprintf("%d%s", attachmentId, extension)
-		cacheControl := "public, max-age=604800"
+		cacheControl := blobstorage.TemporaryCacheControl
 
 		err = s.storage.CreateObject(ctx, finalBlobName, &contentType, &cacheControl, nil, nil, fileBytes)
 		if err != nil {
@@ -884,19 +893,19 @@ func (s *Server) UploadReviewAttachment() http.Handler {
 			return
 		}
 
-		blobUrl := s.storage.FormatSASURL(finalBlobName, "")
+		blobUrl := s.storage.TemporaryURL(finalBlobName)
 
 		safety, err := s.vision.AnalyzeImageSafety(blobUrl)
 
 		attachment := model.ReviewAttachment{
-			ID:        attachmentId,
-			MimeType:  contentType,
-			Size:      len(fileBytes),
-			Width:     imageBounds.Width,
-			Height:    imageBounds.Height,
-			Visible:   err == nil && safety.IsSafe(),
-			BlobName:  finalBlobName,
-			IpAddress: utils.GetClientIP(r),
+			ID:       attachmentId,
+			MimeType: contentType,
+			Size:     len(fileBytes),
+			Width:    imageBounds.Width,
+			Height:   imageBounds.Height,
+			Visible:  err == nil && safety.IsSafe(),
+			BlobName: finalBlobName,
+			Sender:   utils.SenderOf(r),
 		}
 
 		err = s.db.InsertReviewAttachment(ctx, &attachment)
@@ -955,7 +964,7 @@ func (s *Server) AddReviewRating() http.Handler {
 			return
 		}
 
-		review, err := s.db.GetReview(ctx, request.ReviewID)
+		review, err := s.db.GetPublicReview(ctx, request.ReviewID)
 
 		if err != nil {
 			logger.Errorf("failed to get review: %v", err)
@@ -971,9 +980,9 @@ func (s *Server) AddReviewRating() http.Handler {
 			logger.Debugf("review not found: %d", request.ReviewID)
 			errorResponse := v1.ErrorResponse{
 				Message: "review not found",
-				Error:   http.StatusBadRequest,
+				Error:   http.StatusNotFound,
 			}
-			jsonutil.MarshalResponse(w, http.StatusBadRequest, errorResponse)
+			jsonutil.MarshalResponse(w, http.StatusNotFound, errorResponse)
 			return
 		}
 
@@ -1024,7 +1033,7 @@ func (s *Server) AddReviewRating() http.Handler {
 			SessionId:            profile.SessionId,
 			UserId:               profile.UserId,
 			Value:                *value,
-			IpAddress:            utils.GetClientIP(r),
+			Sender:               utils.SenderOf(r),
 			BrowserFingerprint:   browserFingerprint,
 			ThumbmarkFingerprint: thumbmarkFingerprint,
 			CreepFingerprint:     creepFingerprint,

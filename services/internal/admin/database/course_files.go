@@ -693,8 +693,9 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			cf.reviewer_user_id,
 			cf.moderation_reason_code,
 			cf.moderation_note,
-			cf.blob_name,`+courseFileScanColumns+`
+			cf.blob_name,`+courseFileScanColumns+`,`+senderColumns("cf", "s")+`
 		FROM course.file cf
+		LEFT JOIN account.session s ON s.id = cf.session_id
 		LEFT JOIN course.course c ON c.tag = cf.course_tag
 		WHERE cf.id = ANY($1::bigint[])`,
 		ids,
@@ -728,7 +729,7 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			&file.ModerationReasonCode,
 			&file.ModerationNote,
 			&file.BlobName,
-		}, scan.targets()...)...); err != nil {
+		}, append(scan.targets(), senderTargets(&file.AdminSender)...)...)...); err != nil {
 			return nil, err
 		}
 		if file.Scan, err = scan.result(); err != nil {
@@ -760,10 +761,11 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 
 func (db *AdminDB) attachCourseFileReports(ctx context.Context, ids []int64, filesByID map[int64]*v1.AdminCourseFileSummary) error {
 	rows, err := db.db.Pool.Query(ctx, `
-		SELECT file_id, reason, details, created_at
-		FROM course.file_report
-		WHERE file_id = ANY($1::bigint[]) AND resolved_at IS NULL
-		ORDER BY created_at DESC`, ids)
+		SELECT fr.file_id, fr.session_id, fr.reason, fr.details, fr.created_at,`+senderColumns("fr", "s")+`
+		FROM course.file_report fr
+		LEFT JOIN account.session s ON s.id = fr.session_id
+		WHERE fr.file_id = ANY($1::bigint[]) AND fr.resolved_at IS NULL
+		ORDER BY fr.created_at DESC`, ids)
 	if err != nil {
 		return err
 	}
@@ -774,7 +776,9 @@ func (db *AdminDB) attachCourseFileReports(ctx context.Context, ids []int64, fil
 			fileID int64
 			report v1.AdminCourseFileReport
 		)
-		if err := rows.Scan(&fileID, &report.Reason, &report.Details, &report.CreatedAt); err != nil {
+		if err := rows.Scan(append([]any{
+			&fileID, &report.SessionID, &report.Reason, &report.Details, &report.CreatedAt,
+		}, senderTargets(&report.AdminSender)...)...); err != nil {
 			return err
 		}
 		if file, ok := filesByID[fileID]; ok {

@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/osamashannak/uaeu-space/services/pkg/utils"
 )
 
 const (
@@ -25,7 +26,14 @@ type FileReport struct {
 	Reason    string
 	Details   string
 	SessionID int64
+	Sender    utils.Sender
 }
+
+// reporterNetwork is where a report r of session s came from. One IPv6 connection has a whole /64 of
+// addresses, so those count as one.
+const reporterNetwork = `network(set_masklen(
+	COALESCE(r.ip_address, s.ip_address),
+	CASE family(COALESCE(r.ip_address, s.ip_address)) WHEN 6 THEN 64 ELSE 32 END))`
 
 // InsertFileReport records a report on a public file, and hides the file once
 // enough different people have an open report on it.
@@ -47,8 +55,11 @@ func (db *CourseDB) InsertFileReport(ctx context.Context, report FileReport) err
 			FROM course.file_report r
 			JOIN account.session s ON s.id = r.session_id
 			WHERE r.created_at > now() - interval '1 day'
-			  AND s.ip_address = (SELECT ip_address FROM account.session WHERE id = $1)`,
-			report.SessionID).Scan(&recent); err != nil {
+			  AND `+reporterNetwork+` = (
+				SELECT `+reporterNetwork+`
+				FROM (SELECT NULLIF($2, '')::inet AS ip_address) r, account.session s
+				WHERE s.id = $1)`,
+			report.SessionID, report.Sender.IPAddress).Scan(&recent); err != nil {
 			return err
 		}
 		if recent >= maxReportsPerDay {
@@ -56,16 +67,17 @@ func (db *CourseDB) InsertFileReport(ctx context.Context, report FileReport) err
 		}
 
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO course.file_report (file_id, reason, details, session_id)
-			VALUES ($1, $2, NULLIF($3, ''), $4)
+			INSERT INTO course.file_report (file_id, reason, details, session_id, ip_address, user_agent, ip_checked)
+			VALUES ($1, $2, NULLIF($3, ''), $4, NULLIF($5, '')::inet, $6, true)
 			ON CONFLICT (file_id, session_id) WHERE resolved_at IS NULL DO NOTHING`,
-			report.FileID, report.Reason, report.Details, report.SessionID); err != nil {
+			report.FileID, report.Reason, report.Details, report.SessionID,
+			report.Sender.IPAddress, report.Sender.UserAgent); err != nil {
 			return err
 		}
 
 		var reporters int
 		if err := tx.QueryRow(ctx, `
-			SELECT count(DISTINCT s.ip_address)
+			SELECT count(DISTINCT `+reporterNetwork+`)
 			FROM course.file_report r
 			JOIN account.session s ON s.id = r.session_id
 			WHERE r.file_id = $1 AND r.resolved_at IS NULL`, report.FileID).Scan(&reporters); err != nil {

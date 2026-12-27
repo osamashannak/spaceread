@@ -153,7 +153,7 @@ func realMain(ctx context.Context) error {
 	}
 
 	professorDb := profDB.New(db, profDB.WithAttachmentURLFormatter(func(blobName string) string {
-		return blobStorage.FormatSASURL(blobName, "")
+		return blobStorage.TemporaryURL(blobName)
 	}))
 
 	gatewayClient := gateway.New(authSessionStore, sfGenerator, cfg.Gateway, authSessionStore)

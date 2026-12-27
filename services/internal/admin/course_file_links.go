@@ -134,7 +134,7 @@ func (s *Server) GetCourseFileLink() http.Handler {
 			return
 		}
 
-		ip := net.ParseIP(utils.GetClientIP(r))
+		ip := utils.LinkIP(r)
 		expiresOn := time.Now().Add(courseFileLinkDuration)
 		var query string
 		if mode == "preview" {

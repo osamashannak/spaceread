@@ -125,7 +125,7 @@ function VoteGroup({group, selected, onSelect, onSelectFrom}: {
                                 <input checked={selected.has(key)} className={listStyles.checkbox} type="checkbox" onChange={event => onSelect([key], event.target.checked)}/>
                                 <span className={styles.kind}>{vote.value === "like" ? <><ThumbsUp size={15}/> Like</> : <><ThumbsDown size={15}/> Dislike</>}</span>
                                 <span className={styles.muted}><DetailsLink id={vote.session_id} type="session">Their activity</DetailsLink></span>
-                                <span className={styles.muted}><IpLink address={vote.ip_address}/></span>
+                                <span className={styles.muted}>{vote.ip_address && <IpLink address={vote.ip_address}/>}{!vote.ip_checked && <span title="At that time, senders could fake their address"> (unreliable)</span>}</span>
                                 <span className={styles.muted}>{deviceName(vote.user_agent)}</span>
                                 <time dateTime={vote.created_at}>{formatDateTime(vote.created_at)}</time>
                             </label>

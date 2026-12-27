@@ -8,12 +8,22 @@ import (
 	"github.com/osamashannak/uaeu-space/services/internal/professor/model"
 )
 
+// GetReply also returns hidden replies, so that their author can delete them.
 func (db *ProfessorDB) GetReply(ctx context.Context, id int64) (*model.ReviewReply, error) {
+	return db.getReply(ctx, `id = $1`, id)
+}
+
+// GetVisibleReply returns a reply that is shown under this review, or nil. It doesn't check the review itself.
+func (db *ProfessorDB) GetVisibleReply(ctx context.Context, reviewId, id int64) (*model.ReviewReply, error) {
+	return db.getReply(ctx, `id = $1 AND review_id = $2 AND visible`, id, reviewId)
+}
+
+func (db *ProfessorDB) getReply(ctx context.Context, condition string, args ...any) (*model.ReviewReply, error) {
 	var reply model.ReviewReply
 
 	err := db.Db.Pool.QueryRow(ctx,
 		`SELECT id, review_id, session_id, user_id
-		 FROM professor.review_reply WHERE id = $1 AND deleted_at IS NULL`, id).Scan(
+		 FROM professor.review_reply WHERE deleted_at IS NULL AND `+condition, args...).Scan(
 		&reply.ID,
 		&reply.ReviewId,
 		&reply.SessionId,
@@ -48,10 +58,11 @@ func (db *ProfessorDB) GetReplySessionName(ctx context.Context, reviewId, sessio
 func (db *ProfessorDB) InsertReply(ctx context.Context, reply *model.ReviewReply) error {
 	_, err := db.Db.Pool.Exec(ctx,
 		`INSERT INTO professor.review_reply (
-			id, content, gif, review_id, session_id, user_id, mention_id, op, visible
+			id, content, gif, review_id, session_id, user_id, mention_id, op, visible, ip_address, user_agent, ip_checked
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		reply.ID, reply.Content, reply.Gif, reply.ReviewId, reply.SessionId, reply.UserId, reply.MentionId, reply.Op, reply.Visible)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULLIF($10, '')::inet, $11, true)`,
+		reply.ID, reply.Content, reply.Gif, reply.ReviewId, reply.SessionId, reply.UserId, reply.MentionId, reply.Op, reply.Visible,
+		reply.Sender.IPAddress, reply.Sender.UserAgent)
 	return err
 }
 
@@ -61,11 +72,16 @@ func (db *ProfessorDB) SoftDeleteReply(ctx context.Context, id int64) error {
 	return err
 }
 
-func (db *ProfessorDB) LikeReply(ctx context.Context, replyId, sessionId int64, userId *int64) error {
-	_, err := db.Db.Pool.Exec(ctx,
-		`INSERT INTO professor.reply_like (reply_id, session_id, user_id) VALUES ($1, $2, $3)`,
+// LikeReply returns false when there is no such reply that anyone can open.
+func (db *ProfessorDB) LikeReply(ctx context.Context, replyId, sessionId int64, userId *int64) (bool, error) {
+	result, err := db.Db.Pool.Exec(ctx,
+		`INSERT INTO professor.reply_like (reply_id, session_id, user_id)
+		 SELECT reply.id, $2::bigint, $3::bigint
+		 FROM professor.review_reply reply
+		 JOIN professor.review r ON r.id = reply.review_id
+		 WHERE reply.id = $1 AND reply.visible AND reply.deleted_at IS NULL AND `+publicReview,
 		replyId, sessionId, userId)
-	return err
+	return result.RowsAffected() > 0, err
 }
 
 func (db *ProfessorDB) UnlikeReply(ctx context.Context, replyId, sessionId int64, userId *int64) error {

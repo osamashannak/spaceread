@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/osamashannak/uaeu-space/services/pkg/cache"
+	"github.com/osamashannak/uaeu-space/services/pkg/logging"
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -114,44 +118,71 @@ func IsGoogleServiceIP(ip net.IP) bool {
 	return false
 }
 
-// GetClientIP extracts the first non-Google IP from X-Forwarded-For, falling
-// back to RemoteAddr for local development and direct requests.
+// Google adds the visitor's address at the end of X-Forwarded-For, after whatever the visitor sent.
+// With a load balancer in front of Cloud Run, its own address follows: set TRUSTED_PROXY_HOPS to the
+// number of addresses that come after the visitor's. It is 0 for the domains mapped to Cloud Run.
+var trustedProxyHops = sync.OnceValue(func() int {
+	hops, err := strconv.Atoi(os.Getenv("TRUSTED_PROXY_HOPS"))
+	if err != nil || hops < 0 {
+		return 0
+	}
+	return hops
+})
+
+// GetClientIP returns the address that a request came from. It never uses the addresses at the start of
+// X-Forwarded-For, as the sender can write anything there. Without the header, as in development, it is
+// the address of the connection.
 func GetClientIP(r *http.Request) string {
 	if r == nil {
 		return ""
 	}
+	ip := clientIP(r, trustedProxyHops())
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
 
-	xffHeader := r.Header.Get("X-Forwarded-For")
-	if xffHeader != "" {
-		ips := strings.Split(xffHeader, ",")
-		var fallbackIPv6 string
-		for _, ipstr := range ips {
-			parsed := parseClientIP(ipstr)
-			if parsed == nil {
-				continue
-			}
-			// Skip Google proxies.
-			if shouldSkipGoogleServiceIP(parsed) {
-				continue
-			}
-			// Prefer IPv4.
-			if v4 := parsed.To4(); v4 != nil {
-				return v4.String()
-			}
-			if fallbackIPv6 == "" {
-				fallbackIPv6 = parsed.String()
-			}
-		}
-		if fallbackIPv6 != "" {
-			return fallbackIPv6
+func clientIP(r *http.Request, hops int) net.IP {
+	// The header can be sent more than once, and Google's address is in the last one.
+	addresses := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	if position := len(addresses) - 1 - hops; position >= 0 {
+		if ip := parseClientIP(addresses[position]); ip != nil {
+			return ip
 		}
 	}
+	return parseClientIP(r.RemoteAddr)
+}
 
-	if ip := parseClientIP(r.RemoteAddr); ip != nil {
-		return ip.String()
+// LinkIP returns the address that a file link may be limited to, or nil when it can't be the visitor's.
+// So if TRUSTED_PROXY_HOPS is wrong, files can still be opened.
+func LinkIP(r *http.Request) net.IP {
+	ip := net.ParseIP(GetClientIP(r))
+	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
+		return nil
 	}
+	if IsGoogleServiceIP(ip) {
+		logging.FromContext(r.Context()).Warnw("the visitor's address is one of Google's, check TRUSTED_PROXY_HOPS", "ip", ip.String())
+		return nil
+	}
+	return ip
+}
 
-	return ""
+const maxUserAgentLength = 512
+
+// Sender is what is saved about where a submission came from.
+type Sender struct {
+	IPAddress string
+	UserAgent string
+}
+
+func SenderOf(r *http.Request) Sender {
+	userAgent := r.UserAgent()
+	if len(userAgent) > maxUserAgentLength {
+		userAgent = userAgent[:maxUserAgentLength]
+	}
+	// Postgres refuses text that isn't valid UTF-8.
+	return Sender{IPAddress: GetClientIP(r), UserAgent: strings.ToValidUTF8(userAgent, "")}
 }
 
 func parseClientIP(value string) net.IP {
@@ -166,11 +197,4 @@ func parseClientIP(value string) net.IP {
 
 	value = strings.Trim(value, "[]")
 	return net.ParseIP(value)
-}
-
-func shouldSkipGoogleServiceIP(ip net.IP) bool {
-	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
-		return false
-	}
-	return IsGoogleServiceIP(ip)
 }

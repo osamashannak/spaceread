@@ -46,7 +46,7 @@ func (s *Server) PostReply() http.Handler {
 			return
 		}
 
-		review, err := s.db.GetReview(ctx, request.ReviewID)
+		review, err := s.db.GetPublicReview(ctx, request.ReviewID)
 
 		if err != nil {
 			logger.Errorf("failed to get review: %v", err)
@@ -119,7 +119,7 @@ func (s *Server) PostReply() http.Handler {
 		var mentionedReply *model.ReviewReply
 
 		if request.ReplyID != nil {
-			replyExists, err := s.db.GetReply(ctx, *request.ReplyID)
+			replyExists, err := s.db.GetVisibleReply(ctx, request.ReviewID, *request.ReplyID)
 
 			if err != nil {
 				logger.Errorf("failed to get reply: %v", err)
@@ -169,6 +169,7 @@ func (s *Server) PostReply() http.Handler {
 			UserId:    profile.UserId,
 			MentionId: request.ReplyID,
 			Visible:   true,
+			Sender:    utils.SenderOf(r),
 		}
 
 		err = s.db.InsertReply(ctx, &reply)
@@ -361,6 +362,29 @@ func (s *Server) DeleteReply() http.Handler {
 	})
 }
 
+// requirePublicReview answers with an error, and returns false, unless anyone can open the review.
+func (s *Server) requirePublicReview(w http.ResponseWriter, r *http.Request, reviewID int64) bool {
+	logger := logging.FromContext(r.Context())
+
+	public, err := s.db.IsPublicReview(r.Context(), reviewID)
+	if err != nil {
+		logger.Errorf("failed to check review: %v", err)
+		jsonutil.MarshalResponse(w, http.StatusInternalServerError, v1.ErrorResponse{
+			Message: "an error occurred. please try again later.",
+			Error:   http.StatusInternalServerError,
+		})
+		return false
+	}
+	if !public {
+		logger.Debugf("review with ID %d not found", reviewID)
+		jsonutil.MarshalResponse(w, http.StatusNotFound, v1.ErrorResponse{
+			Message: "review not found",
+			Error:   http.StatusNotFound,
+		})
+	}
+	return public
+}
+
 func parseCurrentReplyIDs(query url.Values) ([]int64, error) {
 	key := "current_replies"
 	if !query.Has(key) {
@@ -417,6 +441,10 @@ func (s *Server) GetReplies() http.Handler {
 				Error:   http.StatusBadRequest,
 			}
 			jsonutil.MarshalResponse(w, http.StatusBadRequest, errorResponse)
+			return
+		}
+
+		if !s.requirePublicReview(w, r, reviewId) {
 			return
 		}
 
@@ -485,7 +513,7 @@ func (s *Server) LikeReply() http.Handler {
 			return
 		}
 
-		err = s.db.LikeReply(ctx, replyId, profile.SessionId, profile.UserId)
+		liked, err := s.db.LikeReply(ctx, replyId, profile.SessionId, profile.UserId)
 
 		if err != nil {
 			logger.Errorf("failed to like reply: %v", err)
@@ -494,6 +522,16 @@ func (s *Server) LikeReply() http.Handler {
 				Error:   http.StatusInternalServerError,
 			}
 			jsonutil.MarshalResponse(w, http.StatusInternalServerError, errorResponse)
+			return
+		}
+
+		if !liked {
+			logger.Debugf("reply with ID %d not found", replyId)
+			errorResponse := v1.ErrorResponse{
+				Message: "reply not found",
+				Error:   http.StatusNotFound,
+			}
+			jsonutil.MarshalResponse(w, http.StatusNotFound, errorResponse)
 			return
 		}
 
@@ -599,34 +637,16 @@ func (s *Server) GetReplyName() http.Handler {
 			return
 		}
 
+		if !s.requirePublicReview(w, r, reviewId) {
+			return
+		}
+
 		name, err := s.db.GetReplySessionName(ctx, reviewId, profile.SessionId)
 
 		if err == nil && name != "" {
 			jsonutil.MarshalResponse(w, http.StatusOK, v1.ReplyNameResponse{
 				Name: name,
 			})
-			return
-		}
-
-		review, err := s.db.GetReview(ctx, reviewId)
-
-		if err != nil {
-			logger.Errorf("failed to get review: %v", err)
-			errorResponse := v1.ErrorResponse{
-				Message: "an error occurred. please try again later.",
-				Error:   http.StatusInternalServerError,
-			}
-			jsonutil.MarshalResponse(w, http.StatusInternalServerError, errorResponse)
-			return
-		}
-
-		if review == nil {
-			logger.Debugf("review with ID %d not found", reviewId)
-			errorResponse := v1.ErrorResponse{
-				Message: "review not found",
-				Error:   http.StatusNotFound,
-			}
-			jsonutil.MarshalResponse(w, http.StatusNotFound, errorResponse)
 			return
 		}
 

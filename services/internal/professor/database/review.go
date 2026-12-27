@@ -7,12 +7,33 @@ import (
 	"github.com/osamashannak/uaeu-space/services/internal/professor/model"
 )
 
+// publicReview is true for the reviews that anyone can open: not deleted, not held or hidden,
+// and of a professor who is not hidden either. Queries that use it call the review r.
+const publicReview = `(r.visible AND r.deleted_at IS NULL AND EXISTS (
+	SELECT 1 FROM professor.professor p WHERE p.email = r.professor_email AND p.visible))`
+
+// GetReview also returns reviews that only their author can see. Use GetPublicReview for everyone else.
 func (db *ProfessorDB) GetReview(ctx context.Context, id int64) (*model.Review, error) {
+	return db.getReview(ctx, id, `r.deleted_at IS NULL`)
+}
+
+func (db *ProfessorDB) GetPublicReview(ctx context.Context, id int64) (*model.Review, error) {
+	return db.getReview(ctx, id, publicReview)
+}
+
+func (db *ProfessorDB) IsPublicReview(ctx context.Context, id int64) (bool, error) {
+	var public bool
+	err := db.Db.Pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM professor.review r WHERE r.id = $1 AND `+publicReview+`)`, id).Scan(&public)
+	return public, err
+}
+
+func (db *ProfessorDB) getReview(ctx context.Context, id int64, condition string) (*model.Review, error) {
 	var review model.Review
 
 	err := db.Db.Pool.QueryRow(ctx,
-		`SELECT id, score, positive, content, attachment, professor_email, session_id, user_id, language
-		 FROM professor.review WHERE id = $1 AND deleted_at IS NULL`, id).Scan(
+		`SELECT r.id, r.score, r.positive, r.content, r.attachment, r.professor_email, r.session_id, r.user_id, r.language
+		 FROM professor.review r WHERE r.id = $1 AND `+condition, id).Scan(
 		&review.ID,
 		&review.Score,
 		&review.Positive,
@@ -65,9 +86,9 @@ func (db *ProfessorDB) InsertReview(ctx context.Context, review *model.Review) e
 		`INSERT INTO professor.review (
 			sort_index, id, score, positive, content, attachment, professor_email, ip_address, session_id, user_id,
 			visible, uaeu_origin, language, created_at, gif, grade_received, course_taken,
-			browser_fingerprint, thumbmark_fingerprint, creep_fingerprint
+			browser_fingerprint, thumbmark_fingerprint, creep_fingerprint, user_agent, ip_checked
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, $20)`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb, $19, $20, $21, true)`,
 		review.SortIndex,
 		review.ID,
 		review.Score,
@@ -75,7 +96,7 @@ func (db *ProfessorDB) InsertReview(ctx context.Context, review *model.Review) e
 		review.Content,
 		review.Attachment,
 		review.ProfessorEmail,
-		review.IpAddress,
+		review.Sender.IPAddress,
 		review.SessionId,
 		review.UserId,
 		review.Visible,
@@ -87,7 +108,8 @@ func (db *ProfessorDB) InsertReview(ctx context.Context, review *model.Review) e
 		review.CourseTaken,
 		review.BrowserFingerprint,
 		review.ThumbmarkFingerprint,
-		review.CreepFingerprint)
+		review.CreepFingerprint,
+		review.Sender.UserAgent)
 	return err
 }
 
@@ -128,26 +150,30 @@ func (db *ProfessorDB) InsertReviewTranslation(ctx context.Context, translation 
 
 func (db *ProfessorDB) InsertReviewReport(ctx context.Context, report *model.ReviewReport) error {
 	_, err := db.Db.Pool.Exec(ctx,
-		`INSERT INTO professor.review_report (id, review_id, reason, session_id)
-			VALUES ($1, $2, $3, $4)`,
-		report.ID, report.ReviewId, report.Reason, report.SessionId)
+		`INSERT INTO professor.review_report (id, review_id, reason, session_id, ip_address, user_agent, ip_checked)
+			VALUES ($1, $2, $3, $4, NULLIF($5, '')::inet, $6, true)`,
+		report.ID, report.ReviewId, report.Reason, report.SessionId, report.Sender.IPAddress, report.Sender.UserAgent)
 	return err
 }
 
 func (db *ProfessorDB) InsertReviewAttachment(ctx context.Context, attachment *model.ReviewAttachment) error {
 	_, err := db.Db.Pool.Exec(ctx,
-		`INSERT INTO professor.review_attachment (id, mime_type, size, width, height, visible, blob_name)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		attachment.ID, attachment.MimeType, attachment.Size, attachment.Width, attachment.Height, attachment.Visible, attachment.BlobName)
+		`INSERT INTO professor.review_attachment (id, mime_type, size, width, height, visible, blob_name, ip_address, user_agent, ip_checked)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::inet, $9, true)`,
+		attachment.ID, attachment.MimeType, attachment.Size, attachment.Width, attachment.Height, attachment.Visible, attachment.BlobName,
+		attachment.Sender.IPAddress, attachment.Sender.UserAgent)
 	return err
 }
 
-func (db *ProfessorDB) GetReviewAttachment(ctx context.Context, attachmentId int64) (*model.ReviewAttachment, error) {
+// GetUnusedReviewAttachment returns a photo that no review has had yet, or nil. Otherwise the photo of
+// a removed review could be published again with a new one.
+func (db *ProfessorDB) GetUnusedReviewAttachment(ctx context.Context, attachmentId int64) (*model.ReviewAttachment, error) {
 	var attachment model.ReviewAttachment
 
 	err := db.Db.Pool.QueryRow(ctx,
-		`SELECT id, mime_type, size, width, height, visible, blob_name
-		 FROM professor.review_attachment WHERE id = $1`, attachmentId).Scan(
+		`SELECT a.id, a.mime_type, a.size, a.width, a.height, COALESCE(a.visible, false), a.blob_name
+		 FROM professor.review_attachment a
+		 WHERE a.id = $1 AND NOT EXISTS (SELECT 1 FROM professor.review r WHERE r.attachment = a.id)`, attachmentId).Scan(
 		&attachment.ID,
 		&attachment.MimeType,
 		&attachment.Size,
@@ -188,17 +214,18 @@ func (db *ProfessorDB) InsertReviewRating(ctx context.Context, rating *model.Rev
 	_, err := db.Db.Pool.Exec(ctx,
 		`INSERT INTO professor.review_rating (
 			value, ip_address, review_id, session_id, user_id,
-			browser_fingerprint, thumbmark_fingerprint, creep_fingerprint
+			browser_fingerprint, thumbmark_fingerprint, creep_fingerprint, user_agent, ip_checked
 		)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, true)`,
 		rating.Value,
-		rating.IpAddress,
+		rating.Sender.IPAddress,
 		rating.ReviewId,
 		rating.SessionId,
 		rating.UserId,
 		rating.BrowserFingerprint,
 		rating.ThumbmarkFingerprint,
-		rating.CreepFingerprint)
+		rating.CreepFingerprint,
+		rating.Sender.UserAgent)
 	return err
 }
 

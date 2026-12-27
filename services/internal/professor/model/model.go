@@ -2,6 +2,8 @@ package model
 
 import (
 	"time"
+
+	"github.com/osamashannak/uaeu-space/services/pkg/utils"
 )
 
 type Professor struct {
@@ -19,6 +21,7 @@ type ProfessorRequest struct {
 	College        *string
 	SessionId      int64
 	UserId         *int64
+	Sender         utils.Sender
 }
 
 type Review struct {
@@ -32,7 +35,7 @@ type Review struct {
 	ProfessorEmail       string
 	CourseTaken          *string
 	GradeReceived        *string
-	IpAddress            string
+	Sender               utils.Sender
 	DeletedAt            *time.Time
 	Visible              bool
 	Reviewed             bool
@@ -56,13 +59,13 @@ type ReviewAttachment struct {
 	Height    int
 	Visible   bool
 	BlobName  string
-	IpAddress string
+	Sender    utils.Sender
 	CreatedAt time.Time
 }
 
 type ReviewRating struct {
 	Value                bool
-	IpAddress            string
+	Sender               utils.Sender
 	CreatedAt            time.Time
 	ReviewId             int64
 	SessionId            int64
@@ -84,6 +87,7 @@ type ReviewReply struct {
 	SessionId   int64
 	MentionId   *int64
 	Visible     bool
+	Sender      utils.Sender
 }
 
 type ReviewScores struct {
@@ -122,4 +126,5 @@ type ReviewReport struct {
 	Reason    string
 	CreatedAt time.Time
 	SessionId int64
+	Sender    utils.Sender
 }

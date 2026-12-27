@@ -2,6 +2,7 @@ import {type FormEvent, useState} from "react";
 import {Check, Plus} from "lucide-react";
 import {DetailsLink} from "@/components/details/details_context";
 import {ProfessorPicker} from "@/components/details/professor_picker";
+import {SentFrom} from "@/components/review/review_parts";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Dialog} from "@/components/ui/dialog";
@@ -181,6 +182,7 @@ function RequestCard({group, comparing, selected, busy, onSelect, onListed, onAs
                     <span>Requested {count(group.requests.length, "time")}, last {timeAgo(newest)}</span>
                     <DetailsLink id={group.requests[0].session_id} type="session">Who asked</DetailsLink>
                 </div>
+                {group.requests.map((request, index) => <SentFrom author={request} key={request.id} label={group.requests.length > 1 ? `Request ${index + 1} sent from` : "Sent from"}/>)}
                 {pending.length > 0 && (
                     <div className={styles.actions}>
                         {comparing && match ? (

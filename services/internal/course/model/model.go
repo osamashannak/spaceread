@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"time"
+
+	"github.com/osamashannak/uaeu-space/services/pkg/utils"
+)
 
 type Course struct {
 	Tag   string
@@ -23,6 +27,7 @@ type CourseFile struct {
 	UserId        *int64
 	SessionId     *int64
 	ReviewedAt    *time.Time
+	Sender        utils.Sender
 }
 
 type VTReportJson struct {

@@ -172,7 +172,7 @@ function ReviewGroup({group, keptId, selected, busy, onSelect, onKeep, onHide}: 
                                 {!review.visible && <StatusBadge status={reviewStatus({...review, reviewed: true})}/>}
                                 {review.id === keptId && review.visible && <Badge variant="success">Keep</Badge>}
                                 <time dateTime={review.created_at}>{formatDateTime(review.created_at)}</time>
-                                {review.ip_address && <IpLink address={review.ip_address}/>}
+                                {review.ip_address && <span><IpLink address={review.ip_address}/>{!review.ip_checked && <span title="At that time, senders could fake their address"> (unreliable)</span>}</span>}
                                 <DetailsLink id={review.id} type="review">Details</DetailsLink>
                             </div>
                             <WrittenText clamp text={review.text}/>

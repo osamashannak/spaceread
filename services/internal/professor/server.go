@@ -40,6 +40,7 @@ type Server struct {
 	courseCache      *cache.Cache[[]v1.CourseInList]
 	summaryCache     *cache.Cache[[]v1.ProfessorSummary]
 	alternativeCache *cache.Cache[[]v1.ProfessorSummary]
+	listRefresh      listRefresh
 	storage          *blobstorage.BlobStorage
 	gateway          *gateway.Gateway
 	sesClient        *ses.Client
@@ -66,6 +67,7 @@ func NewServer(db *database.ProfessorDB,
 		courseCache:      cache.New[[]v1.CourseInList](7 * 24 * time.Hour),
 		summaryCache:     cache.New[[]v1.ProfessorSummary](time.Hour),
 		alternativeCache: cache.New[[]v1.ProfessorSummary](12 * time.Hour),
+		listRefresh:      listRefresh{latest: db.LatestVisibilityChanges},
 		storage:          storage,
 		gateway:          gateway,
 		sesClient:        sesClient,
@@ -75,11 +77,11 @@ func NewServer(db *database.ProfessorDB,
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 
-	mux.Handle("GET /professor", s.gateway.OptionalAuthMiddleware(s.Get()))
-	mux.Handle("GET /professor/all", s.GetAll())
-	mux.Handle("GET /professor/popular", s.GetPopularProfessors())
-	mux.Handle("GET /professor/teaching", s.GetCourseProfessors())
-	mux.Handle("GET /professor/alternatives", s.GetAlternativeProfessors())
+	mux.Handle("GET /professor", s.gateway.OptionalAuthMiddleware(s.withFreshLists(s.Get())))
+	mux.Handle("GET /professor/all", s.withFreshLists(s.GetAll()))
+	mux.Handle("GET /professor/popular", s.withFreshLists(s.GetPopularProfessors()))
+	mux.Handle("GET /professor/teaching", s.withFreshLists(s.GetCourseProfessors()))
+	mux.Handle("GET /professor/alternatives", s.withFreshLists(s.GetAlternativeProfessors()))
 	mux.Handle("GET /professor/request", s.gateway.Middleware(s.PrepareProfessorRequest()))
 	mux.Handle("POST /professor/request", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.RequestProfessor())))
 

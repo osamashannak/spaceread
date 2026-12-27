@@ -143,23 +143,42 @@ func (s *BlobStorage) DeleteObject(ctx context.Context, name string) error {
 }
 
 func (s *BlobStorage) GenerateSASToken(blobName string, ipAddress net.IP, expiresOn time.Time) (string, error) {
-	return s.generateSASToken(blobName, ipAddress, expiresOn, "", "")
+	return s.generateSASToken(blobName, ipAddress, expiresOn, "", "", "")
 }
 
 // GenerateInlineSASToken overrides the stored attachment headers for this URL only.
 func (s *BlobStorage) GenerateInlineSASToken(blobName, fileName, contentType string, ipAddress net.IP, expiresOn time.Time) (string, error) {
 	disposition := mime.FormatMediaType("inline", map[string]string{"filename": fileName})
-	return s.generateSASToken(blobName, ipAddress, expiresOn, contentType, disposition)
+	return s.generateSASToken(blobName, ipAddress, expiresOn, contentType, disposition, "")
 }
 
 // GenerateAttachmentSASToken forces a download for this URL only, even for
 // blobs stored without an attachment Content-Disposition.
 func (s *BlobStorage) GenerateAttachmentSASToken(blobName, fileName string, ipAddress net.IP, expiresOn time.Time) (string, error) {
 	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": fileName})
-	return s.generateSASToken(blobName, ipAddress, expiresOn, "", disposition)
+	return s.generateSASToken(blobName, ipAddress, expiresOn, "", disposition, "")
 }
 
-func (s *BlobStorage) generateSASToken(blobName string, ipAddress net.IP, expiresOn time.Time, contentType, disposition string) (string, error) {
+// TemporaryCacheControl lets a browser keep what it loaded for as long as it is given the same link.
+const TemporaryCacheControl = "private, max-age=3600"
+
+// TemporaryURL returns a link that stops working after one to two hours. Everyone gets the same one
+// within an hour, so that browsers don't load a file again on every page.
+func (s *BlobStorage) TemporaryURL(blobName string) string {
+	return s.temporaryURL(blobName, time.Now())
+}
+
+func (s *BlobStorage) temporaryURL(blobName string, now time.Time) string {
+	expiresOn := now.UTC().Truncate(time.Hour).Add(2 * time.Hour)
+	token, err := s.generateSASToken(blobName, nil, expiresOn, "", "", TemporaryCacheControl)
+	if err != nil {
+		// Without a token, private storage refuses to open it.
+		return s.FormatSASURL(blobName, "")
+	}
+	return s.FormatSASURL(blobName, token)
+}
+
+func (s *BlobStorage) generateSASToken(blobName string, ipAddress net.IP, expiresOn time.Time, contentType, disposition, cacheControl string) (string, error) {
 	permissions := sas.BlobPermissions{
 		Read: true,
 	}
@@ -172,6 +191,7 @@ func (s *BlobStorage) generateSASToken(blobName string, ipAddress net.IP, expire
 		Protocol:           sas.ProtocolHTTPS,
 		ContentType:        contentType,
 		ContentDisposition: disposition,
+		CacheControl:       cacheControl,
 	}
 
 	if ip4 := ipAddress.To4(); ip4 != nil {

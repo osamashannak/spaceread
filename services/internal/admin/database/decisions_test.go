@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 
@@ -233,17 +234,18 @@ func TestDeleteAttachments(t *testing.T) {
 		return ids
 	}
 
-	// Photos on a review are never touched, and one failure doesn't stop the others.
+	// A photo that is shown on a review is never touched, and one failure doesn't stop the others.
 	got := remove(980021, 980022, 980023, 980024)
-	want := AttachmentDeleteResult{Deleted: []int64{980023}, InUse: []int64{980021, 980022}, Failed: []int64{980024}}
-	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(files, []string{"admin-test-3"}) || !reflect.DeepEqual(left(), []int64{980021, 980022, 980024}) {
+	want := AttachmentDeleteResult{Deleted: []int64{980022, 980023}, InUse: []int64{980021}, Failed: []int64{980024}}
+	slices.Sort(files)
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(files, []string{"admin-test-2", "admin-test-3"}) || !reflect.DeepEqual(left(), []int64{980021, 980024}) {
 		t.Fatalf("got %+v, files %v, left %v", got, files, left())
 	}
 
 	// Trying again finishes the job. A photo that is already gone counts as deleted.
 	broken = ""
 	got = remove(980024, 980023, 980024)
-	if !reflect.DeepEqual(got, AttachmentDeleteResult{Deleted: []int64{980024, 980023}}) || !reflect.DeepEqual(files, []string{"admin-test-4"}) || !reflect.DeepEqual(left(), []int64{980021, 980022}) {
+	if !reflect.DeepEqual(got, AttachmentDeleteResult{Deleted: []int64{980024, 980023}}) || !reflect.DeepEqual(files, []string{"admin-test-4"}) || !reflect.DeepEqual(left(), []int64{980021}) {
 		t.Fatalf("second try: got %+v, files %v, left %v", got, files, left())
 	}
 	var logged string
@@ -251,8 +253,40 @@ func TestDeleteAttachments(t *testing.T) {
 		WHERE target_type = 'review_attachment' AND action = 'delete' AND target_id IN ('980021', '980022', '980023', '980024')`).Scan(&logged); err != nil {
 		t.Fatal(err)
 	}
-	if logged != "admin-test-3 admin-test-4" {
+	if logged != "admin-test-2 admin-test-3 admin-test-4" {
 		t.Fatalf("logged %q", logged)
+	}
+}
+
+func TestDeleteAttachmentsThatNobodyCanSee(t *testing.T) {
+	ctx := context.Background()
+	for name, hide := range map[string]string{
+		"hidden photo":   `UPDATE professor.review_attachment SET visible = false WHERE id = 980021`,
+		"hidden review":  `UPDATE professor.review SET visible = false WHERE id = 980001`,
+		"deleted review": `UPDATE professor.review SET deleted_at = now() WHERE id = 980001`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := testDB(t)
+			testPhotos(t, db)
+			if _, err := db.Pool.Exec(ctx, hide); err != nil {
+				t.Fatal(err)
+			}
+			result, err := New(db).DeleteAttachments(ctx, []int64{980021}, nil, func(context.Context, string) error { return nil })
+			if err != nil || !reflect.DeepEqual(result.Deleted, []int64{980021}) {
+				t.Fatalf("got %+v, err %v", result, err)
+			}
+			// The review stays without its photo, and the log says where the photo was.
+			var content, reviews string
+			var photo *int64
+			if err := db.Pool.QueryRow(ctx, `SELECT content, attachment, (
+				SELECT previous_state->>'review_ids' FROM moderation.action_log WHERE target_type = 'review_attachment' AND target_id = '980021')
+				FROM professor.review WHERE id = 980001`).Scan(&content, &photo, &reviews); err != nil {
+				t.Fatal(err)
+			}
+			if content != "First" || photo != nil || reviews != `["980001"]` {
+				t.Fatalf("content %q, photo %v, logged reviews %s", content, photo, reviews)
+			}
+		})
 	}
 }
 

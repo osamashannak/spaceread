@@ -8,6 +8,7 @@ import (
 	"github.com/osamashannak/uaeu-space/services/internal/professor/model"
 	"github.com/osamashannak/uaeu-space/services/pkg/jsonutil"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
+	"github.com/osamashannak/uaeu-space/services/pkg/utils"
 )
 
 const (
@@ -56,6 +57,7 @@ func (s *Server) RequestProfessor() http.Handler {
 			})
 			return
 		}
+		professorRequest.Sender = utils.SenderOf(r)
 
 		if err := s.db.InsertProfessorRequest(ctx, professorRequest); err != nil {
 			logger.Errorf("failed to insert professor request: %v", err)

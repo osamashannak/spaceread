@@ -212,8 +212,8 @@ func (db *DB) SignupConflict(ctx context.Context, username, email string) (strin
 
 func (db *DB) CreateLoginSession(ctx context.Context, id, userID, sessionID int64, tokenHash, userAgent, ipAddress string, expiresAt time.Time) error {
 	_, err := db.Pool.Exec(ctx, `
-		INSERT INTO account.login_session (id, user_id, session_id, token_hash, expires_at, user_agent, ip_address)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		INSERT INTO account.login_session (id, user_id, session_id, token_hash, expires_at, user_agent, ip_address, ip_checked)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, true)`,
 		id, userID, sessionID, tokenHash, expiresAt, userAgent, ipAddress)
 	return err
 }

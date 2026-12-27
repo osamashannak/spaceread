@@ -538,7 +538,7 @@ func (s *Server) SetAttachmentVisibility() http.Handler {
 // maxDeletedAttachments is how many photos one request can delete.
 const maxDeletedAttachments = 500
 
-// DeleteAttachments deletes photos and their stored files for good. Photos on a review can only be hidden.
+// DeleteAttachments deletes photos and their stored files for good. A photo that is shown on a review has to be hidden first.
 func (s *Server) DeleteAttachments() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()

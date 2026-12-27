@@ -63,7 +63,7 @@ func courseFilePreviewHandler(db courseFilePreviewStore, storage courseFilePrevi
 			return
 		}
 
-		ipAddress := net.ParseIP(utils.GetClientIP(r))
+		ipAddress := utils.LinkIP(r)
 		expiresOn := time.Now().Add(courseDownloadSASDuration)
 		queryParams, err := storage.GenerateInlineSASToken(file.BlobName, file.Name, contentType, ipAddress, expiresOn)
 		if err != nil || queryParams == "" {

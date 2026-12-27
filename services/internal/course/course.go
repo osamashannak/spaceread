@@ -11,7 +11,6 @@ import (
 	"github.com/osamashannak/uaeu-space/services/pkg/utils"
 	"io"
 	"mime"
-	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -248,6 +247,7 @@ func (s *Server) UploadCourseFile() http.Handler {
 			CourseTag: course.Tag,
 			UserId:    profile.UserId,
 			SessionId: &profile.SessionId,
+			Sender:    utils.SenderOf(r),
 		})
 
 		if err != nil {
@@ -309,11 +309,11 @@ func (s *Server) DownloadCourseFile() http.Handler {
 			return
 		}
 
-		ipAddress := utils.GetClientIP(r)
+		ipAddress := utils.LinkIP(r)
 
 		expiresOn := time.Now().Add(courseDownloadSASDuration)
 		// Force a download: older blobs were stored without an attachment disposition.
-		queryParams, err := s.storage.GenerateAttachmentSASToken(file.BlobName, file.Name, net.ParseIP(ipAddress), expiresOn)
+		queryParams, err := s.storage.GenerateAttachmentSASToken(file.BlobName, file.Name, ipAddress, expiresOn)
 		if err != nil || queryParams == "" {
 			logger.Errorf("failed to generate SAS token for file %s and ip address %s: %v", fileId, ipAddress, err)
 			errorResponse := v1.ErrorResponse{

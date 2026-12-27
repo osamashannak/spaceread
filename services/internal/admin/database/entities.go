@@ -394,6 +394,16 @@ func (db *AdminDB) GetIPDetail(ctx context.Context, address string) (*v1.AdminIP
 			SELECT 1 FROM professor.review_rating WHERE ip_address = $1::inet
 			UNION ALL
 			SELECT 1 FROM professor.review_attachment WHERE ip_address = $1::inet
+			UNION ALL
+			SELECT 1 FROM professor.review_reply WHERE ip_address = $1::inet
+			UNION ALL
+			SELECT 1 FROM professor.review_report WHERE ip_address = $1::inet
+			UNION ALL
+			SELECT 1 FROM professor.professor_request WHERE ip_address = $1::inet
+			UNION ALL
+			SELECT 1 FROM course.file WHERE ip_address = $1::inet
+			UNION ALL
+			SELECT 1 FROM course.file_report WHERE ip_address = $1::inet
 			)`,
 		address,
 	).Scan(&exists); err != nil {
@@ -465,8 +475,7 @@ func (db *AdminDB) getReviewReply(ctx context.Context, id int64) (*v1.AdminRevie
 			r.op,
 			r.like_count,
 			r.session_id,
-			r.user_id,
-			s.ip_address::text
+			r.user_id,`+senderColumns("r", "s")+`
 		FROM professor.review_reply r
 		LEFT JOIN professor.reply_name rn
 			ON rn.review_id = r.review_id AND rn.session_id = r.session_id
@@ -477,7 +486,7 @@ func (db *AdminDB) getReviewReply(ctx context.Context, id int64) (*v1.AdminRevie
 		LEFT JOIN account.session s ON s.id = r.session_id
 		WHERE r.id = $1`,
 		id,
-	).Scan(
+	).Scan(append([]any{
 		&reply.ID,
 		&reply.ReviewID,
 		&reply.Text,
@@ -496,8 +505,7 @@ func (db *AdminDB) getReviewReply(ctx context.Context, id int64) (*v1.AdminRevie
 		&reply.LikeCount,
 		&reply.SessionID,
 		&reply.UserID,
-		&reply.IPAddress,
-	)
+	}, senderTargets(&reply.AdminSender)...)...)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -510,11 +518,11 @@ func (db *AdminDB) getReviewReply(ctx context.Context, id int64) (*v1.AdminRevie
 func (db *AdminDB) getSession(ctx context.Context, id int64) (*v1.AdminEntitySession, error) {
 	var session v1.AdminEntitySession
 	err := db.db.Pool.QueryRow(ctx, `
-		SELECT id, user_id, user_agent, ip_address::text, created_at
+		SELECT id, user_id, user_agent, ip_address::text, ip_checked, created_at
 		FROM account.session
 		WHERE id = $1`,
 		id,
-	).Scan(&session.ID, &session.UserID, &session.UserAgent, &session.IPAddress, &session.CreatedAt)
+	).Scan(&session.ID, &session.UserID, &session.UserAgent, &session.IPAddress, &session.IPChecked, &session.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
@@ -567,7 +575,7 @@ func (db *AdminDB) listUserIdentities(ctx context.Context, userID int64) ([]v1.A
 
 func (db *AdminDB) listSessions(ctx context.Context, where string, args ...any) ([]v1.AdminEntitySession, error) {
 	rows, err := db.db.Pool.Query(ctx, fmt.Sprintf(`
-		SELECT s.id, s.user_id, s.user_agent, s.ip_address::text, s.created_at
+		SELECT s.id, s.user_id, s.user_agent, s.ip_address::text, s.ip_checked, s.created_at
 		FROM account.session s
 		WHERE %s
 		ORDER BY s.created_at DESC NULLS LAST
@@ -580,7 +588,7 @@ func (db *AdminDB) listSessions(ctx context.Context, where string, args ...any) 
 	sessions := []v1.AdminEntitySession{}
 	for rows.Next() {
 		var session v1.AdminEntitySession
-		if err := rows.Scan(&session.ID, &session.UserID, &session.UserAgent, &session.IPAddress, &session.CreatedAt); err != nil {
+		if err := rows.Scan(&session.ID, &session.UserID, &session.UserAgent, &session.IPAddress, &session.IPChecked, &session.CreatedAt); err != nil {
 			return nil, err
 		}
 		sessions = append(sessions, session)
@@ -653,14 +661,14 @@ func (db *AdminDB) activityByUser(ctx context.Context, userID int64) (v1.AdminEn
 
 func (db *AdminDB) activityByIP(ctx context.Context, address string) (v1.AdminEntityActivity, error) {
 	activity, err := db.activityByWhere(ctx, activityWhere{
-		review:           "(r.ip_address = $1::inet OR r.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet))",
-		reply:            "rr.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet)",
-		report:           "rp.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet)",
-		rating:           "(rt.ip_address = $1::inet OR rt.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet))",
+		review:           sentFrom("r"),
+		reply:            sentFrom("rr"),
+		report:           sentFrom("rp"),
+		rating:           sentFrom("rt"),
 		replyLike:        "rl.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet)",
-		professorRequest: "pr.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet)",
-		courseFile:       "cf.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet)",
-		attachment:       "(a.ip_address = $1::inet OR rv.ip_address = $1::inet OR rv.session_id IN (SELECT id FROM account.session WHERE ip_address = $1::inet))",
+		professorRequest: sentFrom("pr"),
+		courseFile:       sentFrom("cf"),
+		attachment:       "(a.ip_address = $1::inet OR (a.ip_address IS NULL AND " + sentFrom("rv") + "))",
 		args:             []any{address},
 	})
 	return activity, err
@@ -824,7 +832,7 @@ func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, 
 			rr.like_count,
 			rr.session_id,
 			rr.user_id,
-			s.ip_address::text,
+			COALESCE(rr.ip_address, s.ip_address)::text,
 			rr.gif,
 			left(r.content, 300)
 		FROM page
@@ -992,8 +1000,9 @@ func (db *AdminDB) listProfessorRequestSummaries(ctx context.Context, where stri
 			pr.reviewer_user_id,
 			pr.moderation_reason_code,
 			pr.moderation_note,
-			pr.resolved_professor_email
+			pr.resolved_professor_email,`+senderColumns("pr", "s")+`
 		FROM professor.professor_request pr
+		LEFT JOIN account.session s ON s.id = pr.session_id
 		WHERE %s
 		ORDER BY pr.created_at DESC
 		LIMIT %d`, where, entityActivityLimit), args...)
@@ -1005,7 +1014,7 @@ func (db *AdminDB) listProfessorRequestSummaries(ctx context.Context, where stri
 	requests := []v1.AdminProfessorRequestSummary{}
 	for rows.Next() {
 		var request v1.AdminProfessorRequestSummary
-		if err := rows.Scan(
+		if err := rows.Scan(append([]any{
 			&request.ID,
 			&request.ProfessorName,
 			&request.ProfessorEmail,
@@ -1020,7 +1029,7 @@ func (db *AdminDB) listProfessorRequestSummaries(ctx context.Context, where stri
 			&request.ModerationReasonCode,
 			&request.ModerationNote,
 			&request.ResolvedProfessorEmail,
-		); err != nil {
+		}, senderTargets(&request.AdminSender)...)...); err != nil {
 			return nil, err
 		}
 		requests = append(requests, request)
@@ -1047,8 +1056,9 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 			cf.reviewer_user_id,
 			cf.moderation_reason_code,
 			cf.moderation_note,
-			cf.blob_name,`+courseFileScanColumns+`
+			cf.blob_name,`+courseFileScanColumns+`,`+senderColumns("cf", "s")+`
 		FROM course.file cf
+		LEFT JOIN account.session s ON s.id = cf.session_id
 		LEFT JOIN course.course c ON c.tag = cf.course_tag
 		WHERE %s
 		ORDER BY cf.created_at DESC
@@ -1082,7 +1092,7 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 			&file.ModerationReasonCode,
 			&file.ModerationNote,
 			&file.BlobName,
-		}, scan.targets()...)...); err != nil {
+		}, append(scan.targets(), senderTargets(&file.AdminSender)...)...)...); err != nil {
 			return nil, err
 		}
 		if file.Scan, err = scan.result(); err != nil {
@@ -1110,13 +1120,14 @@ func (db *AdminDB) pageAttachmentSummaries(ctx context.Context, where string, li
 			COALESCE(a.visible, false),
 			a.reviewed,
 			a.blob_name,
-			a.ip_address::text,
 			a.created_at,
 			CASE WHEN rv.id IS NOT NULL THEN COALESCE(p.name, rv.professor_email) END,
 			left(rv.content, 300),
-			rv.deleted_at IS NOT NULL
+			rv.deleted_at IS NOT NULL,
+			rv.id IS NOT NULL AND NOT rv.visible,`+senderColumns("a", "s")+`
 		FROM professor.review_attachment a
 		LEFT JOIN professor.review rv ON rv.attachment = a.id
+		LEFT JOIN account.session s ON s.id = rv.session_id
 		LEFT JOIN professor.professor p ON p.email = rv.professor_email
 		WHERE %s
 		ORDER BY a.created_at DESC, a.id DESC
@@ -1129,7 +1140,7 @@ func (db *AdminDB) pageAttachmentSummaries(ctx context.Context, where string, li
 	attachments := []v1.AdminReviewAttachmentSummary{}
 	for rows.Next() {
 		var attachment v1.AdminReviewAttachmentSummary
-		if err := rows.Scan(
+		if err := rows.Scan(append([]any{
 			&attachment.ID,
 			&attachment.ReviewID,
 			&attachment.MimeType,
@@ -1139,12 +1150,12 @@ func (db *AdminDB) pageAttachmentSummaries(ctx context.Context, where string, li
 			&attachment.Visible,
 			&attachment.Reviewed,
 			&attachment.BlobName,
-			&attachment.IPAddress,
 			&attachment.CreatedAt,
 			&attachment.ProfessorName,
 			&attachment.ReviewText,
 			&attachment.ReviewDeleted,
-		); err != nil {
+			&attachment.ReviewHidden,
+		}, senderTargets(&attachment.AdminSender)...)...); err != nil {
 			return nil, err
 		}
 		attachment.URL = db.formatAttachmentURL(attachment.BlobName)

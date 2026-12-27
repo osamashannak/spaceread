@@ -15,9 +15,12 @@ func (db *ProfessorDB) InsertProfessorRequest(ctx context.Context, request model
 			university,
 			college,
 			session_id,
-			user_id
+			user_id,
+			ip_address,
+			user_agent,
+			ip_checked
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::inet, $9, true)`,
 		request.ID,
 		request.ProfessorName,
 		request.ProfessorEmail,
@@ -25,6 +28,8 @@ func (db *ProfessorDB) InsertProfessorRequest(ctx context.Context, request model
 		request.College,
 		request.SessionId,
 		request.UserId,
+		request.Sender.IPAddress,
+		request.Sender.UserAgent,
 	)
 
 	return err

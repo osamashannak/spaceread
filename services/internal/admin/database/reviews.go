@@ -1124,13 +1124,14 @@ const maxFileDeletes = 8
 // AttachmentDeleteResult has the ID of every photo in exactly one list.
 type AttachmentDeleteResult struct {
 	Deleted []int64 // including photos that were already gone
-	InUse   []int64 // on a review, even a deleted one
+	InUse   []int64 // shown on a review
 	Failed  []int64 // the stored file couldn't be deleted
 }
 
-// DeleteAttachments deletes photos that aren't on a review. deleteFile removes a stored
-// file, and is called from several goroutines. A photo whose file couldn't be deleted
-// is kept, so that it can be tried again.
+// DeleteAttachments deletes photos that nobody can see: those that aren't on a review, those that are
+// hidden, and those on a hidden or deleted review. A review stays, without its photo. deleteFile removes
+// a stored file, and is called from several goroutines. A photo whose file couldn't be deleted is kept,
+// so that it can be tried again.
 func (db *AdminDB) DeleteAttachments(ctx context.Context, attachmentIDs []int64, actorUserID *int64, deleteFile func(ctx context.Context, blobName string) error) (*AttachmentDeleteResult, error) {
 	type photo struct {
 		id       int64
@@ -1141,7 +1142,8 @@ func (db *AdminDB) DeleteAttachments(ctx context.Context, attachmentIDs []int64,
 	result := &AttachmentDeleteResult{}
 	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT a.id, a.blob_name, EXISTS (SELECT 1 FROM professor.review r WHERE r.attachment = a.id)
+			SELECT a.id, a.blob_name, COALESCE(a.visible, false) AND EXISTS (
+				SELECT 1 FROM professor.review r WHERE r.attachment = a.id AND r.visible AND r.deleted_at IS NULL)
 			FROM professor.review_attachment a
 			WHERE a.id = ANY($1::bigint[])
 			ORDER BY a.id
@@ -1192,12 +1194,17 @@ func (db *AdminDB) DeleteAttachments(ctx context.Context, attachmentIDs []int64,
 		}
 
 		// Logged in one statement, so the activity log shows it as one decision.
+		// The log also keeps which reviews had the photo, as they no longer say so themselves.
 		_, err = tx.Exec(ctx, `
 			WITH deleted AS (
 				DELETE FROM professor.review_attachment WHERE id = ANY($1::bigint[]) RETURNING *
+			), removed AS (
+				UPDATE professor.review SET attachment = NULL WHERE attachment IN (SELECT id FROM deleted)
 			)
 			INSERT INTO moderation.action_log (actor_user_id, target_type, target_id, action, previous_state)
-			SELECT $2::bigint, 'review_attachment', deleted.id::text, 'delete', to_jsonb(deleted) FROM deleted`,
+			SELECT $2::bigint, 'review_attachment', deleted.id::text, 'delete', to_jsonb(deleted) || jsonb_build_object(
+				'review_ids', ARRAY(SELECT r.id::text FROM professor.review r WHERE r.attachment = deleted.id ORDER BY r.id))
+			FROM deleted`,
 			append([]int64{}, result.Deleted...), actorUserID)
 		return err
 	})
@@ -1554,8 +1561,6 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			r.student_verified,
 			r.session_id,
 			r.user_id,
-			r.ip_address::text,
-			s.user_agent,
 			r.browser_fingerprint,
 			r.thumbmark_fingerprint,
 			r.creep_fingerprint,
@@ -1573,8 +1578,7 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			a.moderation_reason_code,
 			a.moderation_note,
 			a.created_at,
-			a.blob_name,
-			a.ip_address::text
+			a.blob_name,`+senderColumns("a", "s")+`,`+senderColumns("r", "s")+`
 		FROM professor.review r
 		LEFT JOIN professor.professor p ON p.email = r.professor_email
 		LEFT JOIN account.session s ON s.id = r.session_id
@@ -1605,11 +1609,11 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			attachmentModerationNote       *string
 			attachmentCreatedAt            *time.Time
 			attachmentBlobName             *string
-			attachmentIPAddress            *string
+			attachmentSender               v1.AdminSender
 			browserFingerprint             []byte
 		)
 
-		if err := rows.Scan(
+		if err := rows.Scan(append(append([]any{
 			&review.SortIndex,
 			&review.ID,
 			&review.ProfessorEmail,
@@ -1636,8 +1640,6 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			&review.StudentVerified,
 			&review.SessionID,
 			&review.UserID,
-			&review.IPAddress,
-			&review.UserAgent,
 			&browserFingerprint,
 			&review.ThumbmarkFingerprint,
 			&review.CreepFingerprint,
@@ -1656,8 +1658,7 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 			&attachmentModerationNote,
 			&attachmentCreatedAt,
 			&attachmentBlobName,
-			&attachmentIPAddress,
-		); err != nil {
+		}, senderTargets(&attachmentSender)...), senderTargets(&review.AdminSender)...)...); err != nil {
 			return nil, err
 		}
 
@@ -1686,7 +1687,7 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 				CreatedAt:            *attachmentCreatedAt,
 				URL:                  db.formatAttachmentURL(*attachmentBlobName),
 				BlobName:             *attachmentBlobName,
-				IPAddress:            attachmentIPAddress,
+				AdminSender:          attachmentSender,
 			}
 		}
 
@@ -1720,21 +1721,22 @@ func (db *AdminDB) loadReviews(ctx context.Context, ids []int64) ([]v1.AdminRevi
 func (db *AdminDB) attachReports(ctx context.Context, ids []int64, reviewsByID map[int64]*v1.AdminReview) error {
 	rows, err := db.db.Pool.Query(ctx, `
 		SELECT
-			id,
-			review_id,
-			reason,
-			session_id,
-			user_id,
-			created_at,
-			resolved,
-			resolved_at,
-			resolver_user_id,
-			resolution_action,
-			resolution_reason_code,
-			resolution_note
-		FROM professor.review_report
-		WHERE review_id = ANY($1::bigint[])
-		ORDER BY resolved ASC, created_at DESC`,
+			rp.id,
+			rp.review_id,
+			rp.reason,
+			rp.session_id,
+			rp.user_id,
+			rp.created_at,
+			rp.resolved,
+			rp.resolved_at,
+			rp.resolver_user_id,
+			rp.resolution_action,
+			rp.resolution_reason_code,
+			rp.resolution_note,`+senderColumns("rp", "s")+`
+		FROM professor.review_report rp
+		LEFT JOIN account.session s ON s.id = rp.session_id
+		WHERE rp.review_id = ANY($1::bigint[])
+		ORDER BY rp.resolved ASC, rp.created_at DESC`,
 		ids,
 	)
 	if err != nil {
@@ -1744,7 +1746,7 @@ func (db *AdminDB) attachReports(ctx context.Context, ids []int64, reviewsByID m
 
 	for rows.Next() {
 		var report v1.AdminReviewReport
-		if err := rows.Scan(
+		if err := rows.Scan(append([]any{
 			&report.ID,
 			&report.ReviewID,
 			&report.Reason,
@@ -1757,7 +1759,7 @@ func (db *AdminDB) attachReports(ctx context.Context, ids []int64, reviewsByID m
 			&report.ResolutionAction,
 			&report.ResolutionReasonCode,
 			&report.ResolutionNote,
-		); err != nil {
+		}, senderTargets(&report.AdminSender)...)...); err != nil {
 			return err
 		}
 		if review, ok := reviewsByID[report.ReviewID]; ok {
@@ -1788,8 +1790,7 @@ func (db *AdminDB) attachReplies(ctx context.Context, ids []int64, reviewsByID m
 			r.op,
 			r.like_count,
 			r.session_id,
-			r.user_id,
-			s.ip_address::text
+			r.user_id,`+senderColumns("r", "s")+`
 		FROM professor.review_reply r
 		LEFT JOIN professor.reply_name rn
 			ON rn.review_id = r.review_id AND rn.session_id = r.session_id
@@ -1809,7 +1810,7 @@ func (db *AdminDB) attachReplies(ctx context.Context, ids []int64, reviewsByID m
 
 	for rows.Next() {
 		var reply v1.AdminReviewReply
-		if err := rows.Scan(
+		if err := rows.Scan(append([]any{
 			&reply.ID,
 			&reply.ReviewID,
 			&reply.Text,
@@ -1828,8 +1829,7 @@ func (db *AdminDB) attachReplies(ctx context.Context, ids []int64, reviewsByID m
 			&reply.LikeCount,
 			&reply.SessionID,
 			&reply.UserID,
-			&reply.IPAddress,
-		); err != nil {
+		}, senderTargets(&reply.AdminSender)...)...); err != nil {
 			return err
 		}
 		if review, ok := reviewsByID[reply.ReviewID]; ok {
@@ -1843,15 +1843,15 @@ func (db *AdminDB) attachReplies(ctx context.Context, ids []int64, reviewsByID m
 func (db *AdminDB) attachRatings(ctx context.Context, ids []int64, reviewsByID map[int64]*v1.AdminReview) error {
 	rows, err := db.db.Pool.Query(ctx, `
 		SELECT
-			review_id,
-			CASE WHEN value = true THEN 'like' ELSE 'dislike' END AS value,
-			session_id,
-			user_id,
-			ip_address::text,
-			created_at
-		FROM professor.review_rating
-		WHERE review_id = ANY($1::bigint[])
-		ORDER BY created_at DESC`,
+			rt.review_id,
+			CASE WHEN rt.value = true THEN 'like' ELSE 'dislike' END AS value,
+			rt.session_id,
+			rt.user_id,
+			rt.created_at,`+senderColumns("rt", "s")+`
+		FROM professor.review_rating rt
+		LEFT JOIN account.session s ON s.id = rt.session_id
+		WHERE rt.review_id = ANY($1::bigint[])
+		ORDER BY rt.created_at DESC`,
 		ids,
 	)
 	if err != nil {
@@ -1861,14 +1861,13 @@ func (db *AdminDB) attachRatings(ctx context.Context, ids []int64, reviewsByID m
 
 	for rows.Next() {
 		var rating v1.AdminReviewRating
-		if err := rows.Scan(
+		if err := rows.Scan(append([]any{
 			&rating.ReviewID,
 			&rating.Value,
 			&rating.SessionID,
 			&rating.UserID,
-			&rating.IPAddress,
 			&rating.CreatedAt,
-		); err != nil {
+		}, senderTargets(&rating.AdminSender)...)...); err != nil {
 			return err
 		}
 		if review, ok := reviewsByID[rating.ReviewID]; ok {

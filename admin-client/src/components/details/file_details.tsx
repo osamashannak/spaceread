@@ -6,7 +6,7 @@ import {DecisionHistory} from "@/components/details/history";
 import {Section, detailsStyles as styles} from "@/components/details/parts";
 import {Decision} from "@/components/details/review_details";
 import {useLoaded} from "@/components/details/use_loaded";
-import {Identity, StatusBadge} from "@/components/review/review_parts";
+import {Identity, SentFrom, StatusBadge} from "@/components/review/review_parts";
 import {Button} from "@/components/ui/button";
 import {useToast} from "@/components/ui/toast";
 import {useAdminData} from "@/layouts/admin_data";
@@ -42,7 +42,7 @@ export function FileDetails({id}: { id: string }) {
                 {reports.length > 0 && (
                     <Section title="Reported by students" total={reports.length}>
                         <ul className={styles.findings}>
-                            {reports.map((report, index) => <li key={report.created_at + index}><strong>{fileReportReasonLabel(report.reason)}</strong>{report.details && <p dir="auto">{report.details}</p>}</li>)}
+                            {reports.map((report, index) => <li key={report.created_at + index}><strong>{fileReportReasonLabel(report.reason)}</strong>{report.details && <p dir="auto">{report.details}</p>}<SentFrom author={report}/></li>)}
                         </ul>
                     </Section>
                 )}
