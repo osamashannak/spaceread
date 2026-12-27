@@ -1,150 +1,86 @@
-import {Fragment, type ReactNode} from "react";
+import {Fragment} from "react";
+import {Link} from "react-router-dom";
+import {LegalContentsAbove} from "../../components/legal_contents.tsx";
+import PageMetadata from "../../components/page_metadata.tsx";
+import type {LegalBlock, LegalDocument} from "../../lib/legal_document.ts";
 import styles from "../../styles/pages/legal.module.scss";
 
-type LegalPageProps = {
-    title: string;
-    label: string;
-    lastUpdated: string;
-    notice?: string;
-    children: ReactNode;
-};
+const LINK_OR_EMAIL = /(\[[^\]]+]\([^)]+\)|[\w.]+@[\w.]+\w)/;
 
-export type LegalBlock =
-    | {type: "heading"; level: 2 | 3; text: string}
-    | {type: "paragraph"; text: string}
-    | {type: "list"; items: string[]};
+function InlineText({text}: { text: string }) {
+    return text.split(LINK_OR_EMAIL).map((part, index) => {
+        // Every other part is one that matched.
+        if (index % 2 === 0) return <Fragment key={index}>{part}</Fragment>;
 
-const contactEmail = "contact@spaceread.net";
-
-function PrintIcon() {
-    return (
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" focusable="false">
-            <path fill="currentColor" d="M7 3h10v4H7zm11 7a2 2 0 0 1 2 2v5h-3v4H7v-4H4v-5a2 2 0 0 1 2-2zm-3 9v-5H9v5zm2-5h1v-2h-1zM7 9h10v2H7z"/>
-        </svg>
-    );
+        const link = /^\[(.+)]\((.+)\)$/.exec(part);
+        return link
+            ? <Link key={index} to={link[2]}>{link[1]}</Link>
+            : <a key={index} href={`mailto:${part}`}>{part}</a>;
+    });
 }
 
-function renderInlineText(text: string) {
-    const parts = text.split(contactEmail);
+function Block({block, title}: { block: LegalBlock, title?: string }) {
+    if (block.type === "list") {
+        return <ol>{block.items.map((item) => <li key={item}><InlineText text={item}/></li>)}</ol>;
+    }
 
-    return parts.map((part, index) => (
-        <Fragment key={`${part}-${index}`}>
-            {part}
-            {index < parts.length - 1 && (
-                <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
-            )}
-        </Fragment>
-    ));
+    if (block.type === "table") {
+        return (
+            <table>
+                <thead>
+                    <tr>{block.head.map((name) => <th key={name} scope="col">{name}</th>)}</tr>
+                </thead>
+                <tbody>
+                    {block.rows.map(([name, ...cells]) => (
+                        <tr key={name}>
+                            <th scope="row">{name}</th>
+                            {cells.map((cell, index) => <td key={index}><InlineText text={cell}/></td>)}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        );
+    }
+
+    return <p>{title && <strong>{title} </strong>}<InlineText text={block.text}/></p>;
 }
 
-export function LegalPage({
-    title,
-    label,
-    lastUpdated,
-    notice,
-    children
-}: LegalPageProps) {
+export function LegalPage({document, other}: { document: LegalDocument, other: LegalDocument }) {
+    const {path, title, description, lastUpdated, notice, sections} = document;
+
     return (
         <div className={styles.page}>
-            <section className={styles.hero}>
-                <div className={styles.heroRow}>
-                    <div>
-                        <p className={styles.kicker}>{label}</p>
-                        <h1>{title}</h1>
-                    </div>
+            <PageMetadata title={`${title} · SpaceRead`} description={description} canonicalPath={path}/>
 
-                    <div className={styles.actions} aria-label={`${title} actions`}>
-                        <button className={styles.actionButton} type="button" onClick={() => window.print()}>
-                            <PrintIcon/>
-                            <span>Print</span>
-                        </button>
-                    </div>
+            <div className={styles.top}>
+                <h1>{title}</h1>
+                <div className={styles.meta}>
+                    <span>Last updated {lastUpdated}</span>
+                    <Link viewTransition to={other.path}>{other.title}</Link>
+                    <button type="button" onClick={() => window.print()}>Print</button>
                 </div>
+                <p className={styles.notice}>{notice}</p>
+                <LegalContentsAbove key={title} sections={sections}/>
+            </div>
 
-                <p className={styles.meta}>Last updated: {lastUpdated}</p>
-
-                {notice && <p className={styles.notice}>{notice}</p>}
-            </section>
-
-            <article className={styles.document}>
-                {children}
+            <article>
+                {sections.map((section) => (
+                    <section key={section.number} id={section.number} className={styles.section}>
+                        <h2>
+                            <Link className={styles.number} to={`#${section.number}`}>{section.number}.</Link>{" "}
+                            {section.title}
+                        </h2>
+                        {section.clauses.map((clause) => (
+                            <div key={clause.number} id={clause.number} className={styles.clause}>
+                                <Link className={styles.number} to={`#${clause.number}`}>{clause.number}</Link>
+                                {clause.blocks.map((block, index) => (
+                                    <Block key={index} block={block} title={index === 0 ? clause.title : undefined}/>
+                                ))}
+                            </div>
+                        ))}
+                    </section>
+                ))}
             </article>
         </div>
     );
-}
-
-export function LegalDocument({blocks}: {blocks: LegalBlock[]}) {
-    return (
-        <section className={styles.body}>
-            {blocks.map((block, index) => {
-                if (block.type === "heading") {
-                    if (block.level === 2) {
-                        return <h2 key={`${block.text}-${index}`}>{block.text}</h2>;
-                    }
-
-                    return <h3 key={`${block.text}-${index}`}>{block.text}</h3>;
-                }
-
-                if (block.type === "list") {
-                    return (
-                        <ul key={`list-${index}`}>
-                            {block.items.map((item) => (
-                                <li key={item}>{renderInlineText(item)}</li>
-                            ))}
-                        </ul>
-                    );
-                }
-
-                return <p key={`${block.text}-${index}`}>{renderInlineText(block.text)}</p>;
-            })}
-        </section>
-    );
-}
-
-function flushList(blocks: LegalBlock[], items: string[]) {
-    if (items.length) {
-        blocks.push({type: "list", items: [...items]});
-        items.length = 0;
-    }
-}
-
-function parseLegalMarkdown(source: string): LegalBlock[] {
-    const blocks: LegalBlock[] = [];
-    const listItems: string[] = [];
-
-    source.split("\n").forEach((line) => {
-        const text = line.trim();
-
-        if (!text) {
-            flushList(blocks, listItems);
-            return;
-        }
-
-        if (text.startsWith("## ")) {
-            flushList(blocks, listItems);
-            blocks.push({type: "heading", level: 3, text: text.slice(3)});
-            return;
-        }
-
-        if (text.startsWith("# ")) {
-            flushList(blocks, listItems);
-            blocks.push({type: "heading", level: 2, text: text.slice(2)});
-            return;
-        }
-
-        if (text.startsWith("- ")) {
-            listItems.push(text.slice(2));
-            return;
-        }
-
-        flushList(blocks, listItems);
-        blocks.push({type: "paragraph", text});
-    });
-
-    flushList(blocks, listItems);
-    return blocks;
-}
-
-export function LegalMarkdownDocument({source}: {source: string}) {
-    return <LegalDocument blocks={parseLegalMarkdown(source)}/>;
 }

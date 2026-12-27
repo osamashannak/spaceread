@@ -16,6 +16,7 @@ import NotificationSummaryPoller from "../components/notification_summary_poller
 import PageMetadata from "../components/page_metadata.tsx";
 import {useScrollMemory} from "../lib/scroll_memory.ts";
 import {SITE_DESCRIPTION, SITE_TITLE} from "../lib/metadata.ts";
+import {legalDocumentAt} from "../lib/legal_documents.ts";
 
 export default function Layout() {
 
@@ -26,6 +27,7 @@ export default function Layout() {
     const isPhone = width <= 768;
     // The search pages show their own suggestions when there's no room beside them.
     const isSearch = /^\/(professor|course)\/?$/.test(pathname);
+    const isLegal = Boolean(legalDocumentAt(pathname));
     useScrollMemory();
 
     useEffect(() => {
@@ -86,10 +88,10 @@ export default function Layout() {
                     )}
                 </ToastProvider>
                 {/* Without room beside the page, it comes at the end of it. */}
-                {!isWide && !isSearch && <Footer withSmallPrint={isPhone}/>}
+                {!isWide && !isSearch && (!isLegal || isPhone) && <Footer withSmallPrint={isPhone}/>}
             </main>
 
-            {isWide && <Footer withSmallPrint/>}
+            {isWide && <Footer withSmallPrint beside/>}
 
             <div className={styles.right}/>
 

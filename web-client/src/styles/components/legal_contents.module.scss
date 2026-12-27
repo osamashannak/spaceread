@@ -1,0 +1,108 @@
+// The list of a legal document's sections, beside it or above it.
+.beside,
+.above {
+  ol {
+    list-style: none;
+  }
+
+  a {
+    color: var(--color-text-muted);
+    display: grid;
+    font-size: 14px;
+    grid-template-columns: 28px 1fr;
+    line-height: 1.4;
+
+    &:hover {
+      color: var(--color-link);
+      text-decoration: none;
+    }
+
+    &:focus-visible {
+      border-radius: 4px;
+      outline: 3px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.beside {
+  margin-bottom: 32px;
+
+  h2 {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-bottom: 12px;
+  }
+
+  a {
+    border-left: 2px solid var(--color-border-medium);
+    padding: 6px 0 6px 14px;
+  }
+
+  a[aria-current] {
+    border-left-color: var(--color-brand);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  @media (max-width: 1300px) {
+    display: none;
+  }
+}
+
+.above {
+  border: 1px solid var(--color-border-medium);
+  border-radius: 12px;
+  margin-top: 12px;
+
+  @media (min-width: 1301px) {
+    display: none;
+  }
+
+  @media print {
+    display: none;
+  }
+
+  summary {
+    align-items: center;
+    border-radius: 12px;
+    cursor: pointer;
+    display: flex;
+    font-size: 15px;
+    font-weight: 600;
+    justify-content: space-between;
+    list-style: none;
+    padding: 13px 16px;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+
+    svg {
+      color: var(--color-text-muted);
+      transition: transform 0.15s ease;
+    }
+  }
+
+  &[open] summary svg {
+    transform: rotate(90deg);
+  }
+
+  nav {
+    padding: 0 16px 10px;
+  }
+
+  a {
+    padding: 9px 0;
+  }
+}

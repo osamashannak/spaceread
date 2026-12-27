@@ -733,6 +733,8 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                     </div>
 
                     <div className={styles.disclaimer} onClick={e => e.stopPropagation()}>
+                        By posting, you agree to our <a href={"/terms-of-service"} target={"_blank"}>Terms of Service</a> and <a href={"/privacy"} target={"_blank"}>Privacy Policy</a>.
+                        <br/>
                         This site is protected by reCAPTCHA and the Google{" "}
                         <a href="https://policies.google.com/privacy" target={"_blank"}>
                             Privacy Policy
