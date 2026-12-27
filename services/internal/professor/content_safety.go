@@ -30,30 +30,39 @@ const arabicHarassmentLimit = 0.5
 // fails the review is published anyway, so the failure is logged with the
 // review ID to be counted and followed up.
 func (s *Server) unsafeReviewText(ctx context.Context, reviewID int64, text string) bool {
+	unsafe, err := s.unsafeText(ctx, "review hidden", reviewID, text)
+	if err != nil {
+		logging.FromContext(ctx).Errorw("review moderation failed, publishing unchecked", "review_id", reviewID, "error", err)
+	}
+	return unsafe
+}
+
+// unsafeText runs the word list, then the outside check. The outcome says in
+// the log what happens to a text that doesn't pass.
+func (s *Server) unsafeText(ctx context.Context, outcome string, reviewID int64, text string) (bool, error) {
 	if text == "" {
-		return false
+		return false, nil
 	}
 
 	logger := logging.FromContext(ctx)
 
 	if policywarning.ContainsProfanity(text) {
-		logger.Infow("review hidden by word list", "review_id", reviewID)
-		return true
+		logger.Infow(outcome+" by word list", "review_id", reviewID)
+		return true, nil
 	}
 
 	result, err := s.moderation.Check(ctx, moderation.Input{Text: text})
 	if err != nil {
-		logger.Errorw("review moderation failed, publishing unchecked", "review_id", reviewID, "error", err)
-		return false
+		return false, err
 	}
 
 	exceeded := exceededLimits(result.Scores, reviewLanguage(text))
 	if len(exceeded) == 0 {
-		return false
+		return false, nil
 	}
 
-	logger.Infow("review hidden by moderation", "review_id", reviewID, "scores", exceeded, "model", result.Model)
-	return true
+	logger.Infow(outcome+" by moderation", "review_id", reviewID, "scores", exceeded, "model", result.Model)
+	return true, nil
 }
 
 func exceededLimits(scores map[moderation.Category]float64, language string) map[moderation.Category]float64 {

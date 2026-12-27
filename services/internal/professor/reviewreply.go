@@ -151,6 +151,28 @@ func (s *Server) PostReply() http.Handler {
 			mention = &mentionName
 		}
 
+		// Nobody looks at replies before they appear, so one that can't be checked isn't posted either.
+		unsafe, err := s.unsafeText(ctx, "reply refused", request.ReviewID, request.Comment)
+
+		if err != nil {
+			logger.Errorw("reply moderation failed, refusing it", "review_id", request.ReviewID, "error", err)
+			errorResponse := v1.ErrorResponse{
+				Message: "an error occurred. please try again later.",
+				Error:   http.StatusServiceUnavailable,
+			}
+			jsonutil.MarshalResponse(w, http.StatusServiceUnavailable, errorResponse)
+			return
+		}
+
+		if unsafe {
+			errorResponse := v1.ErrorResponse{
+				Message: "this reply can't be posted",
+				Error:   http.StatusUnprocessableEntity,
+			}
+			jsonutil.MarshalResponse(w, http.StatusUnprocessableEntity, errorResponse)
+			return
+		}
+
 		op := false
 		if review.SessionId != nil {
 			op = *review.SessionId == profile.SessionId

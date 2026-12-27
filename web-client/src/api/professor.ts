@@ -10,6 +10,7 @@ import {
 import {ProfessorItem} from "../typed/searchbox.ts";
 import {csrfHeader} from "./csrf.ts";
 import {getUserFacingError} from "./errors.ts";
+import {isMemorial} from "../lib/memorial_professors.ts";
 
 
 const HOST = import.meta.env.VITE_PROFESSOR_ENDPOINT;
@@ -196,6 +197,7 @@ export const getReviewReplies = async (reviewId: string, current: string[]) => {
     return response as { replies: ReviewReplyAPI[], comments: number } ?? null;
 }
 
+/** Returns "refused" when the wording isn't allowed, and undefined when anything else went wrong. */
 export const postReply = async (reviewId: string, content: {comment: string, gif?: string }, replyId?: string) => {
     let response;
 
@@ -213,6 +215,9 @@ export const postReply = async (reviewId: string, content: {comment: string, gif
             }),
             credentials: "include"
         });
+        if (request.status === 422) {
+            return "refused";
+        }
         response = await request.json();
     } catch (error) {
         return undefined;
@@ -483,12 +488,12 @@ export const submitOTP = async (email: string, otp: string) => {
     return response.success as boolean;
 }
 
-// Only extras beside a page, so any failure means none.
+// Only extras beside a page, so any failure means none. These lists show ratings, so memorials stay out.
 const getProfessorSummaries = async (path: string): Promise<ProfessorSummaryAPI[]> => {
     try {
         const request = await fetch(HOST + path);
         const response = request.ok ? await request.json() : null;
-        return Array.isArray(response) ? response : [];
+        return Array.isArray(response) ? response.filter(({email}) => !isMemorial(email)) : [];
     } catch {
         return [];
     }

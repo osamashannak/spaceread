@@ -122,11 +122,13 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
             gif: content.gif?.url
         }, props.mention);
 
-        if (!reply?.id) {
+        if (reply === "refused" || !reply?.id) {
             setSubmitting(false);
             // @ts-expect-error Clarity not defined
             clarity("set", "ReplyFailed", "true");
-            toast.error("Reply failed to post. Please try again later.");
+            toast.error(reply === "refused"
+                ? "This reply can't be posted. Change the wording and try again."
+                : "Reply failed to post. Please try again later.");
             return;
         }
 
@@ -349,6 +351,10 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                          }}>
                         <span>Post</span>
                     </button>
+                </div>
+
+                <div className={styles.disclaimer}>
+                    By posting, you agree to our <a href={"/terms-of-service"} target={"_blank"}>Terms of Service</a> and <a href={"/privacy"} target={"_blank"}>Privacy Policy</a>.
                 </div>
 
             </div>
