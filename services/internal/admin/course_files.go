@@ -214,6 +214,11 @@ func (s *Server) writeCourseFileDecisionError(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	if errors.Is(err, admindb.ErrCourseFileDeleted) {
+		writeError(w, http.StatusConflict, "the student who uploaded this file has deleted it")
+		return
+	}
+
 	logging.FromContext(r.Context()).Errorf("%s: %v", message, err)
 	writeError(w, http.StatusInternalServerError, message)
 }

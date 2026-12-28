@@ -14,8 +14,10 @@ import (
 	authsessionstore "github.com/osamashannak/uaeu-space/services/pkg/authsession/postgres"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
+	"github.com/osamashannak/uaeu-space/services/pkg/googleaws"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
 	"github.com/osamashannak/uaeu-space/services/pkg/server"
+	"github.com/osamashannak/uaeu-space/services/pkg/ses"
 	"github.com/osamashannak/uaeu-space/services/pkg/snowflake"
 )
 
@@ -101,7 +103,15 @@ func realMain(ctx context.Context) error {
 
 	gatewayClient := gateway.New(authSessionStore, sfGenerator, cfg.Gateway, authSessionStore)
 
-	accountServer, err := account.NewServer(accountStore, sfGenerator, gatewayClient, *cfg)
+	var mailer account.Mailer = account.LogMailer{}
+	if !cfg.Email.Bypass {
+		mailer, err = ses.NewFromConfig(googleaws.Config(cfg.Email.Region, cfg.Email.RoleARN, cfg.Email.Audience), cfg.Email.From)
+		if err != nil {
+			return fmt.Errorf("ses.NewFromConfig: %w", err)
+		}
+	}
+
+	accountServer, err := account.NewServer(accountStore, sfGenerator, gatewayClient, mailer, *cfg)
 	if err != nil {
 		return fmt.Errorf("account.NewServer: %w", err)
 	}

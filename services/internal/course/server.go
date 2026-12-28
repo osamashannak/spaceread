@@ -50,6 +50,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /course/files", s.GetCoursesWithFiles())
 	mux.Handle("GET /course/files/popular", s.GetPopularCourseFiles())
 	mux.Handle("POST /course/upload", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.UploadCourseFile())))
+	mux.Handle("GET /course/uploads", s.gateway.RequireAuth(s.GetUploads()))
+	mux.Handle("DELETE /course/uploads", s.gateway.RequireAuth(s.gateway.RequireCSRF(s.DeleteUpload())))
 	mux.Handle("POST /course/report", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.ReportCourseFile())))
 	mux.Handle("GET /course/download", s.DownloadCourseFile())
 	mux.Handle("GET /course/preview", s.PreviewCourseFile())

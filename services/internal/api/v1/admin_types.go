@@ -680,6 +680,7 @@ type AdminCourseFileSummary struct {
 	ReviewerUserID       *int64                  `json:"reviewer_user_id,string,omitempty"`
 	ModerationReasonCode *string                 `json:"moderation_reason_code,omitempty"`
 	ModerationNote       *string                 `json:"moderation_note,omitempty"`
+	DeletedAt            *time.Time              `json:"deleted_at,omitempty"`
 	BlobName             string                  `json:"blob_name"`
 	URL                  string                  `json:"url,omitempty"`
 	Scan                 AdminCourseFileScan     `json:"scan"`

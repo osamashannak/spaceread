@@ -48,6 +48,10 @@ type ListCourseFileOptions struct {
 // passed the malware scan.
 var ErrCourseFileNotClean = errors.New("course file has not passed the malware scan")
 
+// ErrCourseFileDeleted means there is nothing left to decide, because the
+// student who uploaded the file deleted it.
+var ErrCourseFileDeleted = errors.New("course file was deleted by its uploader")
+
 type CourseFileVisibilityDecision struct {
 	FileID      int64
 	Visible     bool
@@ -95,15 +99,23 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 	var action string
 	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
 		// Lock the row so a scan can't change the result while this commits.
-		var scanStatus string
+		var (
+			scanStatus string
+			deleted    bool
+		)
 		published := courseFileCopy{id: decision.FileID}
-		err := tx.QueryRow(ctx, `SELECT scan_status, visible, download_count FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).
-			Scan(&scanStatus, &published.visible, &published.downloads)
+		err := tx.QueryRow(ctx, `
+			SELECT scan_status, visible, download_count, deleted_at IS NOT NULL
+			FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).
+			Scan(&scanStatus, &published.visible, &published.downloads, &deleted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
+		}
+		if deleted {
+			return ErrCourseFileDeleted
 		}
 		if decision.Visible && scanStatus != scanStatusClean {
 			return ErrCourseFileNotClean
@@ -341,13 +353,20 @@ func (db *AdminDB) SaveCourseFileNote(ctx context.Context, decision CourseFileNo
 // to the state they had before.
 func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible bool, actorUserID *int64) (*v1.AdminCourseFileSummary, error) {
 	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
-		var scanStatus string
-		err := tx.QueryRow(ctx, `SELECT scan_status FROM course.file WHERE id = $1 FOR UPDATE`, fileID).Scan(&scanStatus)
+		var (
+			scanStatus string
+			deleted    bool
+		)
+		err := tx.QueryRow(ctx, `SELECT scan_status, deleted_at IS NOT NULL FROM course.file WHERE id = $1 FOR UPDATE`, fileID).
+			Scan(&scanStatus, &deleted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
+		}
+		if deleted {
+			return ErrCourseFileDeleted
 		}
 		if visible && scanStatus != scanStatusClean {
 			return ErrCourseFileNotClean
@@ -361,7 +380,7 @@ func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible b
 			JOIN course.file copy ON `+identicalCopySQL+` AND copy.reviewed_at = cf.reviewed_at
 			JOIN moderation.action_log log ON log.target_type = 'course_file'
 				AND log.target_id = cf.id::text AND log.created_at = cf.reviewed_at
-			WHERE copy.id = $1
+			WHERE copy.id = $1 AND cf.deleted_at IS NULL
 			ORDER BY cf.id
 			FOR UPDATE OF cf`, fileID)
 		if err != nil {
@@ -456,7 +475,7 @@ func (db *AdminDB) RescanCourseFile(ctx context.Context, fileID int64) (*v1.Admi
 		UPDATE course.file
 		SET scan_status = 'pending', scan_attempts = 0, scan_report = NULL,
 			vt_analysis_id = NULL, vt_report = NULL, scanned_at = NULL
-		WHERE id = $1`, fileID)
+		WHERE id = $1 AND deleted_at IS NULL`, fileID)
 	if err != nil {
 		return nil, err
 	}
@@ -693,6 +712,7 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			cf.reviewer_user_id,
 			cf.moderation_reason_code,
 			cf.moderation_note,
+			cf.deleted_at,
 			cf.blob_name,`+courseFileScanColumns+`,`+senderColumns("cf", "s")+`
 		FROM course.file cf
 		LEFT JOIN account.session s ON s.id = cf.session_id
@@ -728,6 +748,7 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			&file.ReviewerUserID,
 			&file.ModerationReasonCode,
 			&file.ModerationNote,
+			&file.DeletedAt,
 			&file.BlobName,
 		}, append(scan.targets(), senderTargets(&file.AdminSender)...)...)...); err != nil {
 			return nil, err

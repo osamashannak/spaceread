@@ -275,6 +275,12 @@ func (db *DB) GetUserByEmail(ctx context.Context, email string) (*AccountUser, e
 	return &user, nil
 }
 
+func (db *DB) GetPrimaryEmail(ctx context.Context, userID int64) (string, error) {
+	var email string
+	err := db.Pool.QueryRow(ctx, `SELECT primary_email FROM account."user" WHERE id = $1`, userID).Scan(&email)
+	return email, err
+}
+
 func (db *DB) UsernameExists(ctx context.Context, username string) (bool, error) {
 	var exists bool
 	err := db.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM account."user" WHERE lower(username) = lower($1))`, username).Scan(&exists)

@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	accountdb "github.com/osamashannak/uaeu-space/services/internal/account/database"
+	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
 	authpostgres "github.com/osamashannak/uaeu-space/services/pkg/authsession/postgres"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
@@ -25,6 +27,7 @@ type signInTest struct {
 	*testing.T
 	pool   *pgxpool.Pool
 	server *httptest.Server
+	mailer *testMailer
 	google googleProfile // who signs in at /test/google
 }
 
@@ -47,17 +50,18 @@ func newSignInTest(t *testing.T) *signInTest {
 
 	db := &database.DB{Pool: pool}
 	generator := snowflake.New(7)
-	cfg := Config{PasswordPepper: "pepper", Gateway: gateway.Config{
+	cfg := Config{PasswordPepper: "pepper", SiteURL: "https://spaceread.test", Gateway: gateway.Config{
 		SessionCookieName: "gid", AuthCookieName: "aid", CSRFCookieName: "sr_c", CookieMaxAgeDays: 1,
 		JWTSecret: strings.Repeat("j", 32), CSRFSecret: strings.Repeat("c", 32),
 	}}
 	sessions := authpostgres.New(db)
-	s, err := NewServer(accountdb.New(db), generator, gateway.New(sessions, generator, cfg.Gateway, sessions), cfg)
+	mailer := &testMailer{}
+	s, err := NewServer(accountdb.New(db), generator, gateway.New(sessions, generator, cfg.Gateway, sessions), mailer, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	test := &signInTest{T: t, pool: pool}
+	test := &signInTest{T: t, pool: pool, mailer: mailer}
 	mux := http.NewServeMux()
 	mux.Handle("/", s.Routes())
 	// Google's own check can't run here, so this starts right after it.
@@ -153,6 +157,31 @@ func (t *signInTest) post(id int64, user string) {
 func (t *signInTest) author(id int64) string {
 	t.Helper()
 	return t.value(`SELECT u.username FROM professor.review r JOIN account."user" u ON u.id = r.user_id WHERE r.id = $1`, id)
+}
+
+func TestAccountSettings(t *testing.T) {
+	test := newSignInTest(t)
+	b := test.browser()
+	settings := func() (account v1.AuthResponse) {
+		t.Helper()
+		response, err := b.client.Get(test.server.URL + "/gate/account/settings")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if err := json.NewDecoder(response.Body).Decode(&account); err != nil {
+			t.Fatal(err)
+		}
+		return account
+	}
+
+	if account := settings(); account != (v1.AuthResponse{Status: "guest"}) {
+		t.Errorf("guest: got %+v", account)
+	}
+	b.signUp("signin_s")
+	if account := settings(); account.Status != "authenticated" || account.Username != "signin_s" || account.Email != "signin_s@signintest.test" {
+		t.Errorf("signed in: got %+v", account)
+	}
 }
 
 func TestGoogleSignInLocksOutWhoeverRegisteredTheEmail(t *testing.T) {

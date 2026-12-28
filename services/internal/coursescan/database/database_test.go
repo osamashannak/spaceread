@@ -52,6 +52,12 @@ func TestScanResultsControlApproval(t *testing.T) {
 			(990003, 'c', 'c.pdf', 'application/pdf', 1, true, true, 'SCANTEST')`); err != nil {
 		t.Fatal(err)
 	}
+	// Its uploader deleted this one before it was scanned.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO course.file (id, blob_name, name, type, size, visible, reviewed, course_tag, deleted_at)
+		VALUES (990004, 'd', 'd.pdf', 'application/pdf', 1, false, true, 'SCANTEST', now())`); err != nil {
+		t.Fatal(err)
+	}
 	must := func(err error) {
 		t.Helper()
 		if err != nil {

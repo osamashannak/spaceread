@@ -17,9 +17,11 @@ on:
       - 'services/pkg/cache/**'
       - 'services/pkg/database/**'
       - 'services/pkg/gateway/**'
+      - 'services/pkg/googleaws/**'
       - 'services/pkg/jsonutil/**'
       - 'services/pkg/logging/**'
       - 'services/pkg/server/**'
+      - 'services/pkg/ses/**'
       - 'services/pkg/snowflake/**'
       - 'services/pkg/utils/**'
       - 'services/Dockerfile'
@@ -75,6 +77,21 @@ jobs:
           docker build --file services/Dockerfile --build-arg SERVICE=account --tag "${DOCKER_TAG}" services
           docker push "${DOCKER_TAG}"
 
+      - name: 'Set up gcloud'
+        uses: 'google-github-actions/setup-gcloud@v2'
+
+      # The service runs as the same service account as this job, so it can send email with the same Amazon role.
+      - name: 'Read the email settings of the file digest job'
+        id: 'email'
+        run: |-
+          gcloud run jobs describe spaceread-filedigest --project "${PROJECT_ID}" --region "${REGION}" --format json > job.json
+          for name in REGION ROLE_ARN; do
+            value="$(jq -er --arg name "DIGEST_AWS_${name}" 'first(.. | objects | select(.name? == $name) | .value)' job.json)"
+            echo "::add-mask::${value}"
+            echo "${name}=${value}" >> "${GITHUB_OUTPUT}"
+          done
+          rm job.json
+
       - name: 'Deploy to Cloud Run'
         uses: './.github/actions/deploy-service'
         with:
@@ -82,3 +99,6 @@ jobs:
           region: '${{ env.REGION }}'
           project_id: '${{ env.PROJECT_ID }}'
           image: '${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.SERVICE }}/account:${{ github.sha }}'
+          env_vars: |-
+            EMAIL_AWS_REGION=${{ steps.email.outputs.REGION }}
+            EMAIL_AWS_ROLE_ARN=${{ steps.email.outputs.ROLE_ARN }}
