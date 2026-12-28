@@ -73,8 +73,6 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-    profiles:
-      - devdata
     restart: "no"
 
   schedulesync:

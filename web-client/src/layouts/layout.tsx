@@ -17,6 +17,7 @@ import PageMetadata from "../components/page_metadata.tsx";
 import {useScrollMemory} from "../lib/scroll_memory.ts";
 import {SITE_DESCRIPTION, SITE_TITLE} from "../lib/metadata.ts";
 import {legalDocumentAt} from "../lib/legal_documents.ts";
+import {IS_LIVE_SITE} from "../lib/features.ts";
 
 export default function Layout() {
 
@@ -51,7 +52,7 @@ export default function Layout() {
     return (
         <>
             <PageMetadata title={SITE_TITLE} description={SITE_DESCRIPTION}/>
-            <Helmet>
+            {IS_LIVE_SITE && <Helmet>
                 <script async src="https://www.googletagmanager.com/gtag/js?id=G-8S359E0E82"></script>
                 <script>
                     {`
@@ -61,7 +62,7 @@ export default function Layout() {
                        gtag('config', 'G-8S359E0E82');
                     `}
                 </script>
-            </Helmet>
+            </Helmet>}
 
             {isPhone ? <MobileNavigation/> : <Header withSmallPrint={!isWide}/>}
             <NotificationSummaryPoller/>

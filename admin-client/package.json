@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview",
+    "preview": "vite build --mode development --outDir dist-preview && vite preview --outDir dist-preview",
     "test:search": "node --test scripts/pdf-text.test.mjs"
   },
   "dependencies": {

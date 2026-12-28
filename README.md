@@ -32,18 +32,17 @@ GitHub Actions tests each code change on `main` and puts it live.
 
 ## Run it on your computer
 
-With [Node.js](https://nodejs.org) 22.18.0:
+With [Docker](https://docs.docker.com/get-docker/):
 
 ```sh
 git clone https://github.com/osamashannak/spaceread.git
-cd spaceread/web-client
-npm ci
-npm run dev
+cd spaceread
+docker compose up --build
 ```
 
-Then open http://localhost:5173. This uses the real SpaceRead servers, so please don't submit reviews, files or reports while testing.
+Then open http://localhost:5173. This starts both sites, the APIs and a database with made-up professors and reviews, all on your computer. Nothing you do there reaches spaceread.net, so you can post, report and delete anything. You don't need any passwords or keys.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the APIs and the database too, with sample data, and how to send a change. You don't need any passwords or keys.
+[CONTRIBUTING.md](CONTRIBUTING.md) lists the sample accounts, and explains how to test and send a change.
 
 ## Report a problem
 

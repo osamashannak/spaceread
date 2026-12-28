@@ -9,31 +9,17 @@ Thanks for helping! [SpaceRead](https://spaceread.net) lets students at UAE univ
 - **Planning something bigger?** Open an issue first, so nobody spends time on something that won't fit.
 - **Found a security problem?** Don't open an issue, because everyone can read it. [SECURITY.md](SECURITY.md) says how to report it privately.
 
-## Set up the site
+## Run it on your computer
 
-This is enough for most changes to the public site. You need [Node.js](https://nodejs.org) 22.18.0. [Fork the repo](https://github.com/osamashannak/spaceread/fork), then:
+You need [Docker](https://docs.docker.com/get-docker/) with Compose. [Fork the repo](https://github.com/osamashannak/spaceread/fork), then:
 
 ```sh
 git clone https://github.com/<your-username>/spaceread.git
-cd spaceread/web-client
-npm ci
-npm run dev
+cd spaceread
+docker compose up --build
 ```
 
-Open http://localhost:5173. Your changes show up as you save.
-
-`npm ci` installs the exact versions in `package-lock.json`. To add or update a package, use `npm install <package>` and commit both `package.json` and `package-lock.json`.
-
-This uses the real SpaceRead servers, so you'll see real professors and reviews. Please don't submit reviews, files or reports while testing.
-
-## Run everything on your computer
-
-You only need this to change the APIs, the database or the admin site, or to test submitting things. It takes [Docker](https://docs.docker.com/get-docker/) with Compose. From the main folder:
-
-```sh
-make dev     # starts everything
-make seed    # adds sample data, in another terminal
-```
+This starts both sites, the APIs and a database with sample data. The first time takes a few minutes.
 
 | | Address |
 |---|---|
@@ -48,9 +34,31 @@ You can sign in with these sample accounts:
 | Admin | `admin@spaceread.local` | `DevAdmin123!` |
 | Student | `user@spaceread.local` | `DevUser123!` |
 
-`make stop` stops everything, `make reset` also deletes the data, and `make help` lists the rest. Uploading files, translating reviews and sending email don't work locally, because they need real accounts with other companies.
+To see some sample data, search for the professor Maya Hassan or the course COMP370. Nothing here uses the real SpaceRead servers or counts in the site's statistics, so you can post, report and delete anything.
+
+Changes to either site show up as you save. After changing Go code, stop it with Ctrl+C and start it again. `docker compose down` removes everything except the data, and `docker compose down -v` deletes the data too. If you have `make`, `make help` lists shorter commands.
+
+Uploading and opening files, translating reviews and sending email don't work locally, because they need real accounts with other companies. The planner has no classes in it either.
 
 If any of this doesn't work for you, please open an issue.
+
+### Use your own Node.js for the public site
+
+With [Node.js](https://nodejs.org) 22.18.0, start only the APIs in Docker:
+
+```sh
+docker compose up --build course professor account seed
+```
+
+Then, in another terminal:
+
+```sh
+cd web-client
+npm ci
+npm run dev
+```
+
+`npm ci` installs the exact versions in `package-lock.json`. To add or update a package, use `npm install <package>` and commit both `package.json` and `package-lock.json`.
 
 ## Find your way around
 
@@ -90,7 +98,7 @@ If a program starts using another package in `services/`, its deploy workflow in
 
 After deploying a service, GitHub loads a few of its pages and goes back to the previous version if they fail. If you add a service, or change the address or status of one of those pages, update `.github/actions/deploy-service/go-live.sh` too.
 
-If you changed a database query, also run the database tests. They're skipped unless you give them their own empty database. With `make dev` running:
+If you changed a database query, also run the database tests. They're skipped unless you give them their own empty database. With everything running:
 
 ```sh
 docker compose exec postgres createdb -U spaceread spaceread_test
@@ -109,7 +117,7 @@ cd services
 go run ./cmd/migrate create add_review_indexes
 ```
 
-`make dev` applies new ones when it starts. Try undoing yours too:
+`docker compose up --build` applies new ones when it starts. Try undoing yours too:
 
 ```sh
 export DATABASE_URL='postgres://spaceread:spaceread@localhost:5432/spaceread?sslmode=disable'

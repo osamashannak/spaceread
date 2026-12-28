@@ -24,9 +24,11 @@ const HOLD_ON_REFRESH = `<script>
 
 export default defineConfig(({ mode}) => {
   const env = loadEnv(mode, process.cwd());
-  const professorProxyTarget = env.VITE_PROFESSOR_PROXY_TARGET || 'https://professor.api.spaceread.net';
-  const courseProxyTarget = env.VITE_COURSE_PROXY_TARGET || 'https://course.api.spaceread.net';
-  const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || 'https://auth.api.spaceread.net';
+  // The addresses that docker-compose.yaml gives the APIs on your computer. Never the live ones, so testing can't
+  // change what students see.
+  const professorProxyTarget = env.VITE_PROFESSOR_PROXY_TARGET || 'http://localhost:8082';
+  const courseProxyTarget = env.VITE_COURSE_PROXY_TARGET || 'http://localhost:8081';
+  const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || 'http://localhost:8083';
   const assetBase = (() => {
     if (mode !== 'production') {
       return '/';
