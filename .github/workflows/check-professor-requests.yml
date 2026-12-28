@@ -1,0 +1,47 @@
+name: 'Check professor requests'
+
+# Compares the students' requests to add a professor with the universities' own staff lists.
+# The schedule sync job has the database settings and the class search, so its program does it.
+# Only this one run gets other arguments, so the job's schedule isn't affected.
+on:
+  workflow_dispatch:
+    inputs:
+      settle:
+        description: 'Also add the professors and close the requests that are clear'
+        type: 'boolean'
+        default: false
+
+permissions:
+  contents: 'read'
+  id-token: 'write'
+
+env:
+  PROJECT_ID: 'uaeu-space'
+  REGION: 'europe-west1'
+  JOB: 'spaceread-schedulesync'
+  WORKLOAD_IDENTITY_PROVIDER: 'projects/503811163032/locations/global/workloadIdentityPools/github-actions-pool/providers/spaceread'
+
+jobs:
+  check:
+    runs-on: 'ubuntu-latest'
+
+    # Two runs at once could both add the same professor.
+    concurrency:
+      group: 'check-professor-requests'
+      cancel-in-progress: false
+
+    steps:
+      - name: 'Authenticate to Google Cloud'
+        uses: 'google-github-actions/auth@f112390a2df9932162083945e46d439060d66ec2' # google-github-actions/auth@v2
+        with:
+          workload_identity_provider: '${{ env.WORKLOAD_IDENTITY_PROVIDER }}'
+          create_credentials_file: true
+
+      - name: 'Set up gcloud'
+        uses: 'google-github-actions/setup-gcloud@v2'
+
+      # What it found is in the database, and errors are in the logs of the Cloud Run job.
+      - name: 'Check the requests'
+        run: gcloud run jobs execute "$JOB" --project "$PROJECT_ID" --region "$REGION" --wait --args "$ARGS"
+        env:
+          ARGS: "${{ inputs.settle && 'check-requests,settle' || 'check-requests' }}"

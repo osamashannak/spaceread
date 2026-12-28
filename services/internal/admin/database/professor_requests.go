@@ -757,9 +757,12 @@ func (db *AdminDB) loadProfessorRequests(
 			pr.reviewer_user_id,
 			pr.moderation_reason_code,
 			pr.moderation_note,
-			pr.resolved_professor_email,`+senderColumns("pr", "s")+`
+			pr.resolved_professor_email,
+			CASE WHEN found.request_id IS NOT NULL THEN jsonb_build_object('note', found.note, 'name', found.name, 'email', found.email,
+				'university', found.university, 'college', found.college, 'url', found.url) END,`+senderColumns("pr", "s")+`
 		FROM professor.professor_request pr
 		LEFT JOIN account.session s ON s.id = pr.session_id
+		LEFT JOIN professor.professor_request_check found ON found.request_id = pr.id AND pr.status = 'pending'
 		WHERE pr.id = ANY($1::bigint[])`, ids)
 	if err != nil {
 		return nil, err
@@ -784,6 +787,7 @@ func (db *AdminDB) loadProfessorRequests(
 			&request.ModerationReasonCode,
 			&request.ModerationNote,
 			&request.ResolvedProfessorEmail,
+			&request.Check,
 		}, senderTargets(&request.AdminSender)...)...); err != nil {
 			return nil, err
 		}

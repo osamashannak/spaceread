@@ -634,12 +634,25 @@ type AdminProfessorRequestSummary struct {
 
 type AdminProfessorRequest struct {
 	AdminProfessorRequestSummary
-	RelatedGroupID             int64                   `json:"related_group_id,string"`
-	RelatedRequestCount        int                     `json:"related_request_count"`
-	RelatedPendingRequestCount int                     `json:"related_pending_request_count"`
-	LikelyDuplicate            bool                    `json:"likely_duplicate"`
-	Matches                    []AdminProfessorMatch   `json:"matches"`
-	ActionHistory              []AdminModerationAction `json:"action_history,omitempty"`
+	RelatedGroupID             int64                 `json:"related_group_id,string"`
+	RelatedRequestCount        int                   `json:"related_request_count"`
+	RelatedPendingRequestCount int                   `json:"related_pending_request_count"`
+	LikelyDuplicate            bool                  `json:"likely_duplicate"`
+	Matches                    []AdminProfessorMatch `json:"matches"`
+	// Check is missing until the daily check has seen the request.
+	Check         *AdminProfessorRequestCheck `json:"check,omitempty"`
+	ActionHistory []AdminModerationAction     `json:"action_history,omitempty"`
+}
+
+// AdminProfessorRequestCheck is what the universities' own staff lists say about a request. The
+// professor's details are empty when they weren't found.
+type AdminProfessorRequestCheck struct {
+	Note       string `json:"note"`
+	Name       string `json:"name"`
+	Email      string `json:"email"`
+	University string `json:"university"`
+	College    string `json:"college"`
+	URL        string `json:"url"`
 }
 
 type AdminProfessorMatch struct {
