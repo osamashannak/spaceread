@@ -163,6 +163,37 @@ func TestSavingSections(t *testing.T) {
 		t.Fatal("other terms should not change")
 	}
 
+	// Several copies on one day leave one row per section, with the last numbers.
+	if n := count(`SELECT count(*) FROM schedule.seat_history WHERE term = 'TEST10'`); n != 2 {
+		t.Fatalf("got %d rows of seat history, want one for each section", n)
+	}
+	if n := count(`SELECT count(*) FROM schedule.seat_history WHERE term = 'TEST10' AND crn = '1' AND seats_available = 4 AND enrollment = 0`); n != 1 {
+		t.Fatal("the seat history should have the day's last numbers")
+	}
+	if n := count(`SELECT count(*) FROM schedule.seat_history WHERE term = 'TEST10' AND crn = '2' AND enrollment IS NULL AND seats_available IS NULL`); n != 1 {
+		t.Fatal("a cancelled section should have a row without numbers")
+	}
+
+	// On later days, only a section that changed gets another row.
+	nextDay := func() {
+		t.Helper()
+		_, err := pool.Exec(ctx, `UPDATE schedule.seat_history SET day = day - 1 WHERE term = 'TEST10'`)
+		must(err)
+	}
+	nextDay()
+	must(store.SaveSections(ctx, term, []models.Section{lecture}))
+	if n := count(`SELECT count(*) FROM schedule.seat_history WHERE term = 'TEST10'`); n != 2 {
+		t.Fatalf("got %d rows of seat history, but nothing changed", n)
+	}
+	lecture.SeatsAvailable, lecture.Enrollment = 3, 1
+	must(store.SaveSections(ctx, term, []models.Section{lecture, lab}))
+	if n := count(`SELECT count(*) FROM schedule.seat_history WHERE term = 'TEST10' AND crn = '1'`); n != 2 {
+		t.Fatalf("got %d rows of seat history for a section that changed on the second day", n)
+	}
+	if n := count(`SELECT count(*) FROM schedule.seat_history WHERE term = 'TEST10' AND crn = '2' AND enrollment = 0`); n != 1 {
+		t.Fatal("a section that came back should have numbers again")
+	}
+
 	_, err = pool.Exec(ctx, `DELETE FROM professor.professor WHERE email = $1`, professor)
 	must(err)
 	if n := count(`SELECT count(*) FROM schedule.section_instructor WHERE term = 'TEST10' AND professor_email IS NULL`); n != 2 {

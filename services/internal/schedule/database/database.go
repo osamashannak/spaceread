@@ -194,6 +194,33 @@ func (s *ScheduleDB) SaveSections(ctx context.Context, term models.Term, section
 		term.Code, string(sectionJSON)); err != nil {
 		return err
 	}
+	// Only changes are saved, because most sections keep the same numbers for weeks. A section that
+	// is gone gets a row without numbers.
+	if _, err := tx.Exec(ctx, `
+		WITH latest AS (
+			SELECT DISTINCT ON (crn) crn, enrollment, max_enrollment, seats_available
+			FROM schedule.seat_history
+			WHERE term = $1
+			ORDER BY crn, day DESC
+		), current AS (
+			SELECT crn, enrollment, max_enrollment, seats_available
+			FROM schedule.section
+			WHERE term = $1
+		)
+		INSERT INTO schedule.seat_history (term, crn, day, enrollment, max_enrollment, seats_available)
+		SELECT $1, crn, (now() AT TIME ZONE 'Asia/Dubai')::date,
+			current.enrollment, current.max_enrollment, current.seats_available
+		FROM latest
+		FULL JOIN current USING (crn)
+		WHERE (latest.enrollment, latest.max_enrollment, latest.seats_available)
+			IS DISTINCT FROM (current.enrollment, current.max_enrollment, current.seats_available)
+		ON CONFLICT (term, crn, day) DO UPDATE SET
+			enrollment = EXCLUDED.enrollment,
+			max_enrollment = EXCLUDED.max_enrollment,
+			seats_available = EXCLUDED.seats_available`,
+		term.Code); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM schedule.section_instructor WHERE term = $1`, term.Code); err != nil {
 		return err
 	}
