@@ -1,0 +1,36 @@
+name: 'Temporary: send a real password reset email'
+
+on:
+  push:
+    branches:
+      - 'claude/project-thread-0znyft'
+    paths:
+      - '.github/workflows/temporary-check-reset-email.yml'
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: 'ubuntu-latest'
+    steps:
+      # The address is on a reserved domain without a mailbox, so Amazon only takes the email if it can go to anyone.
+      - name: 'Ask the live service for a reset email'
+        run: |-
+          auth='https://auth.api.spaceread.net' course='https://course.api.spaceread.net'
+          password=$(openssl rand -hex 16); echo "::add-mask::$password"
+          send() {
+            local name=$1; shift
+            printf '%s: ' "$name"
+            curl --silent --max-time 20 --cookie jar --cookie-jar jar --output body --write-out '%{http_code}\n' \
+              --user-agent 'Mozilla/5.0 (X11; Linux x86_64)' "$@"
+          }
+          post() { send "$1" --header 'Content-Type: application/json' --data "$3" "$auth$2"; }
+          send 'guest settings' "$auth/gate/account/settings"; jq -c '{status}' body
+          send 'uploads without signing in' "$course/course/uploads"
+          post 'reset for an unknown email' /gate/forgotPassword '{"email":"nobody-here@example.com"}'
+          post 'sign up' /gate/signup "{\"username\":\"release_check\",\"email\":\"release-check@example.com\",\"password\":\"$password\"}"
+          jq -c '{status, code, email}' body
+          send 'settings' "$auth/gate/account/settings"; jq -c '{status, username, email}' body
+          send 'uploads' "$course/course/uploads"; cat body; echo
+          post 'reset email' /gate/forgotPassword '{"email":"release-check@example.com"}'; cat body; echo
+          rm -f jar body
