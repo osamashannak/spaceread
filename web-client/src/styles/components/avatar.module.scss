@@ -1,0 +1,12 @@
+.avatar {
+  align-items: center;
+  background-color: var(--color-accent-soft);
+  border: 1px solid var(--color-accent-border);
+  border-radius: 50%;
+  color: var(--color-link);
+  display: inline-flex;
+  flex-shrink: 0;
+  font-weight: 700;
+  justify-content: center;
+  line-height: 1;
+}

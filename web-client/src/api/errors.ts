@@ -3,6 +3,7 @@ export type ApiErrorContext =
     | "signup"
     | "googleLogin"
     | "googleSignup"
+    | "passwordReset"
     | "courseUpload"
     | "professorLoad"
     | "default";
@@ -60,7 +61,9 @@ export function getUserFacingError(
         case 415:
             return unsupportedTypeMessage(context);
         case 429:
-            return "Too many attempts. Wait a moment, then try again.";
+            return context === "passwordReset"
+                ? "We already sent you a few emails. Use the link in the newest one, or try again in an hour."
+                : "Too many attempts. Wait a moment, then try again.";
         default:
             if (response.status >= 500) {
                 return "Something went wrong on our side. Please try again in a moment.";
@@ -69,7 +72,7 @@ export function getUserFacingError(
     }
 }
 
-async function readErrorCode(response: Response | undefined): Promise<ErrorCode | undefined> {
+export async function readErrorCode(response: Response | undefined): Promise<ErrorCode | undefined> {
     if (!response) return undefined;
 
     try {
@@ -81,7 +84,7 @@ async function readErrorCode(response: Response | undefined): Promise<ErrorCode 
 }
 
 function networkMessage(context: ApiErrorContext) {
-    if (context === "login" || context === "signup" || context === "googleLogin" || context === "googleSignup") {
+    if (context === "login" || context === "signup" || context === "googleLogin" || context === "googleSignup" || context === "passwordReset") {
         return "We couldn't reach the sign-in service. Check your connection and try again.";
     }
 

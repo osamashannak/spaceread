@@ -1,0 +1,222 @@
+@use "../button";
+@use "../panel";
+
+// Signing in, creating an account and setting a new password.
+.page {
+  color: var(--color-text);
+  margin: 0 auto;
+  // The panel and the space beside it, so Google's button fits exactly.
+  max-width: 480px;
+
+  @media (min-width: 769px) {
+    margin-top: -17px;
+    padding-bottom: 48px;
+  }
+
+  @media (max-width: 768px) {
+    max-width: none;
+  }
+}
+
+.panel {
+  @include panel.panel;
+}
+
+.content {
+  margin: 0 auto;
+  max-width: 400px;
+}
+
+.icon {
+  align-items: center;
+  background-color: var(--color-bg);
+  border-radius: 14px;
+  color: var(--color-link);
+  display: flex;
+  height: 48px;
+  justify-content: center;
+  margin-bottom: 16px;
+  width: 48px;
+}
+
+.copy {
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 22px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+}
+
+.google {
+  // Google's button is a page of its own. In a dark one, browsers give it a white background otherwise.
+  color-scheme: light;
+  height: 40px;
+  margin-top: 20px;
+}
+
+.or {
+  align-items: center;
+  color: var(--color-text-muted);
+  display: flex;
+  font-size: 13px;
+  gap: 12px;
+  line-height: 18px;
+  margin-top: 16px;
+
+  &::before,
+  &::after {
+    background-color: var(--color-accent-border);
+    content: "";
+    flex: 1;
+    height: 1px;
+  }
+}
+
+.content form {
+  margin-top: 20px;
+}
+
+.or + form {
+  margin-top: 14px;
+}
+
+.field + .field {
+  margin-top: 8px;
+}
+
+.label {
+  align-items: baseline;
+  display: flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 12px;
+  justify-content: space-between;
+  line-height: 20px;
+  margin-bottom: 6px;
+
+  a {
+    color: var(--color-link);
+  }
+}
+
+.input {
+  position: relative;
+
+  input {
+    background-color: var(--color-bg);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 10px;
+    color: var(--color-text);
+    // Anything smaller makes iPhones zoom in.
+    font-size: 16px;
+    height: 46px;
+    outline: none;
+    padding: 0 12px;
+    width: 100%;
+
+    &:focus {
+      border-color: var(--color-brand);
+      box-shadow: 0 0 0 3px rgba(5, 154, 229, 0.16);
+    }
+
+    &[aria-invalid="true"] {
+      border-color: var(--color-danger);
+    }
+  }
+
+  &[data-password] input {
+    padding-right: 48px;
+  }
+
+  button {
+    @include button.reset;
+    align-items: center;
+    color: var(--color-text-muted);
+    display: flex;
+    height: 46px;
+    justify-content: center;
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 46px;
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      border-radius: 10px;
+      outline-offset: -4px;
+    }
+  }
+}
+
+.message {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 18px;
+  margin-top: 5px;
+  min-height: 18px;
+
+  &[data-error="true"] {
+    color: var(--color-danger);
+  }
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: 14px;
+  line-height: 20px;
+  margin-top: 8px;
+}
+
+.submit {
+  @include button.primary;
+  margin-top: 12px;
+  width: 100%;
+}
+
+.again {
+  @include button.quiet;
+  margin-top: 20px;
+  width: 100%;
+}
+
+.back {
+  @include button.reset;
+  color: var(--color-link);
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 4px auto -10px;
+  min-height: 44px;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.terms {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 18px;
+  margin-top: 14px;
+
+  a {
+    text-decoration: underline;
+  }
+}
+
+.other {
+  margin: 12px 16px 0;
+
+  strong {
+    font-weight: inherit;
+    white-space: nowrap;
+  }
+}

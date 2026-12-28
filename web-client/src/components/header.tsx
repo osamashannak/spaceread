@@ -1,40 +1,21 @@
 import {Link, useLocation} from "react-router-dom";
 import styles from "../styles/components/global/header.module.scss";
-import {useState} from "react";
-import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
-import {setUnreadCount} from "../redux/slice/notification_slice.ts";
-import {logout as sendLogoutRequest} from "../api/auth.ts";
+import {useAppSelector} from "../redux/hooks.ts";
+import Avatar from "./avatar.tsx";
 import CalendarIcon from "./calendar_icon.tsx";
 import SmallPrint from "./small_print.tsx";
 import {DarkModeButton} from "./theme_switch.tsx";
-import {clearUser} from "../redux/slice/user_slice.ts";
 import {PLANNER_OPEN} from "../lib/features.ts";
 import {plannerLink} from "../lib/planner_page.ts";
+import {useAccountLink} from "../lib/use_account_link.ts";
 
 export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
-    const selected = useLocation().pathname.split('/')[1] || "";
-    const dispatch = useAppDispatch();
-    const username = useAppSelector(state => state.user.username);
-    const isGuest = useAppSelector(state => state.user.status === "guest");
+    const {pathname} = useLocation();
+    const selected = pathname.split('/')[1] || "";
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
-    const [loggingOut, setLoggingOut] = useState(false);
+    const account = useAccountLink();
 
     const navLinkClassName = (section: string) => `${styles.navLink} ${selected === section ? styles.current : ""}`;
-
-    async function handleLogout() {
-        if (loggingOut) return;
-
-        setLoggingOut(true);
-        const response = await sendLogoutRequest();
-
-        if (response?.ok || response?.status === 401) {
-            dispatch(clearUser());
-            dispatch(setUnreadCount(0));
-            return;
-        }
-
-        setLoggingOut(false);
-    }
 
     return (
         <header>
@@ -55,17 +36,6 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                         </svg>
                         <span>SpaceRead</span>
                     </Link>
-                    {!isGuest && username && (
-                        <div className={styles.accountStatus} title={`Logged in as ${username}`}>
-                            <span>Logged in as</span>
-                            <strong>{username}</strong>
-                            <span className={styles.accountSeparator}>·</span>
-                            <button type="button" onClick={handleLogout} disabled={loggingOut}>
-                                {loggingOut ? "Logging out" : "Log out"}
-                            </button>
-                        </div>
-                    )}
-
                     <div className={styles.navigation}>
 
                         <Link className={navLinkClassName("professor")} aria-current={selected === "professor" ? "page" : undefined} viewTransition to={"/professor"}>
@@ -131,7 +101,6 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                             </span>
                             <span>Notifications</span>
                         </Link>
-
                         <a className={`${styles.navLink} ${styles.followUs}`}
                            href={"https://instagram.com/uaeu.space"} target={"_blank"}>
                             <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
@@ -147,7 +116,16 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                         </a>
                     </div>
 
-                    <div className={styles.appearance}>
+                    <div className={styles.personal}>
+                        <Link className={`${styles.account} ${account.isCurrent ? styles.current : ""}`} viewTransition to={account.to}
+                              title={account.username || undefined} aria-current={account.isCurrent ? "page" : undefined}
+                              style={{visibility: account.isKnown ? undefined : "hidden"}}>
+                            <Avatar username={account.username} size={38}/>
+                            <span className={styles.accountName}>
+                                <strong>{account.username || "Sign in"}</strong>
+                                {account.username ? "Your account" : "to your account"}
+                            </span>
+                        </Link>
                         <DarkModeButton/>
                     </div>
                     {withSmallPrint && <div className={styles.smallPrint}><SmallPrint/></div>}

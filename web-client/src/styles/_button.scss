@@ -17,3 +17,58 @@
     outline-offset: 3px;
   }
 }
+
+// The one thing to do next.
+@mixin primary {
+  align-items: center;
+  background-color: var(--color-action);
+  border: 0;
+  border-radius: 9999px;
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 8px;
+  justify-content: center;
+  line-height: 20px;
+  min-height: 44px;
+  padding: 0 22px;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--color-action-hover);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    background-color: var(--color-action-disabled);
+    cursor: default;
+  }
+}
+
+// For the light blue panel, where it stands out like the search box does.
+@mixin quiet {
+  @include primary;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+
+  &:hover {
+    background-color: var(--color-accent-border);
+  }
+
+  &:disabled {
+    background-color: var(--color-bg);
+    color: var(--color-text-faint);
+  }
+
+  svg {
+    color: var(--color-link);
+  }
+}

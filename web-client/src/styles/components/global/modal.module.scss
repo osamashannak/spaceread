@@ -73,6 +73,53 @@
     }
 }
 
+.deleteTitle {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.fileCard {
+  align-items: center;
+  background-color: var(--color-surface-subtle);
+  border-radius: 14px;
+  color: var(--color-text-muted);
+  display: flex;
+  font-size: 13px;
+  gap: 12px;
+  line-height: 18px;
+  padding: 12px;
+
+  > span {
+    align-items: center;
+    background-color: var(--color-bg);
+    border-radius: 12px;
+    display: flex;
+    flex-shrink: 0;
+    height: 42px;
+    justify-content: center;
+    width: 42px;
+
+    svg {
+      height: 28px;
+      width: 28px;
+    }
+  }
+
+  > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    color: var(--color-text);
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+}
+
 .modalButtons {
   display: flex;
   gap: 12px;
@@ -459,6 +506,11 @@
   box-shadow: 0 8px 18px rgba(4, 154, 229, 0.22);
 }
 
+.dangerButton {
+  background-color: #c92a2a;
+  min-width: 96px;
+}
+
 .secondaryButton {
   min-width: 90px;
   background-color: var(--color-fill);
@@ -486,6 +538,7 @@
   }
 
   .primaryButton,
+  .dangerButton,
   .secondaryButton {
     width: 100%;
   }

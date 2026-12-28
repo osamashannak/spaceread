@@ -30,7 +30,8 @@ export const scanLabels: Record<AdminCourseFileScanStatus, Status> = {
     error: {label: "Scan failed", tone: "warning"},
 };
 
-export function fileStatus(file: Pick<AdminCourseFileSummary, "visible" | "reviewed">): Status {
+export function fileStatus(file: Pick<AdminCourseFileSummary, "visible" | "reviewed" | "deleted_at">): Status {
+    if (file.deleted_at) return {label: "Deleted by the student", tone: "default"};
     if (file.visible) return {label: "Public", tone: "success"};
     return file.reviewed ? {label: "Rejected", tone: "danger"} : {label: "Not reviewed", tone: "info"};
 }

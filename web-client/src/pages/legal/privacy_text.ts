@@ -4,7 +4,7 @@ export const privacyPolicy: LegalDocument = {
     path: "/privacy",
     title: "Privacy Policy",
     description: "How SpaceRead collects, uses, shares, and retains information when you use SpaceRead or are listed on it.",
-    lastUpdated: "December 27, 2026",
+    lastUpdated: "December 28, 2026",
     notice: "Reviews are published without your name. We collect technical records when you use SpaceRead, and third-party providers process information as described in Section 6.",
     sections: parseLegalText(`
 # About this policy
@@ -35,6 +35,7 @@ export const privacyPolicy: LegalDocument = {
 **Purposes.** We use information to:
 - Operate, maintain, secure and improve SpaceRead and its features.
 - Publish, organize, translate and display user-submitted content and academic listings.
+- Create and secure accounts, and send you emails you need to use yours, such as password reset links.
 - Notify you about activity related to your submissions.
 - Detect and prevent spam, fraud, duplicate submissions, abuse and security incidents.
 - Moderate content and handle reports, complaints and removal requests.
@@ -78,7 +79,7 @@ export const privacyPolicy: LegalDocument = {
 - Automated translation, spam and abuse prevention, and account authentication.
 - Usage analytics, session recording and error or performance monitoring, including Google Analytics and Microsoft Clarity.
 - Media and GIF search and delivery, some of which may display advertising.
-- Operational email delivery and email hosting for messages sent to contact@spaceread.net.
+- Email delivery (such as password reset links and operational messages) and email hosting for messages sent to contact@spaceread.net.
 Providers that your browser contacts directly also receive your IP address and browser details. Service providers may process information under their own privacy policies.
 
 **Legal compliance, safety and defense.** We may disclose information (including technical records, account information and removed content) where required by law, legal process, court order or a valid request from a competent authority; to investigate, prevent or address abuse, security issues, rights violations or harm; to establish or defend legal claims; or to our legal and professional advisers. We may notify you of a legal request where practicable and lawful, but are not obliged to do so.
@@ -93,11 +94,11 @@ Providers that your browser contacts directly also receive your IP address and b
 
 **Retention criteria.** We retain information for as long as needed to operate SpaceRead, provide public content, maintain security, resolve disputes, enforce our Terms and comply with legal obligations. Retention depends on the nature of the information, whether the related content remains public, and whether it is needed for security, a complaint, a legal claim or an order.
 
-**Removed content and preservation.** We remove deleted or removed content from public pages, though cached copies or previously accessed media links may take time to clear. We may retain records of removed content, including associated technical records, for the purposes described in this policy, including preserving content and records subject to a complaint, claim, investigation or order. You may request erasure under [Section 8.3](#8.3).
+**Removed content and preservation.** We remove deleted or removed content from public pages, though cached copies or previously accessed media links may take time to clear. We may retain removed content and records of it, including associated technical records, for the purposes described in this policy, including preserving content and records subject to a complaint, claim, investigation or order. You may request erasure under [Section 8.3](#8.3).
 
 # Your choices and privacy rights
 
-**Choices.** You can browse most of SpaceRead without submitting content or holding an account. You can delete your own reviews and replies through SpaceRead, and manage cookies and browser storage as described in [Section 5.3](#5.3).
+**Choices.** You can browse most of SpaceRead without submitting content or holding an account. You can delete your own reviews and replies, and the files you uploaded to your account, through SpaceRead, and manage cookies and browser storage as described in [Section 5.3](#5.3).
 
 **Your rights.** Depending on applicable law, you may have the right to:
 - Know what personal information we hold about you, how it is used and who receives it.

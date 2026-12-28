@@ -1,8 +1,12 @@
 import {ChangeEvent, DragEvent, FormEvent, useRef, useState} from "react";
 import styles from "../../styles/components/course/file_upload.module.scss";
+import {PersonIcon, UploadIcon} from "../account_icons.tsx";
+import RowLink from "../row_link.tsx";
 import FilePreview from "./file_preview.tsx";
 import {uploadFile} from "../../api/course.ts";
 import {useToast} from "../../context/toast.ts";
+import {loginLink} from "../../lib/login_redirect.ts";
+import {useAppSelector} from "../../redux/hooks.ts";
 
 type UploadStatus = "ready" | "uploading" | "uploaded" | "failed";
 
@@ -20,6 +24,7 @@ const supportedExtensions = [".pdf", ".txt", ".jpg", ".jpeg", ".png", ".gif", ".
 export default function FileUpload(props: { courseTag: string }) {
     const nextFileId = useRef(0);
     const toast = useToast();
+    const isSignedIn = useAppSelector(state => state.user.status === "authenticated");
     const [details, setDetails] = useState<UploadDetails[]>([]);
     const [submitting, setSubmitting] = useState<boolean>(false);
     const [hasUploadError, setHasUploadError] = useState(false);
@@ -272,6 +277,14 @@ export default function FileUpload(props: { courseTag: string }) {
                         })
                     }
                 </div>
+
+                {!submitting && details.some(value => value.status === "uploaded") && (
+                    <div className={styles.afterUpload}>
+                        {isSignedIn
+                            ? <RowLink icon={<UploadIcon/>} viewTransition to="/account">See when they're approved in your account</RowLink>
+                            : <RowLink icon={<PersonIcon/>} viewTransition to={loginLink("/account")}>Sign in to see when they're approved</RowLink>}
+                    </div>
+                )}
 
                 <input hidden={!canChooseFiles}
                        className={uploadableCount >= 1 ? styles.enabledFormSubmit : styles.disabledFormSubmit}

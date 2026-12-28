@@ -640,6 +640,7 @@ export type AdminCourseFileSummary = AdminSender & {
     reviewer_user_id?: string;
     moderation_reason_code?: string;
     moderation_note?: string;
+    deleted_at?: string;
     blob_name: string;
     url?: string;
     scan: AdminCourseFileScan;

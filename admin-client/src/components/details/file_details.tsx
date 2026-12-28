@@ -52,7 +52,7 @@ export function FileDetails({id}: { id: string }) {
                 {history.length > 0 && <Section title="Earlier decisions"><DecisionHistory actions={history}/></Section>}
                 <p className={styles.hint}>File ID {file.id}</p>
             </PanelFrame>
-            <FileDecision file={file}/>
+            {!file.deleted_at && <FileDecision file={file}/>}
         </>
     );
 }
@@ -101,14 +101,14 @@ function Scan({file}: { file: AdminCourseFileSummary }) {
     return (
         <>
             {scan.status === "clean" && <p className={styles.hint}>No malware found{scan.scanned_at && ` on ${formatDateTime(scan.scanned_at)}`}.</p>}
-            {scan.status === "pending" && <p className={styles.hint}>In line for the next scan.</p>}
+            {scan.status === "pending" && <p className={styles.hint}>{file.deleted_at ? "It was deleted before it was scanned." : "In line for the next scan."}</p>}
             {scan.findings.length > 0 && (
                 <ul className={styles.findings}>
                     {scan.findings.map((finding, index) => <li data-tone={finding.severity === "malicious" ? "danger" : undefined} key={finding.code + index}>{finding.message}</li>)}
                 </ul>
             )}
             {scan.status === "error" && <ul className={styles.findings}><li>{scan.error ?? "The scan did not finish."}</li></ul>}
-            {scan.status !== "pending" && (
+            {scan.status !== "pending" && !file.deleted_at && (
                 <div><Button disabled={busy} size="sm" type="button" variant="outline" onClick={rescan}><RefreshCw size={15}/> Scan again</Button></div>
             )}
         </>
