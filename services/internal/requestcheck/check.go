@@ -111,6 +111,10 @@ func (p *person) sharesWord(words []string) bool {
 	})
 }
 
+func (p *person) teaches() bool {
+	return p.professor != nil || p.teacher != nil || p.listed.Teaches()
+}
+
 func (p *person) officialName() string {
 	if p.listed != nil {
 		return p.listed.Name
@@ -286,7 +290,12 @@ func (u *university) closest(words []string) ([]*person, closeness) {
 	best := partlyClose
 	var people []*person
 	for _, someone := range u.people {
-		switch closeness := someone.closeness(words); {
+		closeness := someone.closeness(words)
+		if closeness < sameWords && !someone.teaches() {
+			// Students ask for teachers, so another spelling is not enough to mean office staff.
+			continue
+		}
+		switch {
 		case closeness > best:
 			best, people = closeness, []*person{someone}
 		case closeness == best:
@@ -373,7 +382,27 @@ func (c *Checker) Check(ctx context.Context, requests []Request) []Check {
 	for i, request := range requests {
 		checks[i].RequestID = request.ID
 	}
+	c.countStudents(requests, people, checks)
 	return checks
+}
+
+// countStudents says when several students gave the same address for someone who isn't on any list.
+func (c *Checker) countStudents(requests []Request, people []*person, checks []Check) {
+	students := map[string]map[int64]bool{}
+	for i, request := range requests {
+		if address, _ := cleanAddress(request, c.sources); address != "" && people[i] == nil {
+			if students[address] == nil {
+				students[address] = map[int64]bool{}
+			}
+			students[address][request.SessionID] = true
+		}
+	}
+	for i, request := range requests {
+		address, _ := cleanAddress(request, c.sources)
+		if agree := len(students[address]); people[i] == nil && agree >= agreeingStudents {
+			checks[i].Note += fmt.Sprintf(" %d students gave the address %s.", agree, address)
+		}
+	}
 }
 
 // requestedWords returns the words of the requested name. Some students write an address there.
@@ -503,11 +532,14 @@ func (c *Checker) settle(ctx context.Context, someone *person, asked []Request) 
 	if someone.listed != nil {
 		check.College, check.URL = current.college(someone.listed.College), someone.listed.URL
 		check.Note = "On the university's staff list."
+		if someone.listed.Older {
+			check.Note = "On an older staff page of the university."
+		}
 	} else {
 		check.College, check.URL = current.college(someone.teacher.College), classSearchURL
 		check.Note = "In the university's class search."
 	}
-	if someone.teacher == nil && !someone.listed.Teaches() {
+	if !someone.teaches() {
 		check.Result, check.Email = Unclear, someone.email()
 		check.Note = fmt.Sprintf("On the university's staff list, but not as a teacher: %s.", cmp.Or(someone.listed.Title, "no title"))
 		return check
@@ -552,11 +584,17 @@ func (c *Checker) settle(ctx context.Context, someone *person, asked []Request) 
 }
 
 // similar finds a professor on SpaceRead who may be the same person under another name and address.
-// A professor who is on the staff list separately is someone else.
+// A professor who is on the staff list separately is someone else, and so is one whose name is only
+// the middle of the other name.
 func (u *university) similar(someone *person, name string) *person {
 	words := nameWords(name)
 	for _, other := range u.people {
-		if other != someone && other.professor != nil && other.listed == nil && other.closeness(words) > different {
+		if other == someone || other.professor == nil || other.listed != nil {
+			continue
+		}
+		first, last := sameEnds(name, other.professor.Name)
+		switch closeness := other.closeness(words); {
+		case closeness == sameName, closeness > partlyClose && first, closeness == partlyClose && first && last:
 			return other
 		}
 	}

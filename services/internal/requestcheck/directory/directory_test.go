@@ -180,6 +180,10 @@ func TestZayedFollowsDepartments(t *testing.T) {
 			fmt.Fprintf(w, card+`<a href="_auh/index.aspx">Abu Dhabi</a><a href="_profiles/index.aspx">Old copy</a><a href="https://elsewhere.com/index">Other</a><a href="../../__college_of_business/index">Other college</a>`, "_auh/_profiles/Rana_Haddad.aspx", "Rana Haddad")
 		case strings.HasSuffix(r.URL.Path, "_auh/index"):
 			fmt.Fprintf(w, card+card+`<a href="index">This page</a>`, "_profiles/rana_haddad", "Rana Haddad", "_profiles/Omar_Nasser.aspx", "Dr. Omar_Nasser")
+		case strings.HasSuffix(r.URL.Path, "_ed_faculty_and_staff/index"):
+			fmt.Fprintf(w, card, "../_dxb/education_department/_profiles/dina_saleh", "Dina Saleh")
+		case strings.Contains(r.URL.Path, "education_department"), strings.Contains(r.URL.Path, "_profiles"), strings.Contains(r.URL.Path, "_links"), strings.Contains(r.URL.Path, "university_college"):
+			w.WriteHeader(http.StatusNotFound)
 		case strings.HasSuffix(r.URL.Path, "/index"):
 			fmt.Fprintf(w, card, "_profiles/someone", "Someone Else")
 		default:
@@ -190,13 +194,15 @@ func TestZayedFollowsDepartments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(people) != len(zayedLists)+1 {
+	if len(people) != len(zayedLists)+2 {
 		t.Fatalf("got %d people: %+v", len(people), people)
 	}
 	folder := "https://www.zu.ac.ae/main/en/colleges/colleges/__college_of_technological_innovation/faculty_and_staff/_auh/_profiles/"
-	expect(t, people[len(people)-2:], []Person{
+	expect(t, people[len(people)-3:], []Person{
 		{Name: "Rana Haddad", College: "College of Technological Innovation", Title: "Chair Professor", URL: folder + "rana_haddad"},
 		{Name: "Omar Nasser", College: "College of Technological Innovation", Title: "Chair Professor", URL: folder + "omar_nasser"},
+		{Name: "Dina Saleh", College: "College of Humanities and Social Sciences", Title: "Chair Professor", Older: true,
+			URL: "https://www.zu.ac.ae/main/en/colleges/colleges/__college_of_humanities_and_social_sciences/faculty_and_staff/_dxb/education_department/_profiles/dina_saleh"},
 	})
 }
 

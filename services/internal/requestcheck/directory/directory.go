@@ -31,6 +31,9 @@ type Person struct {
 	Title   string
 	// URL is the page that shows them.
 	URL string
+	// Older means that they are only on a page that the university no longer links to. Some who teach
+	// there now are only on those.
+	Older bool
 }
 
 var teaching = regexp.MustCompile(`(?i)prof|instructor|lecturer|faculty|teach|tutor|adjunct|\bdean\b|\bchair\b`)

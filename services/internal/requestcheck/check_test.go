@@ -30,6 +30,9 @@ func checkRequests(t *testing.T, requests []Request) map[int64]Check {
 			directory.Person{Name: "Grace Hill", Email: "office@uaeu.ac.ae", College: "College of Law", Title: "Professor"},
 			directory.Person{Name: "Salem Rashid Darwish", Email: "sdarwish@uaeu.ac.ae", College: "College of Law", Title: "Professor"},
 			directory.Person{Name: "Salem Khalid Darwish", Email: "salem.d@uaeu.ac.ae", College: "College of Law", Title: "Professor"},
+			directory.Person{Name: "Mona Youssef Tamim Aziz", Email: "maziz@uaeu.ac.ae", College: "College of Law", Title: "Professor"},
+			directory.Person{Name: "Hasna Mansoor", Email: "hasna@uaeu.ac.ae", College: "College of Law", Title: "Internship Officer"},
+			directory.Person{Name: "Older Page", Email: "older@uaeu.ac.ae", College: "College of Law", Title: "Professor", Older: true},
 			directory.Person{Name: "Youssef Mansour Tamim", Email: "ytamim@uaeu.ac.ae", College: "College of Law", Title: "Professor"},
 		)},
 		{University: zayed, Domain: "zu.ac.ae",
@@ -85,6 +88,9 @@ func TestCheck(t *testing.T) {
 		{"on SpaceRead, but hidden", []Request{{Name: "Hidden Person", University: uaeu}}, Unclear, "hidden@uaeu.ac.ae"},
 		{"on SpaceRead, while the staff list is down", []Request{{Name: "Sami Aziz", University: sharjah}}, Listed, "saziz@sharjah.ac.ae"},
 		{"maybe on SpaceRead with another address", []Request{{Name: "Youssef Mansour Tamim", University: uaeu}}, Unclear, "ytamim@uaeu.ac.ae"},
+		{"someone whose middle names are a professor on SpaceRead", []Request{{Name: "Mona Aziz", University: uaeu}}, Add, "maziz@uaeu.ac.ae"},
+		{"on an older page", []Request{{Name: "Older Page", University: uaeu}}, Add, "older@uaeu.ac.ae"},
+		{"close to someone who isn't a teacher", []Request{{Name: "Hasan Mansoor", University: uaeu}}, Unclear, ""},
 		{"not a teacher", []Request{{Name: "Huda Karim", University: uaeu}}, Unclear, "huda.karim@uaeu.ac.ae"},
 		{"an address that belongs to an office", []Request{{Name: "Peter Stone", University: uaeu}}, Unclear, ""},
 		{"two people with the name", []Request{{Name: "Salem Darwish", University: uaeu}}, Unclear, ""},
@@ -132,6 +138,17 @@ func TestSameStudentTwiceIsNotAgreement(t *testing.T) {
 		{ID: 2, SessionID: 7, Name: "Tariq Bilal", Email: "t0bil@uaeu.ac.ae", University: uaeu},
 	})
 	if checks[1].Result != Unclear || checks[2].Result != Unclear {
+		t.Errorf("got %+v", checks)
+	}
+}
+
+func TestNoteCountsStudents(t *testing.T) {
+	checks := checkRequests(t, []Request{
+		{ID: 1, SessionID: 1, Name: "Nobody Known", Email: "nknown@uaeu.ac.ae", University: uaeu},
+		{ID: 2, SessionID: 2, Name: "nobody known", Email: "nknown@uaeu.ac.ae", University: uaeu},
+		{ID: 3, SessionID: 3, Name: "Nobody Else", Email: "nelse@uaeu.ac.ae", University: uaeu},
+	})
+	if !strings.Contains(checks[1].Note, "2 students gave the address nknown@uaeu.ac.ae") || strings.Contains(checks[3].Note, "students") {
 		t.Errorf("got %+v", checks)
 	}
 }

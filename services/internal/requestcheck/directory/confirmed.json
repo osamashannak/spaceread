@@ -68,5 +68,19 @@
 		"college": "College of Information Technology",
 		"title": "Teacher in the class search",
 		"url": "https://research.uaeu.ac.ae/en/persons/nada-odeh/"
+	},
+	{
+		"university": "Zayed University",
+		"name": "Rafiq Hijazi",
+		"college": "College of Natural and Health Sciences",
+		"title": "Associate Professor",
+		"url": "https://www.zu.ac.ae/main/en/gsd/faculty-and-staff/_master_of_science_environment_sustainability_sciences/_profiles/rafiq_hijazi"
+	},
+	{
+		"university": "Zayed University",
+		"name": "Zainab Taha Abdelsied",
+		"college": "College of Natural and Health Sciences",
+		"title": "Graduate studies faculty",
+		"url": "https://www.zu.ac.ae/main/en/gsd/faculty-and-staff/_master_of_science_human_nutrition/_profiles/zainab_taha_abdelsied"
 	}
 ]

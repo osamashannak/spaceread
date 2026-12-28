@@ -15,6 +15,9 @@ func TestConfirmed(t *testing.T) {
 			if person.Name == "" || person.College == "" || !person.Teaches() || !strings.HasPrefix(person.URL, "https://") {
 				t.Errorf("details are missing: %+v", person)
 			}
+			if person.Email == "" {
+				continue
+			}
 			if emails := addressesIn(person.Email, source.Domain); !slices.Equal(emails, []string{person.Email}) || seen[person.Email] {
 				t.Errorf("wrong or repeated address: %+v", person)
 			}

@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/html"
+
+	"github.com/osamashannak/uaeu-space/services/pkg/logging"
 )
 
 const zayedColleges = "https://www.zu.ac.ae/main/en/colleges/colleges/"
@@ -21,6 +23,17 @@ var zayedLists = []struct{ folder, name string }{
 	{"__college_of_interdisciplinary_studies/faculty_and_staff/", "College of Interdisciplinary Studies"},
 	{"__college_of_natural_and_health_sciences/faculty_and_staff/", "College of Natural and Health Sciences"},
 	{"__college_of_technological_innovation/faculty_and_staff/", "College of Technological Innovation"},
+}
+
+// Pages of departments that moved or closed. They are still on the site, but the lists above don't
+// link to them.
+var zayedOlderLists = []struct{ page, name string }{
+	{"__college_of_humanities_and_social_sciences/faculty_and_staff/_auh/education_department/index", "College of Humanities and Social Sciences"},
+	{"__college_of_humanities_and_social_sciences/faculty_and_staff/_dxb/education_department/index", "College of Humanities and Social Sciences"},
+	{"__college_of_humanities_and_social_sciences/faculty_and_staff/_ed_faculty_and_staff/index", "College of Humanities and Social Sciences"},
+	{"__college_of_natural_and_health_sciences/faculty_and_staff/_profiles/index", "College of Natural and Health Sciences"},
+	{"__college_of_interdisciplinary_studies/faculty_and_staff/_links/index", "College of Interdisciplinary Studies"},
+	{"__university_college/faculty_and_staff/_auh-faculty-and-staff/_auh-faculty-and-staff/index", "College of Interdisciplinary Studies"},
 }
 
 // zayedTransport is for a site that drops connections with Go's usual settings. It is older, so this
@@ -76,6 +89,24 @@ func listZayed(ctx context.Context, client *Client) ([]Person, error) {
 		}
 		if found == 0 {
 			return nil, fmt.Errorf("%s: %w", root, errNobody)
+		}
+	}
+
+	for _, older := range zayedOlderLists {
+		address := zayedColleges + older.page
+		page, err := client.page(ctx, address)
+		if err != nil {
+			// These can disappear at any time.
+			logging.FromContext(ctx).Warnf("could not read an older staff list: %v", err)
+			continue
+		}
+		cards, _ := readZayed(page, address, address)
+		for _, person := range cards {
+			if !listed[person.URL] {
+				listed[person.URL] = true
+				person.College, person.Older = older.name, true
+				people = append(people, person)
+			}
 		}
 	}
 	return people, nil

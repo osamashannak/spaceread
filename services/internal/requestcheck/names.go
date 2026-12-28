@@ -35,6 +35,22 @@ var (
 // nameWords splits a name into words that can be compared. "Dr. Al-Tarawneh, Nuseiba"
 // becomes ["nuseiba" "tarawneh"].
 func nameWords(name string) []string {
+	words := wordsInOrder(name)
+	slices.Sort(words)
+	return words
+}
+
+// sameEnds reports whether two names start with the same word, and whether they end with the same, in
+// any spelling.
+func sameEnds(a, b string) (first, last bool) {
+	x, y := wordsInOrder(a), wordsInOrder(b)
+	if len(x) == 0 || len(y) == 0 {
+		return false, false
+	}
+	return closeWords(x[0], y[0]), closeWords(x[len(x)-1], y[len(y)-1])
+}
+
+func wordsInOrder(name string) []string {
 	var letters strings.Builder
 	for _, r := range norm.NFD.String(strings.ToLower(name)) {
 		switch {
@@ -74,7 +90,6 @@ func nameWords(name string) []string {
 		}
 		words = append(words, plainWord(word))
 	}
-	slices.Sort(words)
 	return words
 }
 

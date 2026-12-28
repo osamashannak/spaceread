@@ -7,8 +7,8 @@ import (
 	"sync"
 )
 
-// People whose lists leave out their address or misspell their name. Someone read these details on
-// the page next to them.
+// People the lists leave out, or show without their address or with a misspelled name. Someone read
+// these details on the page next to them. The address is missing when the page has none.
 //
 //go:embed confirmed.json
 var confirmedPeople []byte
