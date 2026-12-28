@@ -58,6 +58,13 @@ func (g *Gateway) Middleware(next http.Handler) http.Handler {
 						if err != nil {
 							reqLogger.Warnf("failed to recover development session %d: %v", sessionId, err)
 						}
+					} else if sessionId > 0 && !isSafeMethod(r.Method) {
+						// The visit may have been erased (internal/retention), but uploads, reports and
+						// sign-ins have to point to one.
+						err = g.sessionStore.RecoverSession(ctx, sessionId, tokenStr, r.UserAgent(), utils.GetClientIP(r))
+						if err != nil {
+							reqLogger.Warnf("failed to recover session %d: %v", sessionId, err)
+						}
 					}
 				}
 			} else {

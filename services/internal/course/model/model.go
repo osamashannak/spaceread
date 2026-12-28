@@ -40,10 +40,3 @@ type VTReportJson struct {
 	Failure          int `json:"failure"`
 	TypeUnsupported  int `json:"type-unsupported"`
 }
-
-type FileAccessToken struct {
-	ClientAddress string
-	QueryParams   string
-	ExpiresOn     time.Time
-	CreatedAt     time.Time
-}

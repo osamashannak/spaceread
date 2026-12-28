@@ -52,6 +52,9 @@ var ErrCourseFileNotClean = errors.New("course file has not passed the malware s
 // student who uploaded the file deleted it.
 var ErrCourseFileDeleted = errors.New("course file was deleted by its uploader")
 
+// ErrCourseFileErased means only the record of a rejected file is left (internal/retention).
+var ErrCourseFileErased = errors.New("course file was erased")
+
 type CourseFileVisibilityDecision struct {
 	FileID      int64
 	Visible     bool
@@ -102,12 +105,13 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 		var (
 			scanStatus string
 			deleted    bool
+			erased     bool
 		)
 		published := courseFileCopy{id: decision.FileID}
 		err := tx.QueryRow(ctx, `
-			SELECT scan_status, visible, download_count, deleted_at IS NOT NULL
+			SELECT scan_status, visible, download_count, deleted_at IS NOT NULL, erased_at IS NOT NULL
 			FROM course.file WHERE id = $1 FOR UPDATE`, decision.FileID).
-			Scan(&scanStatus, &published.visible, &published.downloads, &deleted)
+			Scan(&scanStatus, &published.visible, &published.downloads, &deleted, &erased)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -116,6 +120,9 @@ func (db *AdminDB) SetCourseFileVisibility(ctx context.Context, decision CourseF
 		}
 		if deleted {
 			return ErrCourseFileDeleted
+		}
+		if erased {
+			return ErrCourseFileErased
 		}
 		if decision.Visible && scanStatus != scanStatusClean {
 			return ErrCourseFileNotClean
@@ -356,9 +363,10 @@ func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible b
 		var (
 			scanStatus string
 			deleted    bool
+			erased     bool
 		)
-		err := tx.QueryRow(ctx, `SELECT scan_status, deleted_at IS NOT NULL FROM course.file WHERE id = $1 FOR UPDATE`, fileID).
-			Scan(&scanStatus, &deleted)
+		err := tx.QueryRow(ctx, `SELECT scan_status, deleted_at IS NOT NULL, erased_at IS NOT NULL FROM course.file WHERE id = $1 FOR UPDATE`, fileID).
+			Scan(&scanStatus, &deleted, &erased)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -367,6 +375,9 @@ func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible b
 		}
 		if deleted {
 			return ErrCourseFileDeleted
+		}
+		if erased {
+			return ErrCourseFileErased
 		}
 		if visible && scanStatus != scanStatusClean {
 			return ErrCourseFileNotClean
@@ -380,7 +391,7 @@ func (db *AdminDB) ReopenCourseFile(ctx context.Context, fileID int64, visible b
 			JOIN course.file copy ON `+identicalCopySQL+` AND copy.reviewed_at = cf.reviewed_at
 			JOIN moderation.action_log log ON log.target_type = 'course_file'
 				AND log.target_id = cf.id::text AND log.created_at = cf.reviewed_at
-			WHERE copy.id = $1 AND cf.deleted_at IS NULL
+			WHERE copy.id = $1 AND cf.deleted_at IS NULL AND cf.erased_at IS NULL
 			ORDER BY cf.id
 			FOR UPDATE OF cf`, fileID)
 		if err != nil {
@@ -475,7 +486,7 @@ func (db *AdminDB) RescanCourseFile(ctx context.Context, fileID int64) (*v1.Admi
 		UPDATE course.file
 		SET scan_status = 'pending', scan_attempts = 0, scan_report = NULL,
 			vt_analysis_id = NULL, vt_report = NULL, scanned_at = NULL
-		WHERE id = $1 AND deleted_at IS NULL`, fileID)
+		WHERE id = $1 AND deleted_at IS NULL AND erased_at IS NULL`, fileID)
 	if err != nil {
 		return nil, err
 	}
@@ -713,6 +724,7 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			cf.moderation_reason_code,
 			cf.moderation_note,
 			cf.deleted_at,
+			cf.erased_at,
 			cf.blob_name,`+courseFileScanColumns+`,`+senderColumns("cf", "s")+`
 		FROM course.file cf
 		LEFT JOIN account.session s ON s.id = cf.session_id
@@ -749,6 +761,7 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 			&file.ModerationReasonCode,
 			&file.ModerationNote,
 			&file.DeletedAt,
+			&file.ErasedAt,
 			&file.BlobName,
 		}, append(scan.targets(), senderTargets(&file.AdminSender)...)...)...); err != nil {
 			return nil, err
@@ -756,7 +769,9 @@ func (db *AdminDB) loadCourseFiles(ctx context.Context, ids []int64) ([]v1.Admin
 		if file.Scan, err = scan.result(); err != nil {
 			return nil, err
 		}
-		file.URL = db.formatCourseFileURL(file.BlobName)
+		if file.ErasedAt == nil {
+			file.URL = db.formatCourseFileURL(file.BlobName)
+		}
 		file.ActionHistory = []v1.AdminModerationAction{}
 		filesByID[file.ID] = &file
 	}

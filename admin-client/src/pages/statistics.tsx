@@ -179,7 +179,7 @@ function Statistics({data, before}: { data: AdminStatsResponse; before: string }
                         series={[line("Professor pages", first, point => point.professor_views), line("Course pages", second, point => point.course_views), line("File downloads", third, point => point.file_downloads)]}
                         title="Views and downloads"
                     />
-                    <LineChart {...axis} description="Not recorded between August 2025 and November 2026." series={[line("New visitors", first, point => point.sessions)]} title="New visitors"/>
+                    <LineChart {...axis} series={[line("New visitors", first, point => point.sessions)]} title="New visitors"/>
                 </div>
             </Section>
 

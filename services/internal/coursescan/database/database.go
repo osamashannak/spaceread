@@ -22,12 +22,12 @@ func New(db *database.DB) *ScanDB {
 
 // UnscannedFiles puts reported files first, then the review queue, because it
 // can't be reviewed until it is scanned, then public files, then files that were
-// already rejected. Files that failed before go last. Deleted ones are left alone.
+// already rejected. Files that failed before go last. Deleted and erased ones are left alone.
 func (db *ScanDB) UnscannedFiles(ctx context.Context) ([]coursescan.File, error) {
 	return db.listFiles(ctx, `
 		SELECT id, name, blob_name, '', NULL::text
 		FROM course.file f
-		WHERE scan_status = 'pending' AND vt_analysis_id IS NULL AND deleted_at IS NULL
+		WHERE scan_status = 'pending' AND vt_analysis_id IS NULL AND deleted_at IS NULL AND erased_at IS NULL
 		ORDER BY scan_attempts,
 			EXISTS (SELECT 1 FROM course.file_report r WHERE r.file_id = f.id AND r.resolved_at IS NULL) DESC,
 			reviewed, visible DESC, created_at DESC`)

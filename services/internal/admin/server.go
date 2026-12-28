@@ -68,6 +68,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /review-replies/{replyID}", s.gateway.RequireAdmin(s.GetReviewReply()))
 	mux.Handle("GET /sessions/{sessionID}", s.gateway.RequireAdmin(s.GetSessionDetail()))
 	mux.Handle("GET /users/{userID}", s.gateway.RequireAdmin(s.GetUserDetail()))
+	mux.Handle("POST /users/{userID}/erase", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.EraseUser())))
 	mux.Handle("GET /ip-addresses/lookup", s.gateway.RequireAdmin(s.GetIPDetail()))
 	mux.Handle("POST /reviews/{reviewID}/visibility", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.SetReviewVisibility())))
 	mux.Handle("POST /reviews/{reviewID}/reopen", s.gateway.RequireAdmin(s.gateway.RequireCSRF(s.ReopenReview())))

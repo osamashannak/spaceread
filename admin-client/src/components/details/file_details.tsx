@@ -37,7 +37,9 @@ export function FileDetails({id}: { id: string }) {
                         {formatBytes(file.size)} · Uploaded {formatDate(file.created_at)} · {count(file.download_count, "download")}
                         {scan.duplicate_count > 0 && ` · ${count(scan.duplicate_count, "identical upload")}`}
                     </p>
-                    <div className={styles.buttons}><CourseFileLinks file={file}/></div>
+                    {file.erased_at
+                        ? <p className={styles.hint}>Erased {formatDate(file.erased_at)}, a year after the decision. The same file is still recognized if it is uploaded again.</p>
+                        : <div className={styles.buttons}><CourseFileLinks file={file}/></div>}
                 </div>
                 {reports.length > 0 && (
                     <Section title="Reported by students" total={reports.length}>
@@ -47,12 +49,12 @@ export function FileDetails({id}: { id: string }) {
                     </Section>
                 )}
                 <Section title="Malware scan"><Scan file={file}/></Section>
-                <Section title="Uploaded by"><Identity author={file}/></Section>
+                {!file.erased_at && <Section title="Uploaded by"><Identity author={file}/></Section>}
                 {file.moderation_note && <Section title="Note"><p dir="auto">{file.moderation_note}</p></Section>}
                 {history.length > 0 && <Section title="Earlier decisions"><DecisionHistory actions={history}/></Section>}
                 <p className={styles.hint}>File ID {file.id}</p>
             </PanelFrame>
-            {!file.deleted_at && <FileDecision file={file}/>}
+            {!file.deleted_at && !file.erased_at && <FileDecision file={file}/>}
         </>
     );
 }
@@ -108,7 +110,7 @@ function Scan({file}: { file: AdminCourseFileSummary }) {
                 </ul>
             )}
             {scan.status === "error" && <ul className={styles.findings}><li>{scan.error ?? "The scan did not finish."}</li></ul>}
-            {scan.status !== "pending" && !file.deleted_at && (
+            {scan.status !== "pending" && !file.deleted_at && !file.erased_at && (
                 <div><Button disabled={busy} size="sm" type="button" variant="outline" onClick={rescan}><RefreshCw size={15}/> Scan again</Button></div>
             )}
         </>

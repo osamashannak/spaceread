@@ -30,7 +30,8 @@ export const scanLabels: Record<AdminCourseFileScanStatus, Status> = {
     error: {label: "Scan failed", tone: "warning"},
 };
 
-export function fileStatus(file: Pick<AdminCourseFileSummary, "visible" | "reviewed" | "deleted_at">): Status {
+export function fileStatus(file: Pick<AdminCourseFileSummary, "visible" | "reviewed" | "deleted_at" | "erased_at">): Status {
+    if (file.erased_at) return {label: "Erased", tone: "default"};
     if (file.deleted_at) return {label: "Deleted by the student", tone: "default"};
     if (file.visible) return {label: "Public", tone: "success"};
     return file.reviewed ? {label: "Rejected", tone: "danger"} : {label: "Not reviewed", tone: "info"};
@@ -66,6 +67,7 @@ const targetNames: Record<string, [string, string]> = {
     professor_request: ["professor request", "professor requests"],
     professor: ["professor", "professors"],
     course: ["course", "courses"],
+    account: ["account", "accounts"],
 };
 
 const actionTexts: Record<string, (what: string) => string> = {
@@ -79,6 +81,8 @@ const actionTexts: Record<string, (what: string) => string> = {
     delete: what => `Deleted ${what}`,
     edit: what => `Edited ${what}`,
     merge: what => `Merged ${what}`,
+    "account delete": what => `Erased ${what}`,
+    "course_file delete": what => `Erased ${what}`,
     "course_file approve": what => `Approved ${what}`,
     "course_file mark_duplicate": what => `Hid ${what} as a duplicate`,
     "professor_request approve": what => `Added the professor from ${what}`,
@@ -89,7 +93,7 @@ const actionTexts: Record<string, (what: string) => string> = {
 /** "Hid this review", or "Hid 12 reviews" when a total is given. */
 export function describeAction({action, target_type: type, note}: { action: string; target_type: string; note?: string }, total?: number) {
     const [one, many] = targetNames[type] ?? [type, type];
-    const what = total === undefined ? `this ${one}` : total === 1 ? `a ${one}` : `${total.toLocaleString("en-US")} ${many}`;
+    const what = total === undefined ? `this ${one}` : total === 1 ? `${one === "account" ? "an" : "a"} ${one}` : `${total.toLocaleString("en-US")} ${many}`;
     if (isUndo({action, note})) return `Undid the decision on ${what}`;
     const text = actionTexts[`${type} ${action}`] ?? actionTexts[action];
     return text ? text(what) : `${action}: ${what}`;

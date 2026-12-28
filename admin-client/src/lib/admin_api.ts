@@ -641,6 +641,8 @@ export type AdminCourseFileSummary = AdminSender & {
     moderation_reason_code?: string;
     moderation_note?: string;
     deleted_at?: string;
+    /** Set once only the record of a rejected file is left. */
+    erased_at?: string;
     blob_name: string;
     url?: string;
     scan: AdminCourseFileScan;
@@ -964,6 +966,11 @@ export type AdminDeleteReviewPhotosResponse = {
 /** Deletes photos and their stored files for good. */
 export async function deleteAdminReviewPhotos(ids: string[]) {
     return adminFetch<AdminDeleteReviewPhotosResponse>("/review-attachments/delete", {method: "POST", body: JSON.stringify({ids})});
+}
+
+/** Deletes an account. What the student posted stays, without the account. */
+export async function eraseAdminUser(id: string) {
+    return adminFetch<{ success: boolean }>(`/users/${encodeURIComponent(id)}/erase`, {method: "POST"});
 }
 
 export async function createAdminReason(body: { label: string; policy_area: string }) {

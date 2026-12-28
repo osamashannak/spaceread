@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -74,6 +75,28 @@ func (s *Server) GetUserDetail() http.Handler {
 		}
 
 		jsonutil.MarshalResponse(w, http.StatusOK, user)
+	})
+}
+
+func (s *Server) EraseUser() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := parsePathID(w, r, "userID")
+		if !ok {
+			return
+		}
+
+		err := s.db.EraseUser(r.Context(), userID, s.actorUserID(r.Context()))
+		switch {
+		case errors.Is(err, admindb.ErrNotFound):
+			writeError(w, http.StatusNotFound, "user not found")
+		case errors.Is(err, admindb.ErrAdminAccount):
+			writeError(w, http.StatusConflict, "admin accounts can't be erased")
+		case err != nil:
+			logging.FromContext(r.Context()).Errorf("failed to erase user %d: %v", userID, err)
+			writeError(w, http.StatusInternalServerError, "failed to erase account")
+		default:
+			jsonutil.MarshalResponse(w, http.StatusOK, map[string]bool{"success": true})
+		}
 	})
 }
 

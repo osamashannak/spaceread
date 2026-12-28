@@ -681,6 +681,7 @@ type AdminCourseFileSummary struct {
 	ModerationReasonCode *string                 `json:"moderation_reason_code,omitempty"`
 	ModerationNote       *string                 `json:"moderation_note,omitempty"`
 	DeletedAt            *time.Time              `json:"deleted_at,omitempty"`
+	ErasedAt             *time.Time              `json:"erased_at,omitempty"`
 	BlobName             string                  `json:"blob_name"`
 	URL                  string                  `json:"url,omitempty"`
 	Scan                 AdminCourseFileScan     `json:"scan"`

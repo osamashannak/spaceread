@@ -1,6 +1,14 @@
 package gateway
 
-import "testing"
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"github.com/osamashannak/uaeu-space/services/pkg/authsession"
+)
 
 func TestIsBot(t *testing.T) {
 	bots := []string{
@@ -28,5 +36,43 @@ func TestIsBot(t *testing.T) {
 		if isBot(ua) {
 			t.Errorf("wrongly treated as a bot: %s", ua)
 		}
+	}
+}
+
+type fakeStore struct {
+	authsession.SessionStore
+	recovered []int64
+}
+
+func (s *fakeStore) RecoverSession(_ context.Context, id int64, _, _, _ string) error {
+	s.recovered = append(s.recovered, id)
+	return nil
+}
+
+// Visits are erased after a while, but a browser keeps its cookie for longer.
+func TestSendingRecoversTheVisit(t *testing.T) {
+	store := &fakeStore{}
+	g := New(store, nil, Config{SessionCookieName: "gid", CSRFCookieName: "sr_c", CookieMaxAgeDays: 1, JWTSecret: "test", CSRFSecret: "test"}, nil)
+	token, err := g.generateJWT(42)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		var session int64
+		handler := g.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			if profile, ok := g.GetProfile(r.Context()); ok {
+				session = profile.SessionId
+			}
+		}))
+		r := httptest.NewRequest(method, "/", nil)
+		r.AddCookie(&http.Cookie{Name: "gid", Value: token})
+		handler.ServeHTTP(httptest.NewRecorder(), r)
+		if session != 42 {
+			t.Errorf("%s: session is %d, want 42", method, session)
+		}
+	}
+	if !slices.Equal(store.recovered, []int64{42}) {
+		t.Errorf("recovered %v, want only the visit that sent something", store.recovered)
 	}
 }

@@ -71,7 +71,7 @@ func (db *PreviewDB) CountAttempt(ctx context.Context, sha256 string, change int
 		UPDATE course.file
 		SET scan_report = jsonb_set(COALESCE(scan_report, '{}'::jsonb), '{check}', jsonb_build_object(
 			'version', 0, 'attempts', GREATEST(COALESCE((scan_report->'check'->>'attempts')::int, 0) + $2, 0)))
-		WHERE sha256 = $1 AND scan_status = 'clean'`, sha256, change)
+		WHERE sha256 = $1 AND scan_status = 'clean' AND erased_at IS NULL`, sha256, change)
 	return err
 }
 
@@ -85,7 +85,7 @@ func (db *PreviewDB) StartPreview(ctx context.Context, sha256 string) error {
 		SET scan_report = jsonb_set(COALESCE(scan_report, '{}'::jsonb), '{preview}', jsonb_build_object(
 			'version', 0, 'status', 'failed', 'converted', false, 'hidden', '[]'::jsonb,
 			'attempts', COALESCE((scan_report->'preview'->>'attempts')::int, 0) + 1))
-		WHERE sha256 = $1 AND scan_status = 'clean'`, sha256)
+		WHERE sha256 = $1 AND scan_status = 'clean' AND erased_at IS NULL`, sha256)
 	return err
 }
 
@@ -102,6 +102,6 @@ func (db *PreviewDB) save(ctx context.Context, sha256, key string, value any) er
 	_, err = db.db.Pool.Exec(ctx, `
 		UPDATE course.file
 		SET scan_report = jsonb_set(COALESCE(scan_report, '{}'::jsonb), ARRAY[$2::text], $3::jsonb)
-		WHERE sha256 = $1 AND scan_status = 'clean'`, sha256, key, string(encoded))
+		WHERE sha256 = $1 AND scan_status = 'clean' AND erased_at IS NULL`, sha256, key, string(encoded))
 	return err
 }

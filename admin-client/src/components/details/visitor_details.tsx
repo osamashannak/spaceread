@@ -1,11 +1,13 @@
-import type {ReactNode} from "react";
-import {ThumbsDown, ThumbsUp} from "lucide-react";
+import {type ReactNode, useState} from "react";
+import {ThumbsDown, ThumbsUp, Trash2} from "lucide-react";
 import {useDetails} from "@/components/details/details_context";
 import {PanelFrame} from "@/components/details/details_panel";
+import {EraseAccountDialog} from "@/components/details/erase_account_dialog";
 import {Row, Section, detailsStyles as styles} from "@/components/details/parts";
 import {useLoaded} from "@/components/details/use_loaded";
 import {AddressNotes, IpLink, Stars, StatusBadge, WrittenText, maskAddress, plainAddress} from "@/components/review/review_parts";
 import {Badge} from "@/components/ui/badge";
+import {Button} from "@/components/ui/button";
 import {useAdminData} from "@/layouts/admin_data";
 import {type AdminEntityActivity, type AdminEntitySession, type AdminEntityStats, getAdminIPDetail, getAdminSessionDetail, getAdminUserDetail} from "@/lib/admin_api";
 import {useChanges} from "@/lib/changes";
@@ -36,6 +38,7 @@ export function SessionDetails({id}: { id: string }) {
 
 export function UserDetails({id}: { id: string }) {
     const {data, error, reload} = useLoaded(signal => getAdminUserDetail(id, signal));
+    const [erasing, setErasing] = useState(false);
     useChanges(reload);
     if (!data) return <PanelFrame state={{error, reload}} title="Account"/>;
     const {user} = data;
@@ -50,6 +53,10 @@ export function UserDetails({id}: { id: string }) {
             <Numbers activity={data.activity} stats={data.stats}/>
             <Sessions sessions={data.sessions}/>
             <Activity activity={data.activity}/>
+            {user.role !== "admin" && (
+                <div className={styles.buttons}><Button size="sm" type="button" variant="outline" onClick={() => setErasing(true)}><Trash2 size={15}/> Erase account</Button></div>
+            )}
+            {erasing && <EraseAccountDialog user={user} onClose={() => setErasing(false)}/>}
             <p className={styles.hint}>Account ID {user.id}</p>
         </PanelFrame>
     );

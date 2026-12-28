@@ -98,7 +98,8 @@ var statsSources = []statsSource{
 		`SELECT resolved_at AS ts FROM professor.review_report WHERE `+tzRange("resolved_at"),
 		func(c *v1.AdminStatsCounts, n int64) { c.ReportsResolved += n }),
 	{
-		// Daily view and download counters are written by triggers (migration 000020).
+		// Daily view and download counters are written by triggers (migration 000020). Visitors are only
+		// here once their visit is erased (internal/retention) or if it was saved without a date.
 		name: "daily_counts",
 		inner: `SELECT (day::timestamp AT TIME ZONE '` + statsTimezone + `') AS ts, kind, count
 			FROM analytics.daily_count
@@ -106,11 +107,13 @@ var statsSources = []statsSource{
 			  AND day <= ($2::timestamptz AT TIME ZONE '` + statsTimezone + `')::date`,
 		aggs: `COALESCE(sum(e.count) FILTER (WHERE e.kind = 'professor_view'), 0)::bigint,
 			COALESCE(sum(e.count) FILTER (WHERE e.kind = 'course_view'), 0)::bigint,
-			COALESCE(sum(e.count) FILTER (WHERE e.kind = 'file_download'), 0)::bigint`,
+			COALESCE(sum(e.count) FILTER (WHERE e.kind = 'file_download'), 0)::bigint,
+			COALESCE(sum(e.count) FILTER (WHERE e.kind = 'new_visitor'), 0)::bigint`,
 		apply: func(c *v1.AdminStatsCounts, v []int64) {
 			c.ProfessorViews += v[0]
 			c.CourseViews += v[1]
 			c.FileDownloads += v[2]
+			c.Sessions += v[3]
 		},
 	},
 	countSource("moderation_actions",

@@ -1057,6 +1057,7 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 			cf.moderation_reason_code,
 			cf.moderation_note,
 			cf.deleted_at,
+			cf.erased_at,
 			cf.blob_name,`+courseFileScanColumns+`,`+senderColumns("cf", "s")+`
 		FROM course.file cf
 		LEFT JOIN account.session s ON s.id = cf.session_id
@@ -1093,6 +1094,7 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 			&file.ModerationReasonCode,
 			&file.ModerationNote,
 			&file.DeletedAt,
+			&file.ErasedAt,
 			&file.BlobName,
 		}, append(scan.targets(), senderTargets(&file.AdminSender)...)...)...); err != nil {
 			return nil, err
@@ -1100,7 +1102,9 @@ func (db *AdminDB) listCourseFileSummaries(ctx context.Context, where string, ar
 		if file.Scan, err = scan.result(); err != nil {
 			return nil, err
 		}
-		file.URL = db.formatCourseFileURL(file.BlobName)
+		if file.ErasedAt == nil {
+			file.URL = db.formatCourseFileURL(file.BlobName)
+		}
 		files = append(files, file)
 	}
 	return files, rows.Err()

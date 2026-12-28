@@ -1,8 +1,9 @@
-// Command coursescan scans pending course files once and exits.
+// Command coursescan erases what has been kept long enough, scans pending course files once, and exits.
 package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os/signal"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/osamashannak/uaeu-space/services/internal/coursescan"
 	scandb "github.com/osamashannak/uaeu-space/services/internal/coursescan/database"
+	"github.com/osamashannak/uaeu-space/services/internal/retention"
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
 	"github.com/osamashannak/uaeu-space/services/pkg/clamav"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
@@ -57,6 +59,11 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("set up blob storage: %w", err)
 	}
 
+	previews, err := blobstorage.New(cfg.Azure.PreviewsContainer)
+	if err != nil {
+		return fmt.Errorf("set up preview storage: %w", err)
+	}
+
 	scanner := coursescan.New(
 		scandb.New(db),
 		storage,
@@ -66,5 +73,7 @@ func run(ctx context.Context) error {
 
 	ctx, cancel := context.WithTimeout(ctx, cfg.MaxDuration)
 	defer cancel()
-	return scanner.Run(ctx)
+	// Erasing goes first, because the scan can use up the time. Neither one stops the other.
+	err = retention.Run(ctx, db, storage, previews)
+	return errors.Join(err, scanner.Run(ctx))
 }

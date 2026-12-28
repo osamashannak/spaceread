@@ -94,7 +94,14 @@ Providers that your browser contacts directly also receive your IP address and b
 
 **Retention criteria.** We retain information for as long as needed to operate SpaceRead, provide public content, maintain security, resolve disputes, enforce our Terms and comply with legal obligations. Retention depends on the nature of the information, whether the related content remains public, and whether it is needed for security, a complaint, a legal claim or an order.
 
-**Removed content and preservation.** We remove deleted or removed content from public pages, though cached copies or previously accessed media links may take time to clear. We may retain removed content and records of it, including associated technical records, for the purposes described in this policy, including preserving content and records subject to a complaint, claim, investigation or order. You may request erasure under [Section 8.3](#8.3).
+**Removed content and preservation.** We remove deleted or removed content from public pages, though cached copies or previously accessed media links may take time to clear. Except as stated in [Section 7.3](#7.3), we may retain removed content and records of it, including associated technical records, for the purposes described in this policy, including preserving content and records subject to a complaint, claim, investigation or order. You may request erasure under [Section 8.3](#8.3).
+
+**Retention periods.** We erase the following automatically or, for accounts, when you ask us to:
+- Files that we refuse, hide or remove: 12 months after our decision. We keep a record of the decision and a checksum of the file, to recognize it if it is uploaded again.
+- Records of visits from browsers that have not submitted anything or signed in: 90 days after the record is created. We keep daily visitor totals, which do not identify anyone.
+- Sign-in records: 12 months after the sign-in ends.
+- Account information: within 30 days after you ask us to delete your account. Content you posted stays published without a link to your account, unless you delete it or ask us to remove it.
+We may keep any of these for longer where they are subject to a complaint, claim, investigation or order.
 
 # Your choices and privacy rights
 

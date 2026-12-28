@@ -149,39 +149,6 @@ func (db *CourseDB) GetCourseFileForPreview(ctx context.Context, id string) (*mo
 	return &file, nil
 }
 
-func (db *CourseDB) GetAccessToken(ctx context.Context, ipAddress string) (*model.FileAccessToken, error) {
-	var accessToken model.FileAccessToken
-
-	err := db.Db.Pool.QueryRow(ctx, `SELECT 
-    client_address, query_params, expires_on, created_at 
-FROM course.access_token 
-WHERE client_address = $1`, ipAddress).Scan(&accessToken.ClientAddress, &accessToken.QueryParams, &accessToken.ExpiresOn, &accessToken.CreatedAt)
-
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
-	}
-
-	return &accessToken, nil
-}
-
-func (db *CourseDB) InsertAccessToken(ctx context.Context, accessToken *model.FileAccessToken) error {
-	_, err := db.Db.Pool.Exec(ctx, `INSERT INTO 
-    course.access_token (client_address, query_params, expires_on, created_at) VALUES ($1, $2, $3, $4)`,
-		accessToken.ClientAddress, accessToken.QueryParams, accessToken.ExpiresOn, accessToken.CreatedAt)
-
-	return err
-}
-
-func (db *CourseDB) UpdateAccessToken(ctx context.Context, accessToken *model.FileAccessToken) error {
-	_, err := db.Db.Pool.Exec(ctx, `UPDATE course.access_token SET query_params = $1, expires_on = $2 WHERE client_address = $3`,
-		accessToken.QueryParams, accessToken.ExpiresOn, accessToken.ClientAddress)
-
-	return err
-}
-
 func (db *CourseDB) InsertCourseFile(ctx context.Context, file *model.CourseFile) error {
 	_, err := db.Db.Pool.Exec(ctx, `INSERT INTO 
 	course.file (id, course_tag, name, type, size, blob_name, user_id, session_id, ip_address, user_agent, ip_checked)
