@@ -72,7 +72,7 @@ export function getUserFacingError(
     }
 }
 
-async function readErrorCode(response: Response | undefined): Promise<ErrorCode | undefined> {
+export async function readErrorCode(response: Response | undefined): Promise<ErrorCode | undefined> {
     if (!response) return undefined;
 
     try {

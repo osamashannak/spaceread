@@ -36,6 +36,7 @@ type AuthResponse struct {
 	Status   string `json:"status"`
 	ID       string `json:"id,omitempty"`
 	Username string `json:"username,omitempty"`
+	Email    string `json:"email,omitempty"`
 	Role     string `json:"role,omitempty"`
 }
 

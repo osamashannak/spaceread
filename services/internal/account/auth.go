@@ -366,7 +366,15 @@ func (s *Server) AccountSettings() http.Handler {
 			return
 		}
 
-		jsonutil.MarshalResponse(w, http.StatusOK, authResponse(profile, "authenticated"))
+		email, err := s.db.GetPrimaryEmail(r.Context(), *profile.UserId)
+		if err != nil {
+			// They're still signed in. The site only leaves the email out.
+			logging.FromContext(r.Context()).Errorf("failed to get the email of user %d: %v", *profile.UserId, err)
+		}
+		response := authResponse(profile, "authenticated")
+		response.Email = email
+		w.Header().Set("Cache-Control", "no-store")
+		jsonutil.MarshalResponse(w, http.StatusOK, response)
 	})
 }
 
@@ -482,6 +490,7 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, profile *ga
 	}
 
 	response := authResponse(responseProfile, "authenticated")
+	response.Email = user.PrimaryEmail
 	response.Redirect = "/professor"
 	jsonutil.MarshalResponse(w, http.StatusOK, response)
 }

@@ -9,7 +9,7 @@ export const termsOfService: LegalDocument = {
     path: "/terms-of-service",
     title: "Terms of Service",
     description: "Terms of Service governing the use of SpaceRead, including study materials, professor reviews, moderation, and complaints.",
-    lastUpdated: "December 27, 2026",
+    lastUpdated: "December 28, 2026",
     notice: "SpaceRead is an independent, student-led website. It is not affiliated with, endorsed by, or connected to any university listed on it. Reviews and files come from users, who are legally responsible for what they post.",
     sections: parseLegalText(`
 # Introduction
@@ -29,7 +29,7 @@ export const termsOfService: LegalDocument = {
 - Your use of SpaceRead complies with all applicable laws and regulations.
 - Your access to SpaceRead has not been suspended or terminated by us.
 
-**Accounts.** If you create or hold an account, you must provide accurate information, keep your sign-in credentials confidential and notify us of any unauthorized use. You are responsible for all activity under your account.
+**Accounts.** If you create or hold an account, you must provide accurate information, including an email address that only you control (it can be used to reset your password), keep your sign-in credentials confidential and notify us of any unauthorized use. You are responsible for all activity under your account.
 
 **Privacy Policy.** Our [Privacy Policy](/privacy) explains how we collect, use, share and retain information. By submitting content or creating or holding an account, you confirm that you have read it and consent to the processing it describes, including outside the UAE. You may withdraw consent as described in [Section 3.3](/privacy#3.3) of that policy.
 

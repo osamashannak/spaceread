@@ -18,7 +18,8 @@
 .header2 {
   align-items: center;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  // The empty column keeps the logo in the middle.
+  grid-template-columns: 44px 44px minmax(0, 1fr) 44px 44px;
   height: var(--mobile-shell-top-height);
   padding-left: max(10px, var(--mobile-safe-left));
   padding-right: max(10px, var(--mobile-safe-right));
@@ -44,7 +45,7 @@
 
 .brandLink {
   border-radius: 10px;
-  grid-column: 2;
+  grid-column: 3;
   justify-self: center;
   text-decoration: none;
 
@@ -60,6 +61,7 @@
 }
 
 .backLink,
+.accountLink,
 .menuButton,
 .menuClose {
   align-items: center;
@@ -86,8 +88,16 @@
   }
 }
 
+.accountLink {
+  grid-column: 4;
+
+  &[aria-current] > * {
+    box-shadow: 0 0 0 2px var(--color-brand);
+  }
+}
+
 .menuButton {
-  grid-column: 3;
+  grid-column: 5;
   justify-self: end;
   position: relative;
 
@@ -195,24 +205,6 @@
     padding: 0 6px;
     position: static;
   }
-}
-
-// Links and the log-out button share the class above. A button needs the rest to look the same.
-button.menuLink {
-  background: none;
-  border: 0;
-  cursor: pointer;
-  font-family: inherit;
-  text-align: start;
-  width: 100%;
-}
-
-.menuDetail {
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .menuLinkActive {

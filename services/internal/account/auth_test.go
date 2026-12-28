@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	accountdb "github.com/osamashannak/uaeu-space/services/internal/account/database"
+	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
 	authpostgres "github.com/osamashannak/uaeu-space/services/pkg/authsession/postgres"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
@@ -155,6 +157,31 @@ func (t *signInTest) post(id int64, user string) {
 func (t *signInTest) author(id int64) string {
 	t.Helper()
 	return t.value(`SELECT u.username FROM professor.review r JOIN account."user" u ON u.id = r.user_id WHERE r.id = $1`, id)
+}
+
+func TestAccountSettings(t *testing.T) {
+	test := newSignInTest(t)
+	b := test.browser()
+	settings := func() (account v1.AuthResponse) {
+		t.Helper()
+		response, err := b.client.Get(test.server.URL + "/gate/account/settings")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if err := json.NewDecoder(response.Body).Decode(&account); err != nil {
+			t.Fatal(err)
+		}
+		return account
+	}
+
+	if account := settings(); account != (v1.AuthResponse{Status: "guest"}) {
+		t.Errorf("guest: got %+v", account)
+	}
+	b.signUp("signin_s")
+	if account := settings(); account.Status != "authenticated" || account.Username != "signin_s" || account.Email != "signin_s@signintest.test" {
+		t.Errorf("signed in: got %+v", account)
+	}
 }
 
 func TestGoogleSignInLocksOutWhoeverRegisteredTheEmail(t *testing.T) {

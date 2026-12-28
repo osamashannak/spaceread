@@ -1,6 +1,7 @@
 import {ChangeEvent, DragEvent, FormEvent, useRef, useState} from "react";
-import {Link} from "react-router-dom";
 import styles from "../../styles/components/course/file_upload.module.scss";
+import {PersonIcon, UploadIcon} from "../account_icons.tsx";
+import RowLink from "../row_link.tsx";
 import FilePreview from "./file_preview.tsx";
 import {uploadFile} from "../../api/course.ts";
 import {useToast} from "../../context/toast.ts";
@@ -278,11 +279,11 @@ export default function FileUpload(props: { courseTag: string }) {
                 </div>
 
                 {!submitting && details.some(value => value.status === "uploaded") && (
-                    <p className={styles.afterUpload}>
+                    <div className={styles.afterUpload}>
                         {isSignedIn
-                            ? <>See when they're approved, or delete them, in <Link viewTransition to="/uploads">My uploads</Link>.</>
-                            : <><Link viewTransition to={loginLink("/uploads")}>Sign in</Link> to see when they're approved, or to delete them.</>}
-                    </p>
+                            ? <RowLink icon={<UploadIcon/>} viewTransition to="/account">See when they're approved in your account</RowLink>
+                            : <RowLink icon={<PersonIcon/>} viewTransition to={loginLink("/account")}>Sign in to see when they're approved</RowLink>}
+                    </div>
                 )}
 
                 <input hidden={!canChooseFiles}

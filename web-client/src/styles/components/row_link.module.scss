@@ -1,3 +1,4 @@
+// A whole row that leads somewhere, under the thing it belongs to.
 .link {
   align-items: center;
   border: 1px solid var(--color-border-medium);
@@ -7,7 +8,6 @@
   font-size: 15px;
   font-weight: 600;
   gap: 14px;
-  margin: 12px 16px 0;
   min-height: 56px;
   padding: 8px 18px;
   transition: background-color 0.15s ease;

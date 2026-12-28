@@ -1,0 +1,26 @@
+// The light blue block that a page starts with: its name, and the thing people come to it for.
+@mixin panel {
+  background-color: var(--color-search-panel);
+  border-radius: 22px;
+  margin: 0 16px;
+  padding: 26px 24px 24px;
+
+  h1 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 36px;
+  }
+
+  // On a phone it's the top of the page, from edge to edge.
+  @media (max-width: 768px) {
+    border-radius: 0 0 22px 22px;
+    margin: -12px 0 0;
+    padding: 22px 16px 18px;
+
+    h1 {
+      font-size: 26px;
+      line-height: 32px;
+    }
+  }
+}

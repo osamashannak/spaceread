@@ -1,12 +1,17 @@
 import {type FormEvent, useEffect, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {resetPassword, sendPasswordResetEmail} from "../api/auth.ts";
+import {MailIcon, PersonIcon} from "../components/account_icons.tsx";
+import AuthPanel from "../components/auth/auth_panel.tsx";
+import {checkEmail, checkPassword, PASSWORD_HINT} from "../components/auth/checks.ts";
+import Field from "../components/auth/field.tsx";
+import {useFields} from "../components/auth/use_fields.ts";
 import PageMetadata from "../components/page_metadata.tsx";
+import RowLink from "../components/row_link.tsx";
 import {useToast} from "../context/toast.ts";
-import {useAppDispatch} from "../redux/hooks.ts";
+import {useAppDispatch, useAppSelector} from "../redux/hooks.ts";
 import {setUser} from "../redux/slice/user_slice.ts";
-import styles from "../styles/pages/reset_password.module.scss";
-import {isEmailValid, isPasswordValid} from "../utils.ts";
+import styles from "../styles/components/auth.module.scss";
 
 /** Asks for the email that gets a link, or for the new password when it was opened from that link. */
 export default function ResetPassword() {
@@ -15,6 +20,7 @@ export default function ResetPassword() {
     const tokenInLink = new URLSearchParams(hash.slice(1)).get("token");
     const [token, setToken] = useState(tokenInLink);
     const [linkExpired, setLinkExpired] = useState(false);
+    const isLoading = useAppSelector(state => state.user.status === "loading");
 
     // Takes the link's secret out of the address bar and the history.
     useEffect(() => {
@@ -25,66 +31,71 @@ export default function ResetPassword() {
     }, [navigate, tokenInLink]);
 
     return (
-        <div className={styles.page}>
+        <>
             <PageMetadata title="Reset your password · SpaceRead" description="Set a new password for your SpaceRead account." noIndex/>
             {token
                 ? <NewPassword token={token} onLinkExpired={() => {
                     setToken(null);
                     setLinkExpired(true);
                 }}/>
-                : <RequestLink linkExpired={linkExpired}/>}
-        </div>
+                : !isLoading && <RequestLink linkExpired={linkExpired}/>}
+        </>
     );
 }
 
 function RequestLink({linkExpired}: { linkExpired: boolean }) {
-    const [email, setEmail] = useState("");
-    const [error, setError] = useState("");
+    const isSignedIn = useAppSelector(state => state.user.status === "authenticated");
+    const ownEmail = useAppSelector(state => state.user.email);
+    const {values, field, check, setError} = useFields({email: checkEmail}, {email: ownEmail});
     const [sending, setSending] = useState(false);
     const [sentTo, setSentTo] = useState("");
 
-    const submit = async (event: FormEvent) => {
+    const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const address = email.trim();
-        if (!isEmailValid(address)) {
-            setError("Enter the email of your account, like name@example.com.");
-            return;
-        }
+        if (!check(event.currentTarget)) return;
 
-        setError("");
         setSending(true);
-        const result = await sendPasswordResetEmail(address);
+        const email = values.email.trim();
+        const result = await sendPasswordResetEmail(email);
         setSending(false);
         if (result.ok) {
-            setSentTo(address);
+            setSentTo(email);
         } else {
-            setError(result.message);
+            setError("email", result.message);
         }
     };
 
+    const other = isSignedIn
+        ? <RowLink icon={<PersonIcon/>} viewTransition to="/account">Back to your account</RowLink>
+        : <RowLink icon={<PersonIcon/>} viewTransition to="/login">Back to sign in</RowLink>;
+
     if (sentTo) {
         return (
-            <div role="status">
-                <h1>Check your email</h1>
-                <p>If <strong>{sentTo}</strong> has an account, we sent it a link to set a new password. The link works for one hour.</p>
-                <p>Nothing there? Look in your spam folder, or check that this is the email you signed up with.</p>
-                <button type="button" className={styles.textButton} onClick={() => setSentTo("")}>Use a different email</button>
-            </div>
+            <AuthPanel title="Check your email" icon={<MailIcon/>} other={other} copy={sentTo === ownEmail
+                ? <>We sent <strong>{sentTo}</strong> a link to set a new password. It works once, for one hour.</>
+                : <>If <strong>{sentTo}</strong> has an account, we sent it a link to set a new password. It works once, for one hour.</>
+            }>
+                <p className={styles.copy}>Nothing there? Look in your spam folder, or check that this is the email you signed up with.</p>
+                <button type="button" className={styles.again} onClick={() => setSentTo("")}>Use a different email</button>
+            </AuthPanel>
         );
     }
 
     return (
-        <form noValidate onSubmit={submit}>
-            <h1>{linkExpired ? "This link no longer works" : "Reset your password"}</h1>
-            <p>{linkExpired
+        <AuthPanel
+            title={linkExpired ? "This link no longer works" : isSignedIn ? "Change your password" : "Reset your password"}
+            copy={linkExpired
                 ? "It has expired or was already used. Enter your email to get a new one."
-                : "Enter the email of your account and we'll send you a link to set a new password."}</p>
-            <Field label="Email" type="email" autoComplete="email" value={email} error={error} onChange={value => {
-                setEmail(value);
-                setError("");
-            }}/>
-            <button type="submit" className={styles.submit} disabled={sending}>{sending ? "Sending..." : "Send link"}</button>
-        </form>
+                : isSignedIn
+                    ? "We'll email you a link to set a new one."
+                    : "Enter the email of your account and we'll send you a link to set a new one."}
+            other={other}
+        >
+            <form noValidate onSubmit={submit}>
+                <Field label="Email" type="email" autoComplete="email" {...field("email")}/>
+                <button type="submit" className={styles.submit} disabled={sending}>{sending ? "Sending..." : "Send link"}</button>
+            </form>
+        </AuthPanel>
     );
 }
 
@@ -92,64 +103,33 @@ function NewPassword({token, onLinkExpired}: { token: string, onLinkExpired: () 
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const toast = useToast();
-    const [password, setPassword] = useState("");
-    const [error, setError] = useState("");
+    const {values, field, check, setError} = useFields({password: checkPassword});
     const [saving, setSaving] = useState(false);
 
-    const submit = async (event: FormEvent) => {
+    const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const valid = isPasswordValid(password);
-        if (valid !== true) {
-            setError(valid);
-            return;
-        }
+        if (!check(event.currentTarget)) return;
 
-        setError("");
         setSaving(true);
-        const result = await resetPassword(token, password);
+        const result = await resetPassword(token, values.password);
         setSaving(false);
         if (result.ok) {
             dispatch(setUser(result.data));
             toast.success("Your new password is set, and you're signed in.");
-            navigate(result.data.redirect ?? "/professor", {replace: true});
+            navigate("/account", {replace: true});
         } else if (result.status === 410) {
             onLinkExpired();
         } else {
-            setError(result.message);
+            setError("password", result.message);
         }
     };
 
     return (
-        <form noValidate onSubmit={submit}>
-            <h1>Set a new password</h1>
-            <p>This signs you out everywhere else.</p>
-            <Field label="New password" type="password" autoComplete="new-password" hint="At least 8 characters" value={password}
-                   error={error} onChange={value => {
-                setPassword(value);
-                setError("");
-            }}/>
-            <button type="submit" className={styles.submit} disabled={saving}>{saving ? "Saving..." : "Save password"}</button>
-        </form>
-    );
-}
-
-function Field({label, type, autoComplete, hint, value, error, onChange}: {
-    label: string,
-    type: "email" | "password",
-    autoComplete: string,
-    hint?: string,
-    value: string,
-    error: string,
-    onChange: (value: string) => void
-}) {
-    const message = error || hint;
-
-    return (
-        <div className={styles.field}>
-            <label htmlFor="reset-field">{label}</label>
-            <input id="reset-field" type={type} autoComplete={autoComplete} value={value} aria-invalid={Boolean(error)}
-                   aria-describedby={message ? "reset-message" : undefined} onChange={event => onChange(event.target.value)}/>
-            {message && <span id="reset-message" role={error ? "alert" : undefined} data-error={Boolean(error)}>{message}</span>}
-        </div>
+        <AuthPanel title="Set a new password" copy="You'll be signed out everywhere else.">
+            <form noValidate onSubmit={submit}>
+                <Field label="New password" type="password" autoComplete="new-password" hint={PASSWORD_HINT} {...field("password")}/>
+                <button type="submit" className={styles.submit} disabled={saving}>{saving ? "Saving..." : "Save password"}</button>
+            </form>
+        </AuthPanel>
     );
 }

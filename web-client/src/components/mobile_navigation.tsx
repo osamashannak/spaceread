@@ -1,12 +1,12 @@
 import {useCallback, useEffect, useRef, useState} from "react";
 import {Link, NavLink, useLocation, useNavigate} from "react-router-dom";
 import {useAppSelector} from "../redux/hooks.ts";
+import Avatar from "./avatar.tsx";
 import CalendarIcon from "./calendar_icon.tsx";
 import {DarkModeRow} from "./theme_switch.tsx";
 import {PLANNER_OPEN} from "../lib/features.ts";
-import {loginLink} from "../lib/login_redirect.ts";
 import {plannerLink} from "../lib/planner_page.ts";
-import {useLogout} from "../lib/use_logout.ts";
+import {useAccountLink} from "../lib/use_account_link.ts";
 import styles from "../styles/components/global/mobile_navigation.module.scss";
 
 type ActiveLinkProps = {
@@ -95,9 +95,7 @@ export default function MobileNavigation() {
     const location = useLocation();
     const navigate = useNavigate();
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
-    const username = useAppSelector(state => state.user.username);
-    const isSignedIn = useAppSelector(state => state.user.status === "authenticated");
-    const {loggingOut, logout} = useLogout();
+    const account = useAccountLink();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuButtonRef = useRef<HTMLButtonElement>(null);
     const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -213,6 +211,13 @@ export default function MobileNavigation() {
                         <span className={styles.titleText}>SpaceRead</span>
                     </Link>
 
+                    <Link className={styles.accountLink} viewTransition to={account.to}
+                          aria-label={account.username ? `Your account, ${account.username}` : "Sign in"}
+                          aria-current={account.isCurrent ? "page" : undefined}
+                          style={{visibility: account.isKnown ? undefined : "hidden"}}>
+                        <Avatar username={account.username} size={30}/>
+                    </Link>
+
                     <button ref={menuButtonRef} type="button" className={styles.menuButton}
                             aria-label={`${isMenuOpen ? "Close navigation menu" : "Open navigation menu"}${
                                 unreadCount > 0
@@ -268,25 +273,6 @@ export default function MobileNavigation() {
                                             <NotificationBadge count={unreadCount}/>
                                         </NavLink>
                                     </li>
-                                </ul>
-                            </section>
-
-                            <div className={styles.menuDivider}/>
-
-                            <section className={styles.menuSection} aria-labelledby="mobile-account-links">
-                                <h3 id="mobile-account-links" className={styles.menuSectionLabel}>Account</h3>
-                                <ul className={styles.menuList}>
-                                    {isSignedIn ? <>
-                                        <li><NavLink className={menuLinkClassName} viewTransition to="/uploads">My uploads</NavLink></li>
-                                        <li>
-                                            <button type="button" className={styles.menuLink} disabled={loggingOut} onClick={logout}>
-                                                <span>{loggingOut ? "Logging out" : "Log out"}</span>
-                                                <span className={styles.menuDetail}>{username}</span>
-                                            </button>
-                                        </li>
-                                    </> : (
-                                        <li><NavLink className={menuLinkClassName} viewTransition to={loginLink(location.pathname + location.search)}>Sign in</NavLink></li>
-                                    )}
                                 </ul>
                             </section>
 

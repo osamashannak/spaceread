@@ -21,9 +21,53 @@
   view-transition-name: desktop-header;
 }
 
-.appearance {
+// What belongs to the person instead of the site, always at the end of the menu.
+.personal {
+  align-items: center;
+  display: flex;
+  gap: 4px;
   margin-top: auto;
-  padding: 1rem 0.5rem 0.5rem;
+  padding: 1rem 0 0.25rem;
+}
+
+.account {
+  align-items: center;
+  border-radius: 12px;
+  color: var(--color-text);
+  display: flex;
+  flex: 1;
+  gap: 11px;
+  min-width: 0;
+  padding: 8px;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--color-surface-subtle);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-link);
+  }
+}
+
+.accountName {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  min-width: 0;
+  white-space: nowrap;
+
+  strong {
+    color: var(--color-text);
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .smallPrint {
@@ -58,59 +102,6 @@
 .cap {
   transform-origin: 50% 60%;
   transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.3, 1);
-}
-
-.accountStatus {
-  align-items: baseline;
-  align-self: flex-start;
-  color: var(--color-text-muted);
-  display: flex;
-  gap: 4px;
-  line-height: 1.2;
-  margin: 0.25rem 0 0 1rem;
-  max-width: calc(100% - 1rem);
-  white-space: nowrap;
-
-  span {
-    font-size: 11px;
-    font-weight: 500;
-  }
-
-  strong {
-    color: var(--color-text-secondary);
-    display: block;
-    font-size: 12px;
-    font-weight: 600;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  button {
-    background: none;
-    border: 0;
-    color: var(--color-text-faint);
-    cursor: pointer;
-    flex-shrink: 0;
-    font-family: inherit;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 0;
-
-    &:hover {
-      color: var(--color-danger);
-    }
-
-    &:disabled {
-      color: var(--color-text-faint);
-      cursor: default;
-    }
-  }
-}
-
-.accountSeparator {
-  color: var(--color-text-faint);
-  font-size: 11px;
 }
 
 .navigation {
