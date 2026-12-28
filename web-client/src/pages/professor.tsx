@@ -268,7 +268,7 @@ export default function Professor() {
 
             {memorial
                 ? <MemorialForm professorEmail={professor.email} canReview={!professor.reviewed}/>
-                : <ReviewForm courses={professor.courses} courseOptions={professor.course_options}
+                : <ReviewForm courses={professor.courses} courseOptions={professor.course_options} university={professor.university}
                               professorEmail={professor.email} canReview={!professor.reviewed}/>}
 
             <ReviewSection

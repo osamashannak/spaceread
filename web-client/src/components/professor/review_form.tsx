@@ -68,7 +68,9 @@ const GRADES = ["A", "B", "C", "D", "F"].map((grade) => ({value: grade, name: gr
 // Only worth offering once there is a grade to take back.
 const GRADES_OR_NONE = [...GRADES, {value: "", name: "None"}];
 
-export default function ReviewForm(props: { courses: string[] | null; courseOptions?: CourseItem[]; professorEmail: string; canReview: boolean }) {
+export default function ReviewForm(props: { courses: string[] | null; courseOptions?: CourseItem[]; professorEmail: string; university: string; canReview: boolean }) {
+    // The server requires the course for these. A few of the professors don't have a UAEU email address.
+    const asksForCourse = props.university === "United Arab Emirates University";
     const [details, setDetails] = useState<ReviewFormDraft>({
         score: undefined,
         comment: "",
@@ -189,10 +191,10 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
     }, [courseCatalogLoaded]);
 
     useEffect(() => {
-        if (props.canReview && props.professorEmail.endsWith('@uaeu.ac.ae')) {
+        if (props.canReview && asksForCourse) {
             ensureCourseCatalogLoaded();
         }
-    }, [ensureCourseCatalogLoaded, props.canReview, props.professorEmail]);
+    }, [ensureCourseCatalogLoaded, props.canReview, asksForCourse]);
 
     const clearError = () => {
         if (activeError) setActiveError(null);
@@ -368,7 +370,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
             firstErrorField = 'comment';
         }
 
-        if (!firstErrorField && props.professorEmail.endsWith('@uaeu.ac.ae')) {
+        if (!firstErrorField && asksForCourse) {
             const courseRegex = /^[A-Z]{3,4}\d{3}$/;
             if (!details.course_taken || !courseRegex.test(details.course_taken.trim())) {
                 firstErrorField = 'course';
@@ -504,7 +506,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                 }
 
                 <div className={styles.reviewFormBody} hidden={!expanded}>
-                    {/*{!submitting && props.professorEmail.endsWith('@uaeu.ac.ae') && <>
+                    {/*{!submitting && asksForCourse && <>
                         {
                             mode === "GUEST" ?  <div className={styles.privacyNotice} onClick={(e) => {
                                 e.stopPropagation();
@@ -611,7 +613,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                         />
                     )}
 
-                    {props.professorEmail.endsWith('@uaeu.ac.ae') && !submitting && <div className={styles.courseDetails}>
+                    {asksForCourse && !submitting && <div className={styles.courseDetails}>
                         <div ref={comboboxRef} className={styles.comboboxWrapper} id="field-course" style={{ position: 'relative' }}>
 
                             {activeError === 'course' && (
