@@ -82,14 +82,16 @@ func (db *ProfessorDB) professorSummaries(ctx context.Context, query, value stri
 }
 
 // LatestVisibilityChanges returns a text that changes whenever an admin hides, restores, edits or merges
-// professors or reviews. It covers several decisions, as two saved at the same time can show up out of order.
+// professors or reviews, or adds a professor that students asked for. It covers several decisions, as two
+// saved at the same time can show up out of order.
 func (db *ProfessorDB) LatestVisibilityChanges(ctx context.Context) (string, error) {
 	var latest string
 	err := db.Db.Pool.QueryRow(ctx, `
 		SELECT COALESCE(string_agg(id::text, ',' ORDER BY id), '')
 		FROM (
 			SELECT id FROM moderation.action_log
-			WHERE target_type IN ('professor', 'professor_review') AND action IN ('hide', 'restore', 'edit', 'merge')
+			WHERE (target_type IN ('professor', 'professor_review') AND action IN ('hide', 'restore', 'edit', 'merge'))
+				OR (target_type = 'professor_request' AND action = 'approve')
 			ORDER BY id DESC
 			LIMIT 20
 		) decisions`).Scan(&latest)

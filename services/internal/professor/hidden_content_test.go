@@ -305,6 +305,13 @@ func TestHiddenProfessorsLeaveTheKeptLists(t *testing.T) {
 	if listed() {
 		t.Error("still listed after the next check")
 	}
+
+	site.exec(`UPDATE professor.professor SET visible = true WHERE email = 'leaving@hidden.test'`)
+	site.exec(`INSERT INTO moderation.action_log (target_type, target_id, action) VALUES ('professor_request', '1@hidden.test', 'approve')`)
+	site.server.listRefresh.checked = time.Now().Add(-listCheckInterval)
+	if !listed() {
+		t.Error("an added professor isn't listed after the next check")
+	}
 }
 
 func TestListRefresh(t *testing.T) {
