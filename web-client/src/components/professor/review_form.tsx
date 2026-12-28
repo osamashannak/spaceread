@@ -262,22 +262,27 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
         }
 
         if (att.id === "READY") {
-            attachmentUploadRef.current = uploadImageAttachment(att.src)
+            // The photo can be removed or replaced while it uploads. Its result doesn't count after that.
+            // Every chosen photo has its own preview URL, so that tells them apart.
+            const upload: Promise<string | undefined> = uploadImageAttachment(att.src)
                 .then((id) => {
                     if (!id) throw new Error("upload failed");
                     setDetails(prev =>
-                        prev.attachment ? {...prev, attachment: {...prev.attachment, id}} : prev
+                        prev.attachment?.url === att.url ? {...prev, attachment: {...prev.attachment, id}} : prev
                     );
-                    return id;
+                    return attachmentUploadRef.current === upload ? id : undefined;
                 })
                 .catch(() => {
-                    showAttachmentUploadError();
-                    setDetails(prev => ({...prev, attachment: undefined}));
+                    if (attachmentUploadRef.current === upload) showAttachmentUploadError();
+                    setDetails(prev =>
+                        prev.attachment?.url === att.url ? {...prev, attachment: undefined} : prev
+                    );
                     return undefined;
                 });
+            attachmentUploadRef.current = upload;
 
             setDetails(prev =>
-                prev.attachment ? { ...prev, attachment: { ...prev.attachment, id: "UPLOADING" } } : prev
+                prev.attachment?.url === att.url ? { ...prev, attachment: { ...prev.attachment, id: "UPLOADING" } } : prev
             );
         }
     }, [details.attachment, showAttachmentUploadError])
@@ -421,7 +426,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                 client_fingerprint: clientFingerprint,
                 attachment: finalAttachmentId,
                 gif: details.gif ? details.gif.url : undefined,
-                course_taken: details.course_taken,
+                course_taken: details.course_taken.trim(),
                 grade_received: details.grade_received,
             }),
             response => response?.kind === "error" && response.code === RECAPTCHA_BROWSER_ERROR_CODE,

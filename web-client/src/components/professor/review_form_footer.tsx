@@ -32,6 +32,12 @@ export default function ReviewFormFooter(props: {
             return;
         }
 
+        if (details.gif) {
+            toast.error("Remove the GIF to add an image.");
+            event.target.value = "";
+            return;
+        }
+
         const mimeTypes = ['image/jpeg', 'image/png', 'image/gif'];
 
         const files = Array.from(event.target.files!).filter(file => mimeTypes.includes(file.type)).slice(0, 1);
@@ -107,8 +113,10 @@ export default function ReviewFormFooter(props: {
 
     }*/
 
+    // A review can't have both a GIF and an image. One can still be on its way while the other is chosen,
+    // so whichever is there first stays.
     function addKlipyGif(gif: GifPreview) {
-        setDetails(prevState => ({...prevState, gif}));
+        setDetails(prevState => prevState.attachment ? prevState : {...prevState, gif});
     }
 
     function addImage(file: File | Blob) {
@@ -135,13 +143,13 @@ export default function ReviewFormFooter(props: {
                 src: file
             } as ImageAttachment;
 
-            setDetails(prevState => ({...prevState, attachment: attachment}));
+            setDetails(prevState => prevState.gif ? prevState : {...prevState, attachment: attachment});
 
         }
     }
 
     function canAddMoreAttachments() {
-        return !details.attachment;
+        return !details.attachment && !details.gif;
     }
 
     function canAddGif() {

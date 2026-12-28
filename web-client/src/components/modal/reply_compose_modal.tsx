@@ -33,8 +33,10 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
     const [submitting, setSubmitting] = useState(false);
     const [name, setName] = useState<string | null>(null);
 
+    const {reviewId, showReplyCompose} = props;
     const context = useReply();
     const toast = useToast();
+    const {error: showToastError} = toast;
 
     const dispatch = useDispatch();
 
@@ -77,18 +79,38 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
     const isReady = Boolean(name);
 
     useEffect(() => {
-        if (isReady) modalRef.current?.focus({preventScroll: true});
-    }, [isReady]);
+        if (isReady) {
+            modalRef.current?.focus({preventScroll: true});
+            return;
+        }
+
+        // There is no close button until the name is loaded.
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") showReplyCompose(false);
+        };
+        document.addEventListener("keydown", closeOnEscape);
+        return () => document.removeEventListener("keydown", closeOnEscape);
+    }, [isReady, showReplyCompose]);
 
     useEffect(() => {
-        getReplyName(props.reviewId).then((n) => {
+        let active = true;
+
+        getReplyName(reviewId).then((n) => {
+            // Closed before the name arrived.
+            if (!active) return;
+
             if (!n || n === "null") {
-                setName(null);
+                showReplyCompose(false);
+                showToastError("Couldn't open the reply window. Try again in a moment.");
                 return;
             }
             setName(n);
         });
-    }, [props.reviewId]);
+
+        return () => {
+            active = false;
+        };
+    }, [reviewId, showReplyCompose, showToastError]);
 
     const length = reviewLength(content.comment);
     let lengthStyle = styles.commentLength;
@@ -118,7 +140,7 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
         setSubmitting(true);
 
         const reply = await postReply(props.reviewId, {
-            comment: content.comment,
+            comment: content.gif ? "" : content.comment,
             gif: content.gif?.url
         }, props.mention);
 
@@ -170,7 +192,10 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
 
     if (!name) {
         return (
-            <div className={styles.replyForm}>
+            <div className={styles.replyForm} onClick={(e) => {
+                e.stopPropagation();
+                showReplyCompose(false);
+            }}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="64px" height="64px" viewBox="0 0 24 24">
                     <rect width="24" height="24" fill="none"/>
                     <path fill="currentColor"
@@ -230,7 +255,7 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                     <span>You are replying as <span
                         className={styles.replyAuthor}>{name}{props.op && " (Author)"}</span></span>
                 </div>
-                {!content.gif && <LexicalComposer initialConfig={{
+                <LexicalComposer initialConfig={{
                     namespace: 'lexical',
                     theme: {
                         rtl: styles.postRTL,
@@ -242,7 +267,8 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                     onError: (error) => console.log(error),
                 }}>
 
-                    <div onClick={() => commentRef.current?.focus()}>
+                    {/* Only hidden behind a GIF, so the text is still there when the GIF is removed. */}
+                    <div hidden={Boolean(content.gif)} onClick={() => commentRef.current?.focus()}>
                         <div className={styles.postEditor}>
                             <CustomPlainTextPlugin
                                 placeholder={<div className={styles.postPlaceholder}>Write a reply</div>}
@@ -263,7 +289,7 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                                     f = $getRoot().getTextContent();
                                 });
 
-                                setContent({...content, comment: f});
+                                setContent(prev => ({...prev, comment: f}));
                             }}/>
                         </div>
 
@@ -276,7 +302,7 @@ export default function ReplyComposeModal(props: ReviewComposeProps) {
                         </div>
                     </div>
                     <EmojiSelector/>
-                </LexicalComposer>}
+                </LexicalComposer>
 
                 {content.gif &&
                     <>
