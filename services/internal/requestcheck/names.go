@@ -14,6 +14,9 @@ type closeness int
 
 const (
 	different closeness = iota
+	// partlyClose means that a name has another spelling of all the words of a shorter one: "Fatima
+	// Awadhi" and "Fatema Hasan Alawadhi". That is often someone else.
+	partlyClose
 	// closeSpelling allows another spelling of each word: "Khafeya AlDhaheri" and "Khafiya Al Dhahri".
 	closeSpelling
 	// sameWords means that one name has all the words of the other: "Mohamed Diwan" and "Mohamed Diwan Abdulhameed".
@@ -75,6 +78,17 @@ func nameWords(name string) []string {
 	return words
 }
 
+// isFullName reports whether a name has at least two words, without titles and "son of".
+func isFullName(name string) bool {
+	words := 0
+	for _, word := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if len([]rune(word)) > 2 && word != "bin" && word != "ibn" && word != "bint" && !slices.Contains(titleWords, word) {
+			words++
+		}
+	}
+	return words > 1
+}
+
 func plainWord(word string) string {
 	if mohamed.MatchString(word) {
 		return "mohamed"
@@ -101,13 +115,16 @@ func compareNames(a, b []string) closeness {
 	if len(a) == 0 {
 		return different
 	}
-	if slices.Equal(a, b) && len(a) > 1 {
+	if slices.Equal(a, b) && (len(a) > 1 || strings.HasPrefix(a[0], "abdul")) {
 		return sameName
 	}
 	if len(a) > 1 && matchWords(a, b, func(x, y string) bool { return x == y }) {
 		return sameWords
 	}
 	if len(a) > 1 && matchWords(a, b, closeWords) {
+		if len(a) < len(b) {
+			return partlyClose
+		}
 		return closeSpelling
 	}
 	return different
@@ -141,6 +158,12 @@ func closeWords(a, b string) bool {
 	if a == b {
 		return true
 	}
+	// "Abdul" is the same in many names, so only the part after it counts.
+	if x, ok := strings.CutPrefix(a, "abdul"); ok {
+		if y, ok := strings.CutPrefix(b, "abdul"); ok {
+			a, b = x, y
+		}
+	}
 	x, y := []rune(a), []rune(b)
 	longest := max(len(x), len(y))
 	return min(len(x), len(y)) > 3 && distance(x, y) <= longest/4
@@ -170,9 +193,9 @@ func distance(a, b []rune) int {
 	return previous[len(b)]
 }
 
-// addressFits reports whether an address is the first name and a later part of the name, such
-// as aseel.khaleel@ for "Aseel Dar Khaleel".
-func addressFits(address, name string) bool {
+// addressFits reports whether an address is made from someone's name, such as aseel.khaleel@ for
+// "Aseel Dar Khaleel". Some universities only use the initial of the first name: akhaleel@.
+func addressFits(address, name string, initials bool) bool {
 	local, _, _ := strings.Cut(strings.ToLower(address), "@")
 	letters := func(value string) string {
 		return strings.Map(func(r rune) rune {
@@ -184,9 +207,18 @@ func addressFits(address, name string) bool {
 	}
 	local = letters(local)
 	words := strings.Fields(strings.ToLower(name))
-	for i := 1; i < len(words); i++ {
-		if local == letters(words[0]+strings.Join(words[i:], "")) || local == letters(words[0]+words[i]) {
-			return true
+	if len(words) < 2 {
+		return false
+	}
+	starts := []string{words[0]}
+	if initials {
+		starts = append(starts, string([]rune(words[0])[:1]))
+	}
+	for _, start := range starts {
+		for i := 1; i < len(words); i++ {
+			if local == letters(start+strings.Join(words[i:], "")) || local == letters(start+words[i]) {
+				return true
+			}
 		}
 	}
 	return false

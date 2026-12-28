@@ -104,6 +104,14 @@ func (p *person) closeness(words []string) closeness {
 	return best
 }
 
+// sharesWord reports whether one of the words is in the name of the person, for requests that also
+// have their address. No words at all can't be wrong.
+func (p *person) sharesWord(words []string) bool {
+	return len(words) == 0 || slices.ContainsFunc(words, func(word string) bool {
+		return slices.ContainsFunc(p.names, func(name []string) bool { return matchWords([]string{word}, name, closeWords) })
+	})
+}
+
 func (p *person) officialName() string {
 	if p.listed != nil {
 		return p.listed.Name
@@ -125,8 +133,8 @@ func (p *person) email() string {
 type university struct {
 	source directory.Source
 	people []*person
-	// read is false when the staff list couldn't be loaded, so not finding someone means nothing.
-	read bool
+	// problem is set when the staff list couldn't be loaded, so not finding someone means nothing.
+	problem error
 	// colleges has the names that SpaceRead already uses, by their plain form.
 	colleges map[string]string
 }
@@ -139,8 +147,7 @@ type Checker struct {
 	byEmail      map[string]*person
 }
 
-// NewChecker loads the staff lists of the universities that have requests waiting. When a list
-// can't be loaded, only the requests that need it are left out.
+// NewChecker loads the staff lists of the universities that have requests waiting.
 func NewChecker(ctx context.Context, client *directory.Client, sources []directory.Source, requests []Request, professors []Professor, teachers []Teacher) *Checker {
 	checker := &Checker{client: client, sources: sources, universities: map[string]*university{}, byEmail: map[string]*person{}}
 	needed := map[string]bool{}
@@ -152,11 +159,9 @@ func NewChecker(ctx context.Context, client *directory.Client, sources []directo
 		checker.universities[source.University] = current
 		var listed []directory.Person
 		if needed[source.University] {
-			var err error
-			if listed, err = source.List(ctx, client); err != nil {
-				logging.FromContext(ctx).Errorf("could not read the staff list of %s: %v", source.University, err)
+			if listed, current.problem = source.List(ctx, client); current.problem != nil {
+				logging.FromContext(ctx).Errorf("could not read the staff list of %s: %v", source.University, current.problem)
 			} else {
-				current.read = true
 				logging.FromContext(ctx).Infof("read %d people on the staff list of %s", len(listed), source.University)
 			}
 		}
@@ -275,7 +280,7 @@ func (u *university) only(words []string, least closeness) *person {
 
 // closest returns everyone whose name matches best.
 func (u *university) closest(words []string) ([]*person, closeness) {
-	best := closeSpelling
+	best := partlyClose
 	var people []*person
 	for _, someone := range u.people {
 		switch closeness := someone.closeness(words); {
@@ -294,7 +299,11 @@ func (u *university) closest(words []string) ([]*person, closeness) {
 var collegeWords = strings.NewReplacer("&", " and ", ",", " ", "department of", " ", "college of", " ", "school of", " ")
 
 func plainCollege(name string) string {
-	plain := strings.Join(strings.Fields(collegeWords.Replace(strings.ToLower(name))), " ")
+	words := strings.Fields(collegeWords.Replace(strings.ToLower(name)))
+	for i, word := range words {
+		words[i] = strings.TrimSuffix(word, "s")
+	}
+	plain := strings.Join(words, " ")
 	if plain == "-" || plain == strings.ToLower(unknownCollege) {
 		return ""
 	}
@@ -313,43 +322,63 @@ func (u *university) college(name string) string {
 	return name
 }
 
-// Check decides about every request. It returns none for the ones that need a list that couldn't be read.
+// Check decides about every request.
 func (c *Checker) Check(ctx context.Context, requests []Request) []Check {
-	checks := make([]Check, 0, len(requests))
-	found := map[*person][]int{}
-	for _, request := range requests {
-		check, someone := c.find(request)
-		if someone != nil {
-			found[someone] = append(found[someone], len(checks))
-		} else if check.Result == Unclear && !c.canRead(request) {
+	checks := make([]Check, len(requests))
+	people := make([]*person, len(requests))
+	for i, request := range requests {
+		checks[i], people[i] = c.find(request)
+	}
+
+	// Some requests have little more than an address, and other students say whose it is.
+	owners := map[string]*person{}
+	for i, request := range requests {
+		address, _ := cleanAddress(request, c.sources)
+		if address == "" || people[i] == nil {
 			continue
 		}
-		check.RequestID = request.ID
-		checks = append(checks, check)
+		if owner, ok := owners[address]; ok && owner != people[i] {
+			owners[address] = nil
+		} else {
+			owners[address] = people[i]
+		}
+	}
+	found := map[*person][]int{}
+	for i, request := range requests {
+		if people[i] == nil && checks[i].Result == Unclear {
+			address, _ := cleanAddress(request, c.sources)
+			if owner := owners[address]; owner != nil && owner.sharesWord(requestedWords(request)) {
+				people[i] = owner
+			}
+		}
+		if people[i] != nil {
+			found[people[i]] = append(found[people[i]], i)
+		}
 	}
 
 	// Everyone who asked for the same person gets the same answer, and their addresses are compared.
-	byID := map[int64]Request{}
-	for _, request := range requests {
-		byID[request.ID] = request
-	}
 	for someone, indexes := range found {
 		asked := make([]Request, 0, len(indexes))
 		for _, i := range indexes {
-			asked = append(asked, byID[checks[i].RequestID])
+			asked = append(asked, requests[i])
 		}
 		check := c.settle(ctx, someone, asked)
 		for _, i := range indexes {
-			check.RequestID = checks[i].RequestID
 			checks[i] = check
 		}
+	}
+	for i, request := range requests {
+		checks[i].RequestID = request.ID
 	}
 	return checks
 }
 
-func (c *Checker) canRead(request Request) bool {
-	current := c.universities[universityOf(request, c.sources)]
-	return current == nil || current.read
+// requestedWords returns the words of the requested name. Some students write an address there.
+func requestedWords(request Request) []string {
+	if strings.Contains(request.Name, "@") {
+		return nil
+	}
+	return nameWords(request.Name)
 }
 
 // universityOf trusts the address more than the chosen university, because some students pick the wrong one.
@@ -391,20 +420,16 @@ func (c *Checker) find(request Request) (Check, *person) {
 	if placeholder.MatchString(request.Name) {
 		return Check{Result: Dismiss, Note: "This is what the class search shows until a teacher is chosen."}, nil
 	}
-	name := request.Name
-	if strings.Contains(name, "@") {
-		name = ""
-	}
-	words := nameWords(name)
+	words := requestedWords(request)
 	address, source := cleanAddress(request, c.sources)
 
 	if someone := c.byEmail[address]; someone != nil && address != "" {
-		if len(words) == 0 || someone.closeness(words) > different || hasWord(someone, words) {
+		if someone.closeness(words) > different || (len(words) < 2 && someone.sharesWord(words)) {
 			return Check{}, someone
 		}
 		// The address belongs to someone else, so only the name can say who is meant.
 	}
-	if len(words) < 2 && address == "" {
+	if !isFullName(request.Name) && address == "" {
 		return Check{Result: Dismiss, Note: "One name and no university email aren't enough to tell who this is."}, nil
 	}
 
@@ -412,25 +437,26 @@ func (c *Checker) find(request Request) (Check, *person) {
 	if source != nil {
 		place = source.University
 	}
-	if current := c.universities[place]; current != nil {
-		people, best := current.closest(words)
-		if len(people) == 1 {
-			return Check{}, people[0]
-		}
-		if len(people) > 1 {
-			check := Check{Result: Unclear, Note: "The name fits several people: " + names(people) + "."}
-			if best == closeSpelling {
-				check.Note = "Nobody has this exact name. It is close to " + names(people) + "."
-			}
-			return check, nil
-		}
-	}
-
 	note := "Not on the university's staff list."
 	if place == classSearchUniversity {
 		note = "Not on the university's staff list or in its class search."
 	}
-	if strings.ContainsFunc(name, func(r rune) bool { return unicode.Is(unicode.Arabic, r) }) {
+	if current := c.universities[place]; current != nil {
+		people, best := current.closest(words)
+		if len(people) == 1 && best > partlyClose {
+			return Check{}, people[0]
+		}
+		if len(people) > 0 && best > closeSpelling {
+			return Check{Result: Unclear, Note: "The name fits several people: " + names(people) + "."}, nil
+		}
+		if current.problem != nil {
+			note = fmt.Sprintf("The university's staff list couldn't be read: %v.", current.problem)
+		}
+		if len(people) > 0 {
+			note += " The name is close to " + names(people) + "."
+		}
+	}
+	if strings.ContainsFunc(request.Name, func(r rune) bool { return unicode.Is(unicode.Arabic, r) }) {
 		note = "The name is in Arabic, and the university's staff list is in English."
 	}
 	for _, other := range c.sources {
@@ -442,13 +468,6 @@ func (c *Checker) find(request Request) (Check, *person) {
 		}
 	}
 	return Check{Result: Unclear, Note: note}, nil
-}
-
-// hasWord is for requests that only have a first name next to the address.
-func hasWord(someone *person, words []string) bool {
-	return len(words) == 1 && slices.ContainsFunc(someone.names, func(name []string) bool {
-		return matchWords(words, name, closeWords)
-	})
 }
 
 func names(people []*person) string {
@@ -568,6 +587,7 @@ func (c *Checker) studentsAddress(someone *person, name string, asked []Request)
 	if best >= agreeingStudents {
 		return addresses[0], true
 	}
-	// Zayed University's addresses are people's names, so one that is spelled the official way is enough.
-	return addresses[0], source.Domain == "zu.ac.ae" && addressFits(addresses[0], name)
+	// One student is enough when the address spells the official name. Zayed University's addresses
+	// always have the full first name.
+	return addresses[0], addressFits(addresses[0], name, source.Domain != "zu.ac.ae")
 }

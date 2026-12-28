@@ -3,6 +3,7 @@ package requestcheck
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/osamashannak/uaeu-space/services/internal/requestcheck/directory"
@@ -55,7 +56,7 @@ func checkRequests(t *testing.T, requests []Request) map[int64]Check {
 		{Name: "Sami Aziz", Email: "saziz@sharjah.ac.ae", University: sharjah, College: "College of Law", Visible: true},
 	}
 	teachers := []Teacher{
-		{Name: "Noor Jaber", Email: "700012345@uaeu.ac.ae", College: "College of Humanities & Social Science"},
+		{Name: "Noor Jaber", Email: "700012345@uaeu.ac.ae", College: "College of Humanities and Social Sciences"},
 		{Name: "Tariq Bilal", College: "College of Science"},
 		{Name: "Faculty 01 Physics TBA"},
 	}
@@ -90,16 +91,21 @@ func TestCheck(t *testing.T) {
 		{"two people with the name, and the address of one", []Request{{Name: "Salem Darwish", Email: "salem.d@uaeu.ac.ae", University: uaeu}}, Add, "salem.d@uaeu.ac.ae"},
 		{"only in the class search", []Request{{Name: "Jaber, Noor", University: uaeu}}, Add, "700012345@uaeu.ac.ae"},
 		{"only in the class search, without an address", []Request{{Name: "Tariq Bilal", University: uaeu}}, Unclear, ""},
-		{"an address from one student", []Request{{Name: "Tariq Bilal", Email: "tbilal@uaeu.ac.ae", University: uaeu}}, Unclear, "tbilal@uaeu.ac.ae"},
-		{"an address from two students", []Request{{Name: "Tariq Bilal", Email: "tbilal@uaeu.ac.ae", University: uaeu}, {Name: "Bilal, Tariq", Email: "tbilal@uaeu.ac.ae", University: uaeu}}, Add, "tbilal@uaeu.ac.ae"},
+		{"an address from one student", []Request{{Name: "Tariq Bilal", Email: "t0bil@uaeu.ac.ae", University: uaeu}}, Unclear, "t0bil@uaeu.ac.ae"},
+		{"an address from one student that spells the name", []Request{{Name: "Tariq Bilal", Email: "tbilal@uaeu.ac.ae", University: uaeu}}, Add, "tbilal@uaeu.ac.ae"},
+		{"an address from two students", []Request{{Name: "Tariq Bilal", Email: "t0bil@uaeu.ac.ae", University: uaeu}, {Name: "Bilal, Tariq", Email: "t0bil@uaeu.ac.ae", University: uaeu}}, Add, "t0bil@uaeu.ac.ae"},
+		{"an address from two students, and one gives nothing else", []Request{{Name: "Tariq Bilal", Email: "t0bil@uaeu.ac.ae", University: uaeu}, {Name: "t0bil@uaeu.ac.ae", University: uaeu}}, Add, "t0bil@uaeu.ac.ae"},
 		{"different addresses from two students", []Request{{Name: "Tariq Bilal", Email: "tbilal@uaeu.ac.ae", University: uaeu}, {Name: "Tariq Bilal", Email: "tariq@uaeu.ac.ae", University: uaeu}}, Unclear, "tariq@uaeu.ac.ae"},
 		{"an address of someone else", []Request{{Name: "Tariq Bilal", Email: "dina@uaeu.ac.ae", University: uaeu}, {Name: "Tariq Bilal", Email: "dina@uaeu.ac.ae", University: uaeu}}, Unclear, ""},
 		{"an address on their own page", []Request{{Name: "Lina Farouk", University: zayed}}, Add, "lina.farouk@zu.ac.ae"},
 		{"Zayed's kind of address from one student", []Request{{Name: "Adam Woods", Email: "adam.woods@zu.ac.ae", University: zayed}}, Add, "adam.woods@zu.ac.ae"},
 		{"a misspelled address from one student", []Request{{Name: "Mark Rivers", Email: "mark.rivvers@zu.ac.ae", University: zayed}}, Unclear, "mark.rivvers@zu.ac.ae"},
 		{"nobody yet", []Request{{Name: "Physics TBA , Faculty 01", University: uaeu}}, Dismiss, ""},
+		{"a longer name that is only partly close", []Request{{Name: "Dinah Sami Salehi", University: uaeu}}, Unclear, ""},
 		{"only a first name", []Request{{Name: "rana", Email: "rana@gmail.com", University: uaeu}}, Dismiss, ""},
 		{"nowhere", []Request{{Name: "Nobody Known", University: uaeu}}, Unclear, ""},
+		{"nowhere, while the staff list is down", []Request{{Name: "Nobody Known", University: sharjah}}, Unclear, ""},
+		{"a name that starts with Abdul", []Request{{Name: "Abdul Karim", University: uaeu}}, Unclear, ""},
 	} {
 		for i := range test.requests {
 			test.requests[i].ID, test.requests[i].SessionID = int64(i+1), int64(i+1)
@@ -122,16 +128,17 @@ func TestCheck(t *testing.T) {
 
 func TestSameStudentTwiceIsNotAgreement(t *testing.T) {
 	checks := checkRequests(t, []Request{
-		{ID: 1, SessionID: 7, Name: "Tariq Bilal", Email: "tbilal@uaeu.ac.ae", University: uaeu},
-		{ID: 2, SessionID: 7, Name: "Tariq Bilal", Email: "tbilal@uaeu.ac.ae", University: uaeu},
+		{ID: 1, SessionID: 7, Name: "Tariq Bilal", Email: "t0bil@uaeu.ac.ae", University: uaeu},
+		{ID: 2, SessionID: 7, Name: "Tariq Bilal", Email: "t0bil@uaeu.ac.ae", University: uaeu},
 	})
 	if checks[1].Result != Unclear || checks[2].Result != Unclear {
 		t.Errorf("got %+v", checks)
 	}
 }
 
-func TestNoAnswerWhileTheListIsDown(t *testing.T) {
-	if checks := checkRequests(t, []Request{{ID: 1, Name: "Nobody Known", University: sharjah}}); len(checks) != 0 {
+func TestNoteSaysWhyTheListIsMissing(t *testing.T) {
+	checks := checkRequests(t, []Request{{ID: 1, Name: "Nobody Known", University: sharjah}})
+	if !strings.Contains(checks[1].Note, "the site is down") {
 		t.Errorf("got %+v", checks)
 	}
 }
