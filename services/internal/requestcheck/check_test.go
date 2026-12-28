@@ -108,6 +108,8 @@ func TestCheck(t *testing.T) {
 		{"a misspelled address from one student", []Request{{Name: "Mark Rivers", Email: "mark.rivvers@zu.ac.ae", University: zayed}}, Unclear, "mark.rivvers@zu.ac.ae"},
 		{"nobody yet", []Request{{Name: "Physics TBA , Faculty 01", University: uaeu}}, Dismiss, ""},
 		{"a longer name that is only partly close", []Request{{Name: "Dinah Sami Salehi", University: uaeu}}, Unclear, ""},
+		{"a first name and the start of another", []Request{{Name: "Rana Al", University: uaeu}}, Dismiss, ""},
+		{"a surname of two letters", []Request{{Name: "Rana KC", University: uaeu}}, Unclear, ""},
 		{"only a first name", []Request{{Name: "rana", Email: "rana@gmail.com", University: uaeu}}, Dismiss, ""},
 		{"nowhere", []Request{{Name: "Nobody Known", University: uaeu}}, Unclear, ""},
 		{"nowhere, while the staff list is down", []Request{{Name: "Nobody Known", University: sharjah}}, Unclear, ""},

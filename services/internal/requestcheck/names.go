@@ -93,11 +93,14 @@ func wordsInOrder(name string) []string {
 	return words
 }
 
-// isFullName reports whether a name has at least two words, without titles and "son of".
+// Words that need another one after them.
+var joiningWords = []string{"al", "el", "bin", "ibn", "bint"}
+
+// isFullName reports whether a name has at least two words, without titles and initials.
 func isFullName(name string) bool {
 	words := 0
 	for _, word := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) }) {
-		if len([]rune(word)) > 2 && word != "bin" && word != "ibn" && word != "bint" && !slices.Contains(titleWords, word) {
+		if len([]rune(word)) > 1 && !slices.Contains(joiningWords, word) && !slices.Contains(titleWords, word) {
 			words++
 		}
 	}
