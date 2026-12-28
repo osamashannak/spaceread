@@ -88,7 +88,7 @@ export const submitProfessorRequest = async (options: ProfessorRequestFormAPI) =
 }
 
 export const getProfessor = async (id: string, abortController: AbortController) => {
-    const request = await fetch(HOST + "/professor?email=" + id, {
+    const request = await fetch(HOST + "/professor?email=" + encodeURIComponent(id), {
         credentials: "include",
         signal: abortController.signal
     });

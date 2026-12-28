@@ -23,6 +23,7 @@ import ReviewForm from "../components/professor/review_form.tsx";
 import MemorialForm from "../components/professor/memorial_form.tsx";
 import {isMemorial} from "../lib/memorial_professors.ts";
 import ReviewSection from "../components/professor/review_section.tsx";
+import LoadError from "../components/load_error.tsx";
 
 // The least height a review takes up, with the gap below it.
 const REVIEW_HEIGHT = 165;
@@ -64,8 +65,9 @@ export default function Professor() {
     const latestReq = useRef<symbol | null>(null);
     const isFirstPage = useRef(true);
     const lastScrolledReviewTarget = useRef("");
-    // The route email the API confirmed does not exist (404), so the page can be kept out of search results.
-    const [missingEmail, setMissingEmail] = useState<string | null>(null);
+    // The route email that couldn't be loaded, to tell it apart from a professor who doesn't exist. Both are null in the store.
+    const [failedEmail, setFailedEmail] = useState<string | null>(null);
+    const [requestVersion, setRequestVersion] = useState(0);
 
     const professor = professorState.professor as ProfessorAPI | undefined | null;
     const focusedReviewId = reviewIdFromHash(location.hash);
@@ -78,6 +80,8 @@ export default function Professor() {
             dispatch(setProfessor(null));
             return;
         }
+
+        setFailedEmail(null);
 
         const ac = new AbortController();
         // After a refresh, the chosen order and filter still apply to this professor.
@@ -92,12 +96,11 @@ export default function Professor() {
                 const data = await getProfessor(email.toLowerCase(), ac);
                 if (ac.signal.aborted || latestReq.current !== reqToken) return;
                 isFirstPage.current = false;
-                setMissingEmail(data === null ? email : null);
                 dispatch(setProfessor(data));
             } catch (err) {
                 if ((err instanceof Error && err.name === "AbortError") || ac.signal.aborted || latestReq.current !== reqToken) return;
                 isFirstPage.current = false;
-                setMissingEmail(null);
+                if (!previous) setFailedEmail(email);
                 // Without a connection, a refresh shows the reviews that were already here.
                 dispatch(setProfessor(previous));
             }
@@ -106,7 +109,7 @@ export default function Professor() {
         return () => {
             ac.abort();
         }
-    }, [dispatch, email]);
+    }, [dispatch, email, requestVersion]);
 
 
     useEffect(() => {
@@ -167,6 +170,22 @@ export default function Professor() {
 
     const isStale = email && professor && professor.email.toLowerCase() !== email.toLowerCase();
 
+    if (failedEmail !== null && failedEmail === email) {
+        return (
+            <div className={styles.profPage}>
+                <PageMetadata
+                    title="Professor Reviews & Ratings · SpaceRead"
+                    description="Read student reviews and ratings for professors at UAE universities on SpaceRead."
+                    noIndex={memorial}
+                />
+                <BackArrow text={"Professor"} />
+                <div className={styles.loadError}>
+                    <LoadError title="We couldn't load this professor" onRetry={() => setRequestVersion(version => version + 1)}/>
+                </div>
+            </div>
+        );
+    }
+
     if (professor === undefined || isStale) {
         // The loaded page below starts with the same elements under the same key, so the heading stays put
         // when the data arrives. Replacing it would cut its glide short.
@@ -213,7 +232,7 @@ export default function Professor() {
                 <PageMetadata
                     title="Professor Unavailable · SpaceRead"
                     description="This professor profile is unavailable. Search the professor directory to find reviews and ratings on SpaceRead."
-                    noIndex={memorial || (missingEmail !== null && missingEmail === email)}
+                    noIndex
                 />
                 <BackArrow text={"Professor"} />
                 <div className={styles.professorNotFound}>

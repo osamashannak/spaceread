@@ -94,11 +94,13 @@ function PageInfo() {
     const course = section === "course" && id ? decodeURIComponent(id).toUpperCase() : "";
     // Whoever searches for courses is after files, so those come first there.
     const onCourseSearch = section === "course" && !course;
-    const page = onProfessor || course ? pathname.toLowerCase() : chosen;
-    const isLoaded = loaded.has(page);
     // Right after going from one professor to another, it's still the one before.
     const isThisProfessor = lastProfessor?.email.toLowerCase() === decodeURIComponent(id ?? "").toLowerCase();
     const professor = lastProfessor && !isThisProfessor ? undefined : lastProfessor;
+    // A professor who couldn't be loaded can still arrive after trying again, and has their own lists then.
+    const page = onProfessor && professor === null ? `${pathname.toLowerCase()} unavailable`
+        : onProfessor || course ? pathname.toLowerCase() : chosen;
+    const isLoaded = loaded.has(page);
     // Until the professor is known, neither are their courses.
     const isWaiting = onProfessor && professor === undefined;
 

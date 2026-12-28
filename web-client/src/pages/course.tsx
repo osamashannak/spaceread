@@ -15,6 +15,7 @@ import FileSkeleton from "../components/skeletons/file.tsx";
 import TextSkeleton from "../components/skeletons/text.tsx";
 import FileUpload from "../components/course/file_upload.tsx";
 import File from "../components/course/file.tsx";
+import LoadError from "../components/load_error.tsx";
 
 
 // The least height a row of files takes up.
@@ -30,11 +31,14 @@ export default function Course() {
     const [result, setResult] = useState<{
         tag: string | undefined;
         course: CourseAPI | undefined | null;
+        failed?: boolean;
     }>();
+    const [requestVersion, setRequestVersion] = useState(0);
     const {tag} = useParams();
     const heading = headingFromState(useLocation().state);
     const rowsToKeepPlace = useRowsToKeepPlace(FILE_HEIGHT);
     const course = result && result.tag === tag ? result.course : undefined;
+    const failed = result?.tag === tag && result?.failed;
 
     useEffect(() => savePart("course", () => course === undefined ? savedPart("course") : course), [course]);
 
@@ -50,14 +54,30 @@ export default function Course() {
         getCourse(tag.toLowerCase()).then((course) => {
             if (active) {
                 // Without a connection, a refresh shows the files that were already here.
-                setResult({tag, course: course === undefined ? savedCourse(tag) : course});
+                const shown = course === undefined ? savedCourse(tag) : course;
+                setResult({tag, course: shown, failed: shown === undefined});
             }
         });
 
         return () => {
             active = false;
         };
-    }, [tag]);
+    }, [tag, requestVersion]);
+
+    if (failed) {
+        return (
+            <div className={styles.coursePage}>
+                <PageMetadata
+                    title="UAEU Course Materials · SpaceRead"
+                    description="Find notes, slides, videos, and files for courses at United Arab Emirates University (UAEU)."
+                />
+                <BackArrow text={"Course"}/>
+                <div className={styles.loadError}>
+                    <LoadError title="We couldn't load this course" onRetry={() => setRequestVersion(version => version + 1)}/>
+                </div>
+            </div>
+        )
+    }
 
     if (course === undefined) {
         const name = heading ?? (tag ? savedCourse(tag)?.name : undefined);

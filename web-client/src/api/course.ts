@@ -56,16 +56,19 @@ export const getCoursesList = async (): Promise<CourseItem[] | undefined> => {
     }
 }
 
+/** Returns null when there is no such course, and undefined when it couldn't be loaded. */
 export const getCourse = async (id: string) => {
     let response;
 
     try {
-        const request = await fetch(HOST + "/course?tag=" + id, {
+        const request = await fetch(HOST + "/course?tag=" + encodeURIComponent(id), {
             cache: "no-cache"
         });
-        // A 404 body is an error object, not a course; treat any failed response as not found.
-        if (!request.ok) {
+        if (request.status === 404) {
             return null;
+        }
+        if (!request.ok) {
+            return undefined;
         }
         response = await request.json();
     } catch {
