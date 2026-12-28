@@ -28,7 +28,7 @@ const (
 	SeveritySuspicious = "suspicious"
 	SeverityMalicious  = "malicious"
 
-	// Older files can be up to 101 MB, new ones 30 MB.
+	// New files can be up to 100 MB, and a few older ones 101 MB.
 	maxFileSize = 110 << 20
 
 	// One or two engines out of about 70 are often wrong. They still block

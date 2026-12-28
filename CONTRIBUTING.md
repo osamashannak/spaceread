@@ -26,6 +26,7 @@ This starts both sites, the APIs and a database with sample data. The first time
 | Public site | http://localhost:5173 |
 | Admin site | http://localhost:5174 |
 | Course, professor, account and admin APIs | Ports 8081, 8082, 8083 and 8084 |
+| Uploaded files | Port 10000 |
 
 You can sign in with these sample accounts:
 
@@ -38,7 +39,9 @@ To see some sample data, search for the professor Maya Hassan or the course COMP
 
 Changes to either site show up as you save. After changing Go code, stop it with Ctrl+C and start it again. `docker compose down` removes everything except the data, and `docker compose down -v` deletes the data too. If you have `make`, `make help` lists shorter commands.
 
-Uploading and opening files, translating reviews and sending email don't work locally, because they need real accounts with other companies. The planner has no classes in it either.
+Files that you upload stay on your computer, in a stand-in for Azure. They keep waiting for review, because the virus scan doesn't run locally, but moderators can open them. The files in the sample data are only names, so they can't be opened.
+
+Translating reviews and sending email don't work locally, because they need real accounts with other companies. The planner has no classes in it either.
 
 If any of this doesn't work for you, please open an issue.
 

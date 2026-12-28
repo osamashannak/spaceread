@@ -62,7 +62,7 @@ func TestUploadSizeLimit(t *testing.T) {
 			}
 		})
 	}
-	if maxCourseUploadSize >= cloudRun {
-		t.Errorf("requests of %d bytes don't get past Cloud Run", maxCourseUploadSize)
+	if maxFormSize >= cloudRun {
+		t.Errorf("requests of %d bytes don't get past Cloud Run", maxFormSize)
 	}
 }

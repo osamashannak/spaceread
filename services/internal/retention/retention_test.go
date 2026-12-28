@@ -240,3 +240,28 @@ func TestVisitUses(t *testing.T) {
 		t.Errorf("tables with a session_id:\n got %s\nwant %s", got, want)
 	}
 }
+
+func TestEraseUnfinishedUploads(t *testing.T) {
+	db, ctx := connect(t), context.Background()
+	exec := execer(t, db)
+	cleanUp := func() { exec(`DELETE FROM course.pending_upload WHERE course_tag = 'ERASETEST'`) }
+	cleanUp()
+	defer cleanUp()
+	exec(`
+		INSERT INTO course.pending_upload (id, session_id, course_tag, name, created_at) VALUES
+			(960101, 1, 'ERASETEST', 'old.pdf',    now() - interval '25 hours'),
+			(960102, 1, 'ERASETEST', 'recent.pdf', now() - interval '23 hours'),
+			(960103, 1, 'ERASETEST', 'broken.pdf', now() - interval '25 hours')`)
+
+	files := &storage{broken: "960103"}
+	if err := eraseUnfinishedUploads(ctx, db, files); err == nil || !strings.Contains(err.Error(), "960103") {
+		t.Errorf("got error %v, want one about the file that couldn't be deleted", err)
+	}
+	if want := []string{"960101"}; !slices.Equal(files.deleted, want) {
+		t.Errorf("deleted files %v, want %v", files.deleted, want)
+	}
+	// The one that couldn't be deleted is tried again in the next run.
+	if got := text(t, db, `SELECT name FROM course.pending_upload WHERE course_tag = 'ERASETEST' ORDER BY id`); got != "recent.pdf, broken.pdf" {
+		t.Errorf("left %s", got)
+	}
+}

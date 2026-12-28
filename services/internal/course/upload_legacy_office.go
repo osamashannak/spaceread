@@ -1,8 +1,10 @@
 package course
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"strings"
 	"unicode/utf16"
 )
@@ -48,9 +50,9 @@ type cfbEntry struct {
 	kind byte
 }
 
-func validateLegacyOffice(contents []byte, mainStream string) error {
+func validateLegacyOffice(contents io.ReaderAt, size int64, mainStream string) error {
 	invalid := fmt.Errorf("file is not a valid Office document of the selected type")
-	entries, err := readCFBDirectory(contents)
+	entries, err := readCFBDirectory(contents, size)
 	if err != nil {
 		return invalid
 	}
@@ -72,7 +74,7 @@ func validateLegacyOffice(contents []byte, mainStream string) error {
 // CheckCompoundFile rejects OLE objects that contain macros, packaged files or
 // encryption, and data that isn't a readable compound file.
 func CheckCompoundFile(contents []byte) error {
-	entries, err := readCFBDirectory(contents)
+	entries, err := readCFBDirectory(bytes.NewReader(contents), int64(len(contents)))
 	if err != nil {
 		return fmt.Errorf("unreadable OLE object")
 	}
@@ -84,8 +86,12 @@ func CheckCompoundFile(contents []byte) error {
 	return nil
 }
 
-func readCFBDirectory(data []byte) ([]cfbEntry, error) {
-	if len(data) < 512 || string(data[:8]) != string(cfbMagic) {
+func readCFBDirectory(contents io.ReaderAt, size int64) ([]cfbEntry, error) {
+	data := make([]byte, 512)
+	if size < 512 {
+		return nil, fmt.Errorf("not a compound file")
+	}
+	if _, err := contents.ReadAt(data, 0); err != nil || string(data[:8]) != string(cfbMagic) {
 		return nil, fmt.Errorf("not a compound file")
 	}
 	u16 := func(b []byte, off int) uint16 { return binary.LittleEndian.Uint16(b[off:]) }
@@ -96,23 +102,26 @@ func readCFBDirectory(data []byte) ([]cfbEntry, error) {
 		return nil, fmt.Errorf("unsupported compound file header")
 	}
 	sectorSize := 1 << shift
-	sectorCount := uint32((len(data) + sectorSize - 1) / sectorSize) // upper bound, incl. header
+	sectorCount := uint32((size + int64(sectorSize) - 1) / int64(sectorSize)) // upper bound, incl. header
 
 	// Sectors may be short at the end of the file; missing bytes read as zero.
+	offset := func(n uint32) (int64, error) {
+		start := (int64(n) + 1) * int64(sectorSize)
+		if n >= sectorCount || start >= size {
+			return 0, fmt.Errorf("sector out of range")
+		}
+		return start, nil
+	}
 	sector := func(n uint32) ([]byte, error) {
-		if n >= sectorCount {
-			return nil, fmt.Errorf("sector out of range")
-		}
-		start := (int(n) + 1) * sectorSize
-		if start >= len(data) {
-			return nil, fmt.Errorf("sector out of range")
-		}
-		end := start + sectorSize
-		if end <= len(data) {
-			return data[start:end], nil
+		start, err := offset(n)
+		if err != nil {
+			return nil, err
 		}
 		buf := make([]byte, sectorSize)
-		copy(buf, data[start:])
+		available := buf[:min(int64(sectorSize), size-start)]
+		if n, err := contents.ReadAt(available, start); n < len(available) {
+			return nil, err
+		}
 		return buf, nil
 	}
 
@@ -144,22 +153,29 @@ func readCFBDirectory(data []byte) ([]cfbEntry, error) {
 		next = u32(buf, perSector*4)
 	}
 
-	fat := make([]uint32, 0, int(numFAT)*sectorSize/4)
 	for _, n := range fatSectors {
-		buf, err := sector(n)
-		if err != nil {
+		if _, err := offset(n); err != nil {
 			return nil, err
 		}
-		for i := 0; i < sectorSize; i += 4 {
-			fat = append(fat, u32(buf, i))
+	}
+	// Only the entries of the directory are looked up, because the FAT grows with the file.
+	nextSector := func(n uint32) (uint32, error) {
+		perSector := uint32(sectorSize / 4)
+		if n/perSector >= uint32(len(fatSectors)) {
+			return 0, fmt.Errorf("sector is not in the FAT")
 		}
+		buf, err := sector(fatSectors[n/perSector])
+		if err != nil {
+			return 0, err
+		}
+		return u32(buf, int(n%perSector)*4), nil
 	}
 
 	// Walk the directory chain, guarding against loops.
 	var entries []cfbEntry
 	seen = map[uint32]bool{}
 	for n := u32(data, 0x30); n != cfbEndOfChain; {
-		if n > cfbMaxRegSect || int(n) >= len(fat) || seen[n] {
+		if n > cfbMaxRegSect || seen[n] {
 			return nil, fmt.Errorf("invalid directory chain")
 		}
 		seen[n] = true
@@ -189,7 +205,9 @@ func readCFBDirectory(data []byte) ([]cfbEntry, error) {
 				return nil, fmt.Errorf("too many directory entries")
 			}
 		}
-		n = fat[n]
+		if n, err = nextSector(n); err != nil {
+			return nil, err
+		}
 	}
 	if len(entries) == 0 {
 		return nil, fmt.Errorf("empty directory")

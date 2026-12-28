@@ -21,6 +21,9 @@ x-api-environment: &api-environment
   PASSWORD_PEPPER: ${PASSWORD_PEPPER:-local-dev-password-pepper}
   AZURE_STORAGE_ACCOUNT: ${AZURE_STORAGE_ACCOUNT:-devstoreaccount1}
   AZURE_STORAGE_ACCESS_KEY: ${AZURE_STORAGE_ACCESS_KEY:-Eby8vdM02xNOcqFeqCnf2eL9Hobn2YHLFyX5wJ1EMkGZxHDHvpT8k4NfSW6/0KxX6DfT3VU+1yY2cN6r7kYJ2w==}
+  # The stand-in for Azure has one address for the services, and one for the links that browsers open.
+  AZURE_STORAGE_URL: ${AZURE_STORAGE_URL-http://storage:10000/${AZURE_STORAGE_ACCOUNT:-devstoreaccount1}}
+  AZURE_STORAGE_PUBLIC_URL: ${AZURE_STORAGE_PUBLIC_URL-http://localhost:${STORAGE_PORT:-10000}/${AZURE_STORAGE_ACCOUNT:-devstoreaccount1}}
   MATERIALS_CONTAINER: ${MATERIALS_CONTAINER:-materials}
   ATTACHMENTS_CONTAINER: ${ATTACHMENTS_CONTAINER:-attachments}
   LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
@@ -42,6 +45,17 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Keeps uploaded files, like Azure does for the live site.
+  storage:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck --disableTelemetry
+    environment:
+      AZURITE_ACCOUNTS: ${AZURE_STORAGE_ACCOUNT:-devstoreaccount1}:${AZURE_STORAGE_ACCESS_KEY:-Eby8vdM02xNOcqFeqCnf2eL9Hobn2YHLFyX5wJ1EMkGZxHDHvpT8k4NfSW6/0KxX6DfT3VU+1yY2cN6r7kYJ2w==}
+    ports:
+      - "${STORAGE_PORT:-10000}:10000"
+    volumes:
+      - storage-data:/data
 
   migrate:
     build:
@@ -73,6 +87,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      storage:
+        condition: service_started
     restart: "no"
 
   schedulesync:
@@ -99,11 +115,14 @@ services:
         SERVICE: course
     environment:
       <<: *api-environment
+      UPLOAD_ORIGINS: ${UPLOAD_ORIGINS:-http://localhost:${WEB_PORT:-5173},http://127.0.0.1:${WEB_PORT:-5173}}
     ports:
       - "${COURSE_PORT:-8081}:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
+      storage:
+        condition: service_started
 
   professor:
     build:
@@ -213,5 +232,6 @@ services:
 
 volumes:
   postgres-data:
+  storage-data:
   web-node-modules:
   admin-node-modules:

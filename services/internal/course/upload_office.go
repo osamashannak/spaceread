@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"path"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 const (
 	maxOfficeEntries       = 10000
+	maxOfficeListBytes     = 8 << 20
 	maxOfficeExpandedBytes = 512 << 20
 	maxOfficeMetadataBytes = 4 << 20
 	maxOfficeMainBytes     = 64 << 20
@@ -46,15 +48,19 @@ var officeMaterialFormats = map[string]officeMaterialFormat{
 // Validate the OPC container, its main-part relationship/content type, and the
 // main XML document. This is bounded format validation, not malware detection
 // or complete OOXML schema validation. No archive members are extracted.
-func validateOfficeMaterial(contents []byte, format officeMaterialFormat) error {
+func validateOfficeMaterial(contents io.ReaderAt, size int64, format officeMaterialFormat) error {
 	invalid := func() error { return fmt.Errorf("file is not a valid Office document of the selected type") }
-	if !bytes.HasPrefix(contents, []byte("PK\x03\x04")) {
+	signature := make([]byte, 4)
+	if _, err := contents.ReadAt(signature, 0); err != nil || string(signature) != "PK\x03\x04" {
 		return invalid()
 	}
-	archive, err := zip.NewReader(bytes.NewReader(contents), int64(len(contents)))
+	// The list of entries is read into memory before its length can be checked.
+	list := &limitedReaderAt{contents: contents, remaining: maxOfficeListBytes}
+	archive, err := zip.NewReader(list, size)
 	if err != nil || len(archive.File) > maxOfficeEntries {
 		return invalid()
 	}
+	list.remaining = math.MaxInt64
 	parts := make(map[string]*zip.File, len(archive.File))
 	var expanded uint64
 	for _, part := range archive.File {
@@ -154,6 +160,19 @@ func validateOfficeMaterial(contents []byte, format officeMaterialFormat) error 
 		return invalid()
 	}
 	return nil
+}
+
+// limitedReaderAt fails once more than the remaining bytes have been asked for.
+type limitedReaderAt struct {
+	contents  io.ReaderAt
+	remaining int64
+}
+
+func (r *limitedReaderAt) ReadAt(p []byte, offset int64) (int, error) {
+	if r.remaining -= int64(len(p)); r.remaining < 0 {
+		return 0, fmt.Errorf("read limit exceeded")
+	}
+	return r.contents.ReadAt(p, offset)
 }
 
 func officePartName(target string) (string, error) {

@@ -38,6 +38,24 @@ type File struct {
 	CreatedAt     string `json:"created_at"`
 }
 
+type StartUploadRequest struct {
+	Tag string `json:"course_tag"`
+	// FileName is the file's own name. Its extension says what the file has to be.
+	FileName string `json:"file_name"`
+	Title    string `json:"title"`
+	Size     int64  `json:"size"`
+}
+
+type StartUploadResponse struct {
+	ID string `json:"id"`
+	// URL is where the browser sends the file, with PUT.
+	URL string `json:"url"`
+}
+
+type FinishUploadRequest struct {
+	ID string `json:"id"`
+}
+
 // Upload is a file as its uploader sees it.
 type Upload struct {
 	ID            int64     `json:"id,string"`

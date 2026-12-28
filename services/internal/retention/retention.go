@@ -23,6 +23,7 @@ type Storage interface {
 func Run(ctx context.Context, db *database.DB, files, previews Storage) error {
 	return errors.Join(
 		eraseRejectedFiles(ctx, db, files, previews),
+		eraseUnfinishedUploads(ctx, db, files),
 		eraseSignIns(ctx, db),
 		eraseVisits(ctx, db),
 	)
@@ -120,6 +121,42 @@ func eraseRejectedFile(ctx context.Context, db *database.DB, files, previews Sto
 	return done && err == nil, err
 }
 
+// eraseUnfinishedUploads deletes files that browsers sent to storage, but that never became a course file,
+// because the server refused them or the visitor left. Upload links stop working long before that.
+func eraseUnfinishedUploads(ctx context.Context, db *database.DB, files Storage) error {
+	rows, err := db.Pool.Query(ctx, `
+		SELECT id FROM course.pending_upload WHERE created_at < now() - interval '1 day' ORDER BY id`)
+	if err != nil {
+		return fmt.Errorf("list unfinished uploads: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return fmt.Errorf("list unfinished uploads: %w", err)
+	}
+
+	erased := 0
+	var failures error
+	for _, id := range ids {
+		err := pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
+			// The upload may have been finished just now, and then its file has to stay.
+			tag, err := tx.Exec(ctx, `DELETE FROM course.pending_upload WHERE id = $1`, id)
+			if err != nil || tag.RowsAffected() == 0 {
+				return err
+			}
+			if err := files.DeleteObject(ctx, fmt.Sprint(id)); err != nil {
+				return err
+			}
+			erased++
+			return nil
+		})
+		if err != nil {
+			failures = errors.Join(failures, fmt.Errorf("erase unfinished upload %d: %w", id, err))
+		}
+	}
+	logging.FromContext(ctx).Infow("erased unfinished uploads", "due", len(ids), "erased", erased)
+	return failures
+}
+
 // eraseSignIns deletes sign-ins that ended over 12 months ago, by signing out or by expiring.
 func eraseSignIns(ctx context.Context, db *database.DB) error {
 	tag, err := db.Pool.Exec(ctx, `
@@ -138,6 +175,7 @@ var visitUses = []string{
 	"account.notification",
 	"course.file",
 	"course.file_report",
+	"course.pending_upload",
 	"professor.professor_request",
 	"professor.reply_like",
 	"professor.reply_name",

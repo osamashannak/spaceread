@@ -1,7 +1,9 @@
 package course
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,9 @@ import (
 
 	"github.com/osamashannak/uaeu-space/services/pkg/utils"
 )
+
+// http.DetectContentType never looks at more than this.
+const sniffedBytes = 512
 
 var allowedCourseMaterialTypes = map[string]struct {
 	contentTypes map[string]struct{}
@@ -80,51 +85,47 @@ var allowedCourseMaterialTypes = map[string]struct {
 	},
 }
 
-func validateCourseMaterial(fileName string, contents []byte) (string, error) {
-	if len(contents) == 0 {
-		return "", fmt.Errorf("file must not be empty")
-	}
-
-	ext, err := courseMaterialExtension(fileName)
-	if err != nil {
-		return "", err
-	}
-	return validateMaterialContents(ext, contents)
-}
-
 // ValidateStoredMaterial applies the current upload rules to a file that is
 // already stored, which may predate them.
 func ValidateStoredMaterial(fileName string, contents []byte) error {
-	if len(contents) == 0 {
-		return fmt.Errorf("file must not be empty")
-	}
-	_, err := validateMaterialContents(strings.ToLower(filepath.Ext(fileName)), contents)
+	_, err := validateMaterialContents(fileName, bytes.NewReader(contents), int64(len(contents)))
 	return err
 }
 
-func validateMaterialContents(ext string, contents []byte) (string, error) {
+// validateMaterialContents returns the content type of a file. It only reads the
+// parts that show the format, because the file can be large and still in storage.
+func validateMaterialContents(fileName string, contents io.ReaderAt, size int64) (string, error) {
+	if size == 0 {
+		return "", fmt.Errorf("file must not be empty")
+	}
+	ext := strings.ToLower(filepath.Ext(fileName))
 	allowed, ok := allowedCourseMaterialTypes[ext]
 	if !ok {
 		return "", fmt.Errorf("file type is not allowed")
 	}
 	if format, ok := officeMaterialFormats[ext]; ok {
-		if err := validateOfficeMaterial(contents, format); err != nil {
+		if err := validateOfficeMaterial(contents, size, format); err != nil {
 			return "", err
 		}
 		return allowed.canonical, nil
 	}
 	if mainStream, ok := legacyOfficeFormats[ext]; ok {
-		if err := validateLegacyOffice(contents, mainStream); err != nil {
+		if err := validateLegacyOffice(contents, size, mainStream); err != nil {
 			return "", err
 		}
 		return allowed.canonical, nil
 	}
+
+	start := make([]byte, min(size, sniffedBytes))
+	if _, err := io.ReadFull(io.NewSectionReader(contents, 0, size), start); err != nil {
+		return "", fmt.Errorf("file could not be read")
+	}
 	// Go's sniffer only recognises MP3s that start with an ID3 tag.
-	if ext == ".mp3" && isMP3FrameHeader(contents) {
+	if ext == ".mp3" && isMP3FrameHeader(start) {
 		return allowed.canonical, nil
 	}
 
-	detected := http.DetectContentType(contents)
+	detected := http.DetectContentType(start)
 	if _, ok := allowed.contentTypes[detected]; !ok {
 		return "", fmt.Errorf("file contents do not match the file extension")
 	}
@@ -132,7 +133,7 @@ func validateMaterialContents(ext string, contents []byte) (string, error) {
 	return allowed.canonical, nil
 }
 
-// The multipart filename determines the format, never the editable display name.
+// The name of the uploaded file determines the format, never the editable display name.
 // Both are untrusted: filename validation still has to be followed by content validation.
 func courseMaterialExtension(fileName string) (string, error) {
 	if fileName == "" || strings.ContainsAny(fileName, `/\\:`) ||

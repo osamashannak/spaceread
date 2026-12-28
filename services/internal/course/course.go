@@ -1,6 +1,7 @@
 package course
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
@@ -16,10 +17,11 @@ import (
 	"time"
 )
 
-// Cloud Run refuses requests over 32 MiB, so the file and the rest of the form have to stay below that.
+// Pages that are still open send the whole file here instead of using StartUpload. Cloud Run refuses requests
+// over 32 MiB, so the file and the rest of the form have to stay below that.
 const (
-	maxCourseFileSize   = 30 << 20
-	maxCourseUploadSize = 31 << 20
+	maxFormFileSize = 30 << 20
+	maxFormSize     = 31 << 20
 )
 
 const courseDownloadSASDuration = 15 * time.Minute
@@ -133,12 +135,12 @@ func (s *Server) UploadCourseFile() http.Handler {
 			return
 		}
 
-		r.Body = http.MaxBytesReader(w, r.Body, maxCourseUploadSize)
-		err := r.ParseMultipartForm(maxCourseUploadSize)
+		r.Body = http.MaxBytesReader(w, r.Body, maxFormSize)
+		err := r.ParseMultipartForm(maxFormSize)
 		if err != nil {
 			var maxBytesErr *http.MaxBytesError
 			if errors.As(err, &maxBytesErr) {
-				writeCourseFileTooLarge(w)
+				writeCourseFileTooLarge(w, maxFormFileSize)
 				return
 			}
 
@@ -159,8 +161,8 @@ func (s *Server) UploadCourseFile() http.Handler {
 		}
 		defer file.Close()
 
-		if fileHeader.Size > maxCourseFileSize {
-			writeCourseFileTooLarge(w)
+		if fileHeader.Size > maxFormFileSize {
+			writeCourseFileTooLarge(w, maxFormFileSize)
 			return
 		}
 
@@ -174,7 +176,14 @@ func (s *Server) UploadCourseFile() http.Handler {
 		}
 
 		tag := r.FormValue("course_tag")
-		contentType, err := validateCourseMaterial(fileHeader.Filename, contents)
+		if _, err := courseMaterialExtension(fileHeader.Filename); err != nil {
+			jsonutil.MarshalResponse(w, http.StatusBadRequest, v1.ErrorResponse{
+				Message: err.Error(),
+				Error:   http.StatusBadRequest,
+			})
+			return
+		}
+		contentType, err := validateMaterialContents(fileHeader.Filename, bytes.NewReader(contents), int64(len(contents)))
 		if err != nil {
 			logger.Debugf("invalid course material upload: %v", err)
 			jsonutil.MarshalResponse(w, http.StatusBadRequest, v1.ErrorResponse{
@@ -272,9 +281,9 @@ func (s *Server) UploadCourseFile() http.Handler {
 	})
 }
 
-func writeCourseFileTooLarge(w http.ResponseWriter) {
+func writeCourseFileTooLarge(w http.ResponseWriter, limit int64) {
 	jsonutil.MarshalResponse(w, http.StatusRequestEntityTooLarge, v1.ErrorResponse{
-		Message: fmt.Sprintf("file size cannot exceed %d MB", maxCourseFileSize>>20),
+		Message: fmt.Sprintf("file size cannot exceed %d MB", limit>>20),
 		Error:   http.StatusRequestEntityTooLarge,
 	})
 }

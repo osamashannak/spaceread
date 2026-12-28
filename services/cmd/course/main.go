@@ -109,6 +109,15 @@ func realMain(ctx context.Context) error {
 		return fmt.Errorf("blobstorage.New: %w", err)
 	}
 
+	// Uploads need this setting only once, so nothing waits for it.
+	go func() {
+		settingsCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := blobStorage.AllowUploadsFrom(settingsCtx, cfg.UploadOrigins); err != nil {
+			logger.Errorw("failed to let browsers send files to storage", "error", err)
+		}
+	}()
+
 	logger.Info("setting up course server")
 
 	gatewayClient := gateway.New(authSessionStore, sfGenerator, cfg.Gateway, authSessionStore)

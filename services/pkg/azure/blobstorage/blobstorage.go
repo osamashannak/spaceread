@@ -28,6 +28,8 @@ type BlobStorage struct {
 	accountClient *azblob.Client
 	credential    *azblob.SharedKeyCredential
 	containerName string
+	// publicURL starts the links that browsers get.
+	publicURL string
 }
 
 func newAccessTokenCredential(accountName string, accountKey string) (*azblob.SharedKeyCredential, error) {
@@ -44,7 +46,14 @@ func New(containerName string) (*BlobStorage, error) {
 		return nil, fmt.Errorf("missing AZURE_STORAGE_ACCOUNT")
 	}
 
-	primaryURL := fmt.Sprintf("https://%s.blob.core.windows.net", accountName)
+	primaryURL := os.Getenv("AZURE_STORAGE_URL")
+	if primaryURL == "" {
+		primaryURL = fmt.Sprintf("https://%s.blob.core.windows.net", accountName)
+	}
+	publicURL := os.Getenv("AZURE_STORAGE_PUBLIC_URL")
+	if publicURL == "" {
+		publicURL = primaryURL
+	}
 
 	accountKey := os.Getenv("AZURE_STORAGE_ACCESS_KEY")
 
@@ -63,6 +72,7 @@ func New(containerName string) (*BlobStorage, error) {
 		accountClient: client,
 		credential:    credential,
 		containerName: containerName,
+		publicURL:     strings.TrimRight(publicURL, "/"),
 	}, nil
 }
 
@@ -184,11 +194,9 @@ func (s *BlobStorage) generateSASToken(blobName string, ipAddress net.IP, expire
 	}
 
 	sasValues := sas.BlobSignatureValues{
-		ContainerName:      s.containerName,
 		BlobName:           blobName,
 		Permissions:        permissions.String(),
 		ExpiryTime:         expiresOn,
-		Protocol:           sas.ProtocolHTTPS,
 		ContentType:        contentType,
 		ContentDisposition: disposition,
 		CacheControl:       cacheControl,
@@ -201,7 +209,17 @@ func (s *BlobStorage) generateSASToken(blobName string, ipAddress net.IP, expire
 		}
 	}
 
-	queryParams, err := sasValues.SignWithSharedKey(s.credential)
+	return s.sign(sasValues)
+}
+
+func (s *BlobStorage) sign(values sas.BlobSignatureValues) (string, error) {
+	values.ContainerName = s.containerName
+	values.Protocol = sas.ProtocolHTTPS
+	if strings.HasPrefix(s.publicURL, "http://") {
+		values.Protocol = sas.ProtocolHTTPSandHTTP
+	}
+
+	queryParams, err := values.SignWithSharedKey(s.credential)
 
 	if err != nil {
 		return "", err
@@ -211,5 +229,5 @@ func (s *BlobStorage) generateSASToken(blobName string, ipAddress net.IP, expire
 }
 
 func (s *BlobStorage) FormatSASURL(blobName, queryParams string) string {
-	return utils.FormatBlobURL(s.accountClient.URL(), s.containerName, blobName, queryParams)
+	return utils.FormatBlobURL(s.publicURL, s.containerName, blobName, queryParams)
 }

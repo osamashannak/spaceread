@@ -14,6 +14,8 @@ type Config struct {
 	Database database.Config
 	Azure    blobstorage.Config
 	Gateway  gateway.Config
+	// UploadOrigins are the sites that may send files straight to storage.
+	UploadOrigins []string `env:"UPLOAD_ORIGINS, default=https://spaceread.net"`
 	// ScheduleSyncJob is the Cloud Run job that copies the class schedule, such as
 	// "projects/p/locations/l/jobs/j". Without it, only the job's own timer runs it.
 	ScheduleSyncJob string `env:"SCHEDULE_SYNC_JOB"`

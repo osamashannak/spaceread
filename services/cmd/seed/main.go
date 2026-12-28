@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/joho/godotenv"
 	"github.com/osamashannak/uaeu-space/services/pkg/authutil"
+	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/sethvargo/go-envconfig"
 )
@@ -34,6 +35,7 @@ const (
 
 type config struct {
 	Database       database.Config
+	Azure          blobstorage.Config
 	SeedsPath      string `env:"SEEDS_PATH, default=devdata/seeds"`
 	SeedEnv        string `env:"SEED_ENV, default=development"`
 	AllowDevSeed   bool   `env:"ALLOW_DEV_SEED, default=false"`
@@ -100,6 +102,10 @@ func realMain(ctx context.Context, args []string) error {
 		return err
 	}
 
+	if err := createStorage(ctx, cfg.Azure); err != nil {
+		return err
+	}
+
 	fmt.Println("dev seed complete")
 	fmt.Printf("dev admin: %s / %s\n", devAdminEmail, devAdminPassword)
 	fmt.Printf("dev user:  %s / %s\n", devUserEmail, devUserPassword)
@@ -147,6 +153,21 @@ func isLocalSeedHost(host string) bool {
 	default:
 		return false
 	}
+}
+
+// createStorage prepares the stand-in for Azure, where uploaded files go.
+func createStorage(ctx context.Context, cfg blobstorage.Config) error {
+	if !strings.HasPrefix(cfg.StorageURL, "http://") {
+		return nil
+	}
+	storage, err := blobstorage.New(cfg.MaterialsContainer)
+	if err != nil {
+		return fmt.Errorf("set up storage: %w", err)
+	}
+	if err := storage.CreateContainer(ctx); err != nil {
+		return fmt.Errorf("create storage container %s: %w", cfg.MaterialsContainer, err)
+	}
+	return nil
 }
 
 func ensureSeedHistory(ctx context.Context, db *database.DB) error {
