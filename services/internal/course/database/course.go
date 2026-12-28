@@ -149,10 +149,6 @@ func (db *CourseDB) GetCourseFileForPreview(ctx context.Context, id string) (*mo
 	return &file, nil
 }
 
-func (db *CourseDB) InsertCourseFile(ctx context.Context, file *model.CourseFile) error {
-	return pgx.BeginFunc(ctx, db.Db.Pool, func(tx pgx.Tx) error { return insertCourseFile(ctx, tx, file) })
-}
-
 func insertCourseFile(ctx context.Context, tx pgx.Tx, file *model.CourseFile) error {
 	_, err := tx.Exec(ctx, `INSERT INTO 
 	course.file (id, course_tag, name, type, size, blob_name, user_id, session_id, ip_address, user_agent, ip_checked)

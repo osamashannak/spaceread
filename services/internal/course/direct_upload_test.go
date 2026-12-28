@@ -19,11 +19,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
 	coursedb "github.com/osamashannak/uaeu-space/services/internal/course/database"
+	"github.com/osamashannak/uaeu-space/services/pkg/authsession"
 	"github.com/osamashannak/uaeu-space/services/pkg/azure/blobstorage"
 	"github.com/osamashannak/uaeu-space/services/pkg/database"
 	"github.com/osamashannak/uaeu-space/services/pkg/gateway"
 	"github.com/osamashannak/uaeu-space/services/pkg/snowflake"
 )
+
+type anySession struct{ authsession.SessionStore }
+
+func (anySession) CreateSession(context.Context, int64, string, string, string) error { return nil }
 
 // fakeStorage answers like Azure for the few requests that uploads need.
 type fakeStorage struct {

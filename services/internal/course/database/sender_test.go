@@ -39,6 +39,7 @@ func TestFilesAndReportsKeepTheirOwnAddress(t *testing.T) {
 	}
 	cleanUp := func() {
 		exec(`DELETE FROM moderation.action_log WHERE target_id = '981001'`)
+		exec(`DELETE FROM course.pending_upload WHERE course_tag = 'SENDTEST'`)
 		exec(`DELETE FROM course.file WHERE course_tag = 'SENDTEST'`)
 		exec(`DELETE FROM course.course WHERE tag = 'SENDTEST'`)
 		exec(`DELETE FROM account.session WHERE id BETWEEN 981000 AND 981099`)
@@ -52,7 +53,8 @@ func TestFilesAndReportsKeepTheirOwnAddress(t *testing.T) {
 	}
 
 	session := int64(981001)
-	if err := store.InsertCourseFile(ctx, &model.CourseFile{
+	exec(`INSERT INTO course.pending_upload (id, session_id, course_tag, name) VALUES (981001, 981001, 'SENDTEST', 's.pdf')`)
+	if err := store.FinishUpload(ctx, &model.CourseFile{
 		ID: "981001", BlobName: "s", Name: "s.pdf", Type: "application/pdf", Size: 1, CourseTag: "SENDTEST", SessionId: &session,
 		Sender: utils.Sender{IPAddress: "2001:db8::1", UserAgent: "Browser"},
 	}); err != nil {

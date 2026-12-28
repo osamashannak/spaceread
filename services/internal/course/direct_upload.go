@@ -3,6 +3,7 @@ package course
 import (
 	"context"
 	"errors"
+	"fmt"
 	"mime"
 	"net/http"
 	"strconv"
@@ -22,6 +23,8 @@ const (
 	// The browser has to start sending the file within this time.
 	uploadLinkDuration = 15 * time.Minute
 )
+
+var tooLarge = fmt.Sprintf("file size cannot exceed %d MB", maxCourseFileSize>>20)
 
 // StartUpload returns a link that the browser sends the file to. Files go straight to storage, because Cloud Run
 // refuses requests over 32 MiB. Nothing is published before FinishUpload has checked what arrived.
@@ -51,7 +54,7 @@ func (s *Server) StartUpload() http.Handler {
 			return
 		}
 		if request.Size > maxCourseFileSize {
-			writeCourseFileTooLarge(w, maxCourseFileSize)
+			writeUploadError(w, http.StatusRequestEntityTooLarge, tooLarge)
 			return
 		}
 
@@ -140,11 +143,7 @@ func (s *Server) FinishUpload() http.Handler {
 			if err := s.storage.DeleteObject(ctx, request.ID); err != nil {
 				logger.Errorf("failed to delete refused upload %d: %v", id, err)
 			}
-			if refused.tooLarge {
-				writeCourseFileTooLarge(w, maxCourseFileSize)
-				return
-			}
-			writeUploadError(w, http.StatusBadRequest, refused.reason)
+			writeUploadError(w, refused.status, refused.reason)
 		case errors.Is(err, blobstorage.ErrObjectNotFound):
 			writeUploadError(w, http.StatusUnprocessableEntity, "the file has not been uploaded")
 		case err != nil:
@@ -157,8 +156,8 @@ func (s *Server) FinishUpload() http.Handler {
 }
 
 type refusedUpload struct {
-	reason   string
-	tooLarge bool
+	status int
+	reason string
 }
 
 func (e *refusedUpload) Error() string {
@@ -170,13 +169,13 @@ func (s *Server) checkUpload(ctx context.Context, upload *database.PendingUpload
 	id := strconv.FormatInt(upload.ID, 10)
 	contents, err := s.storage.OpenUploaded(ctx, id)
 	if errors.Is(err, blobstorage.ErrObjectUnusable) {
-		return nil, &refusedUpload{reason: err.Error()}
+		return nil, &refusedUpload{http.StatusBadRequest, err.Error()}
 	}
 	if err != nil {
 		return nil, err
 	}
 	if contents.Size() > maxCourseFileSize {
-		return nil, &refusedUpload{reason: "file is too large", tooLarge: true}
+		return nil, &refusedUpload{http.StatusRequestEntityTooLarge, tooLarge}
 	}
 
 	contentType, err := validateMaterialContents(upload.Name, contents, contents.Size())
@@ -184,7 +183,7 @@ func (s *Server) checkUpload(ctx context.Context, upload *database.PendingUpload
 		return nil, contents.Err()
 	}
 	if err != nil {
-		return nil, &refusedUpload{reason: err.Error()}
+		return nil, &refusedUpload{http.StatusBadRequest, err.Error()}
 	}
 
 	// The browser chose the ones it was sent with.
