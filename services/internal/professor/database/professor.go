@@ -34,7 +34,7 @@ func (db *ProfessorDB) GetProfessors(ctx context.Context, university string) ([]
 		})
 	}
 
-	return professors, nil
+	return professors, rows.Err()
 }
 
 // GetProfessor counts a view and returns the professor in one trip, or nil if there is none.

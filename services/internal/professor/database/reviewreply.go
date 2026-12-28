@@ -93,11 +93,20 @@ func (db *ProfessorDB) UnlikeReply(ctx context.Context, replyId, sessionId int64
 	return err
 }
 
-func (db *ProfessorDB) InsertReplyName(ctx context.Context, reviewId, sessionId int64, userId *int64, name string) error {
-	_, err := db.Db.Pool.Exec(ctx,
-		`INSERT INTO professor.reply_name (review_id, session_id, user_id, name) VALUES ($1, $2, $3, $4)`,
+// SaveReplyName returns the visitor's name on this review, which is an older one if they already had it.
+// It returns an empty string when the name belongs to someone else.
+func (db *ProfessorDB) SaveReplyName(ctx context.Context, reviewId, sessionId int64, userId *int64, name string) (string, error) {
+	result, err := db.Db.Pool.Exec(ctx,
+		`INSERT INTO professor.reply_name (review_id, session_id, user_id, name) VALUES ($1, $2, $3, $4)
+		 ON CONFLICT DO NOTHING`,
 		reviewId, sessionId, userId, name)
-	return err
+	if err != nil {
+		return "", err
+	}
+	if result.RowsAffected() > 0 {
+		return name, nil
+	}
+	return db.GetReplySessionName(ctx, reviewId, sessionId)
 }
 
 func (db *ProfessorDB) GetRepliesIgnoreCurrent(ctx context.Context, reviewId, sessionId int64, userId *int64, current []int64) ([]v1.Reply, error) {
@@ -169,5 +178,5 @@ func (db *ProfessorDB) GetRepliesIgnoreCurrent(ctx context.Context, reviewId, se
 		replies = append(replies, reply)
 	}
 
-	return replies, nil
+	return replies, rows.Err()
 }

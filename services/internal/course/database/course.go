@@ -35,7 +35,7 @@ func (db *CourseDB) GetCourses(ctx context.Context) ([]v1.CourseInList, error) {
 		})
 	}
 
-	return courses, nil
+	return courses, rows.Err()
 }
 
 const viewCourse = `

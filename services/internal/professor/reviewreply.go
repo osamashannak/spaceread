@@ -622,6 +622,9 @@ func (s *Server) UnlikeReply() http.Handler {
 	})
 }
 
+// maxReplyNameAttempts is far more than it takes, as there are thousands of names.
+const maxReplyNameAttempts = 10
+
 func (s *Server) GetReplyName() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -665,24 +668,22 @@ func (s *Server) GetReplyName() http.Handler {
 
 		name, err := s.db.GetReplySessionName(ctx, reviewId, profile.SessionId)
 
-		if err == nil && name != "" {
-			jsonutil.MarshalResponse(w, http.StatusOK, v1.ReplyNameResponse{
-				Name: name,
-			})
+		// Someone else can already have the name on this review.
+		for attempt := 0; err == nil && name == "" && attempt < maxReplyNameAttempts; attempt++ {
+			name, err = s.db.SaveReplyName(ctx, reviewId, profile.SessionId, profile.UserId, utils.GenerateAuthorName())
+		}
+
+		if err != nil || name == "" {
+			logger.Errorf("failed to get a reply name for review %d: %v", reviewId, err)
+			errorResponse := v1.ErrorResponse{
+				Message: "an error occurred. please try again later.",
+				Error:   http.StatusInternalServerError,
+			}
+			jsonutil.MarshalResponse(w, http.StatusInternalServerError, errorResponse)
 			return
 		}
 
-		name = utils.GenerateAuthorName()
-
-		err = s.db.InsertReplyName(ctx, reviewId, profile.SessionId, profile.UserId, name)
-
-		for err != nil {
-			logger.Warnf("failed to insert reply name: %v, retrying...", err)
-			name = utils.GenerateAuthorName()
-			err = s.db.InsertReplyName(ctx, reviewId, profile.SessionId, profile.UserId, name)
-		}
-
-		logger.Debugf("generated name for review %d: %s", reviewId, name)
+		logger.Debugf("name for review %d: %s", reviewId, name)
 
 		jsonutil.MarshalResponse(w, http.StatusOK, v1.ReplyNameResponse{
 			Name: name,
