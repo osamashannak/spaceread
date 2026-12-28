@@ -86,7 +86,7 @@ GitHub builds and tests both sites on your pull request, runs lint on the public
 | `npm run lint` | Finds common mistakes. Your pull request needs it to pass. |
 | `npm run test:planner` | Tests the schedule planner |
 | `npm run test:emojis` | Tests the emojis and the review length |
-| `npm run test:courses` | Tests what a course that doesn't exist leads to |
+| `npm run test:not-found` | Tests what a course or professor that doesn't exist leads to |
 | `npm run test:discovery` | Tests the pages and sitemap made for search engines |
 
 **Admin site**, in `admin-client/`: `npm ci`, then `npm run build` and `npm run test:search`.

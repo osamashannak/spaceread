@@ -59,8 +59,8 @@ jobs:
       - name: 'Test the emojis and review length'
         run: npm run test:emojis
 
-      - name: 'Test the course not found page'
-        run: npm run test:courses
+      - name: 'Test the not found pages'
+        run: npm run test:not-found
 
       - name: 'Build Vite app'
         run: npm run build

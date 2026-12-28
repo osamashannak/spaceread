@@ -12,10 +12,11 @@ const COUNT = 5;
 const loaded = new Map<string, List>();
 
 // What to open when there's nothing to type yet: popular professors, or the files others download.
-export default function SearchSuggestions({type}: { type: "professor" | "course" }) {
+export default function SearchSuggestions({type, university: given}: { type: "professor" | "course", university?: string }) {
     // On a wide screen they're already beside the page.
     const isBeside = useMediaQuery("(min-width: 1301px)");
-    const university = useChosenUniversity().name;
+    const chosen = useChosenUniversity().name;
+    const university = given ?? chosen;
     const key = type === "course" ? type : university;
     // Another university's stay until the new ones are here, so the page keeps its height.
     const [list, setList] = useState(() => loaded.get(key));

@@ -63,7 +63,7 @@ jobs:
         run: npm run test:emojis
         working-directory: web-client
 
-      - name: 'Test the course not found page'
+      - name: 'Test the not found pages'
         if: matrix.client == 'web-client'
-        run: npm run test:courses
+        run: npm run test:not-found
         working-directory: web-client

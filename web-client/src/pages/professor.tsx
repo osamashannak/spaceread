@@ -1,14 +1,14 @@
-import einstein from "../assets/images/einstien.png";
 import {useEffect, useRef, useState} from "react";
 import styles from "../styles/pages/professor.module.scss";
 import listStyles from "../styles/components/professor/review_list.module.scss";
-import {getProfessor} from "../api/professor.ts";
-import {useLocation, useParams} from "react-router-dom";
+import {getProfessor, getProfessorsList} from "../api/professor.ts";
+import {useLocation, useNavigate, useParams} from "react-router-dom";
 import Skeleton from "react-loading-skeleton";
 import 'react-loading-skeleton/dist/skeleton.css'
 import {useDispatch, useSelector} from "react-redux";
 import {clearProfessor, savedProfessor, selectProfessor, setProfessor} from "../redux/slice/professor_slice.ts";
 import {ProfessorAPI, ProfessorHistory} from "../typed/professor.ts";
+import type {ProfessorItem} from "../typed/searchbox.ts";
 import ReviewSkeleton from "../components/skeletons/review.tsx";
 import TextSkeleton from "../components/skeletons/text.tsx";
 import DisabledReviewForm from "../components/professor/disabled_review_form.tsx";
@@ -22,8 +22,12 @@ import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
 import ReviewForm from "../components/professor/review_form.tsx";
 import MemorialForm from "../components/professor/memorial_form.tsx";
 import {isMemorial} from "../lib/memorial_professors.ts";
+import {professorWithSameEmail} from "../lib/similar_professors.ts";
+import {useChosenUniversity} from "../lib/chosen_university.ts";
+import {universityOfEmail} from "../lib/universities.ts";
 import ReviewSection from "../components/professor/review_section.tsx";
 import LoadError from "../components/load_error.tsx";
+import ProfessorNotFound from "../components/professor/professor_not_found.tsx";
 
 // The least height a review takes up, with the gap below it.
 const REVIEW_HEIGHT = 165;
@@ -59,6 +63,7 @@ export default function Professor() {
     const {email} = useParams();
     const memorial = isMemorial(email);
     const location = useLocation();
+    const navigate = useNavigate();
 
     const dispatch = useDispatch();
     const professorState = useSelector(selectProfessor);
@@ -68,6 +73,11 @@ export default function Professor() {
     // The route email that couldn't be loaded, to tell it apart from a professor who doesn't exist. Both are null in the store.
     const [failedEmail, setFailedEmail] = useState<string | null>(null);
     const [requestVersion, setRequestVersion] = useState(0);
+    // Everyone at the university, to find the ones like a professor who doesn't exist.
+    const [others, setOthers] = useState<ProfessorItem[]>([]);
+    const ownUniversity = universityOfEmail(email ?? "")?.name;
+    const chosenUniversity = useChosenUniversity().name;
+    const university = ownUniversity ?? chosenUniversity;
 
     const professor = professorState.professor as ProfessorAPI | undefined | null;
     const focusedReviewId = reviewIdFromHash(location.hash);
@@ -94,8 +104,18 @@ export default function Professor() {
         (async () => {
             try {
                 const data = await getProfessor(email.toLowerCase(), ac);
+                const others = data === null ? await getProfessorsList(university) ?? [] : [];
                 if (ac.signal.aborted || latestReq.current !== reqToken) return;
                 isFirstPage.current = false;
+
+                // Without the university in the address, it could be somebody else with the same name.
+                const meant = ownUniversity && professorWithSameEmail(others, email);
+                if (meant) {
+                    navigate(`/professor/${meant.email}`, {replace: true, state: {heading: meant.name}});
+                    return;
+                }
+
+                setOthers(others);
                 dispatch(setProfessor(data));
             } catch (err) {
                 if ((err instanceof Error && err.name === "AbortError") || ac.signal.aborted || latestReq.current !== reqToken) return;
@@ -109,7 +129,7 @@ export default function Professor() {
         return () => {
             ac.abort();
         }
-    }, [dispatch, email, requestVersion]);
+    }, [dispatch, email, requestVersion, navigate, ownUniversity, university]);
 
 
     useEffect(() => {
@@ -230,17 +250,12 @@ export default function Professor() {
 
             <div className={styles.profPage}>
                 <PageMetadata
-                    title="Professor Unavailable · SpaceRead"
-                    description="This professor profile is unavailable. Search the professor directory to find reviews and ratings on SpaceRead."
+                    title="Professor Not Found · SpaceRead"
+                    description="The requested professor could not be found on SpaceRead."
                     noIndex
                 />
                 <BackArrow text={"Professor"} />
-                <div className={styles.professorNotFound}>
-                    <div>
-                        <span>Professor not found</span>
-                    </div>
-                    <img src={einstein} alt={""}/>
-                </div>
+                <ProfessorNotFound email={email ?? ""} university={university} professors={others}/>
             </div>
         );
     }
