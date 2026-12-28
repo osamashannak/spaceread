@@ -292,6 +292,7 @@ func (s *Server) HideSuspiciousReviewPair() http.Handler {
 			s.writeDecisionError(w, r, err, "failed to hide older suspicious review")
 			return
 		}
+		s.refreshReviewRanks(ctx, *request.Review1ID, *request.Review2ID)
 
 		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminPairDecisionResponse{
 			Success:             true,
@@ -390,6 +391,12 @@ func (s *Server) HideSuspiciousReviewPairs() http.Handler {
 			return
 		}
 
+		reviewIDs := make([]int64, 0, len(pairs)*2)
+		for _, pair := range pairs {
+			reviewIDs = append(reviewIDs, pair.Review1ID, pair.Review2ID)
+		}
+		s.refreshReviewRanks(ctx, reviewIDs...)
+
 		responsePairs := make([]v1.AdminReviewPairDecision, 0, len(result.Pairs))
 		for _, pair := range result.Pairs {
 			responsePairs = append(responsePairs, v1.AdminReviewPairDecision{
@@ -467,6 +474,7 @@ func (s *Server) SetReviewVisibility() http.Handler {
 			s.writeDecisionError(w, r, err, "failed to update review visibility")
 			return
 		}
+		s.refreshReviewRanks(ctx, reviewID)
 
 		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminDecisionResponse{
 			Success:             true,
@@ -492,8 +500,17 @@ func (s *Server) ReopenReview() http.Handler {
 			s.writeDecisionError(w, r, err, "failed to undo the review decision")
 			return
 		}
+		s.refreshReviewRanks(r.Context(), reviewID)
 		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminDecisionResponse{Success: true, Review: *review, Action: "reopen"})
 	})
+}
+
+// refreshReviewRanks ranks reviews again after a decision that changes what their rank depends on.
+// The decision is already saved, so it doesn't fail when this does.
+func (s *Server) refreshReviewRanks(ctx context.Context, reviewIDs ...int64) {
+	if _, err := s.db.RecomputeReviewRatingSortIndexes(ctx, reviewIDs, time.Now()); err != nil {
+		logging.FromContext(ctx).Warnf("the decision was saved, but reviews %v could not be ranked again: %v", reviewIDs, err)
+	}
 }
 
 func (s *Server) PinReview() http.Handler {

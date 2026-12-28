@@ -125,6 +125,8 @@ func (db *ProfessorDB) ListReviewIDsForRankingBackfill(ctx context.Context, afte
 		afterID, limit)
 }
 
+// ListReviewIDsForRankingRefresh lists the reviews whose rank can be out of date: those that are new or
+// were ranked as new, and those at the bottom, which shouldn't stay there once the reason is gone.
 func (db *ProfessorDB) ListReviewIDsForRankingRefresh(ctx context.Context, afterID int64, limit int) ([]int64, error) {
 	return db.listReviewIDs(ctx,
 		`SELECT id
@@ -134,11 +136,12 @@ func (db *ProfessorDB) ListReviewIDsForRankingRefresh(ctx context.Context, after
 		   AND id > $1
 		   AND (
 		       created_at >= NOW() - INTERVAL '8 days'
-		       OR (sort_index >= $2 AND sort_index < $3)
+		       OR sort_index < $2
+		       OR (sort_index >= $3 AND sort_index < $4)
 		   )
 		 ORDER BY id
-		 LIMIT $4`,
-		afterID, 2*laneSize, 3*laneSize, limit)
+		 LIMIT $5`,
+		afterID, laneSize, 2*laneSize, 3*laneSize, limit)
 }
 
 func (db *ProfessorDB) TryAcquireReviewRankingLock(ctx context.Context) (func(context.Context) error, bool, error) {
@@ -263,10 +266,11 @@ func (db *ProfessorDB) getReviewRankingRows(ctx context.Context, reviewIDs []int
 		     COALESCE(reports.report_count, 0),
 		     COALESCE(burst.burst_sibling_count, 0)
 		 FROM professor.review r
+		 -- One visitor counts once, and resolved reports no longer count.
 		 LEFT JOIN LATERAL (
-		     SELECT COUNT(*)::int AS report_count
+		     SELECT COUNT(DISTINCT rr.session_id)::int AS report_count
 		     FROM professor.review_report rr
-		     WHERE rr.review_id = r.id
+		     WHERE rr.review_id = r.id AND NOT rr.resolved
 		 ) reports ON true
 		 LEFT JOIN LATERAL (
 		     SELECT COUNT(*)::int AS burst_sibling_count

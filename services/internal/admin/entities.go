@@ -168,6 +168,7 @@ func (s *Server) SetReviewReplyVisibility() http.Handler {
 			s.writeDecisionError(w, r, err, "failed to update reply visibility")
 			return
 		}
+		s.refreshReviewRanks(r.Context(), result.Review.ID)
 
 		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminReplyDecisionResponse{
 			Success: true,
