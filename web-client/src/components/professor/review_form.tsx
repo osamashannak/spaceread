@@ -69,7 +69,7 @@ const GRADES = ["A", "B", "C", "D", "F"].map((grade) => ({value: grade, name: gr
 const GRADES_OR_NONE = [...GRADES, {value: "", name: "None"}];
 
 export default function ReviewForm(props: { courses: string[] | null; courseOptions?: CourseItem[]; professorEmail: string; university: string; canReview: boolean }) {
-    // The server requires the course for these. A few of the professors don't have a UAEU email address.
+    // The server requires the course for these. It can't go by the email address, because a few of them have typos.
     const asksForCourse = props.university === "United Arab Emirates University";
     const [details, setDetails] = useState<ReviewFormDraft>({
         score: undefined,
