@@ -71,6 +71,27 @@
   }
 }
 
+.check {
+  align-items: flex-start;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius);
+  display: flex;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+
+  svg {
+    flex: none;
+    margin-top: 3px;
+  }
+
+  a {
+    color: var(--color-link);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
 .meta {
   align-items: center;
   color: var(--color-text-muted);

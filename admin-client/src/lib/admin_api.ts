@@ -570,7 +570,19 @@ export type AdminProfessorRequest = AdminProfessorRequestSummary & {
     related_pending_request_count?: number;
     likely_duplicate: boolean;
     matches: AdminProfessorMatch[];
+    /** Missing until the daily check has seen the request. */
+    check?: AdminProfessorRequestCheck;
     action_history: AdminModerationAction[];
+};
+
+/** What the university's own staff list says. The details are empty when the professor wasn't found. */
+export type AdminProfessorRequestCheck = {
+    note: string;
+    name: string;
+    email: string;
+    university: string;
+    college: string;
+    url: string;
 };
 
 export type AdminProfessorMatch = {

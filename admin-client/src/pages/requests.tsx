@@ -1,5 +1,5 @@
 import {type FormEvent, useState} from "react";
-import {Check, Plus} from "lucide-react";
+import {Check, Plus, Search} from "lucide-react";
 import {DetailsLink} from "@/components/details/details_context";
 import {ProfessorPicker} from "@/components/details/professor_picker";
 import {SentFrom} from "@/components/review/review_parts";
@@ -151,6 +151,7 @@ function RequestCard({group, comparing, selected, busy, onSelect, onListed, onAs
 }) {
     const details = bestDetails(group);
     const match = bestMatch(group);
+    const check = bestCheck(group);
     const pending = pendingIn(group);
     const others = [...new Set(group.requests.map(request => request.professor_name.trim()))].filter(name => name !== details.name);
     const newest = group.requests.map(request => request.created_at).sort().reverse()[0];
@@ -177,6 +178,12 @@ function RequestCard({group, comparing, selected, busy, onSelect, onListed, onAs
                         </div>
                     )}
                 </div>
+                {check && (
+                    <p className={styles.check}>
+                        <Search aria-hidden="true" size={16}/>
+                        <span>{check.note}{check.url && <> <a href={check.url} rel="noreferrer" target="_blank">See the page</a></>}</span>
+                    </p>
+                )}
                 <div className={styles.meta}>
                     {pending.length === 0 && <Badge variant={outcome(group.requests[0]).tone}>{outcome(group.requests[0]).label}</Badge>}
                     <span>Requested {count(group.requests.length, "time")}, last {timeAgo(newest)}</span>
@@ -286,15 +293,22 @@ function pendingIn(group: Group) {
     return group.requests.filter(request => request.status === "pending");
 }
 
-/** The most complete details anyone sent. */
+/** The university's own details, and what's missing there from the students. */
 function bestDetails(group: Group): Details {
+    const check = bestCheck(group);
     const first = (pick: (request: AdminProfessorRequest) => string | undefined) => group.requests.map(request => pick(request)?.trim()).find(Boolean) ?? "";
     return {
-        name: first(request => request.professor_name),
-        email: first(request => request.professor_email),
-        university: first(request => request.university),
-        college: first(request => request.college),
+        name: check?.name || first(request => request.professor_name),
+        email: check?.email || first(request => request.professor_email),
+        university: check?.university || first(request => request.university),
+        college: check?.college || first(request => request.college),
     };
+}
+
+/** The daily check of a request that names someone, or else of any request. */
+function bestCheck(group: Group) {
+    const checks = group.requests.flatMap(request => request.check ?? []);
+    return checks.find(check => check.name) ?? checks[0];
 }
 
 const matchOrder = ["exact_email", "same_university_name", "similar_name"];
