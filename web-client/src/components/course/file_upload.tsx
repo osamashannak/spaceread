@@ -19,8 +19,9 @@ type UploadDetails = {
 }
 
 const readyMessage = "Ready to upload";
-// The server can't receive more than 32 MB at once.
-const maxFileMegabytes = 30;
+const maxFileMegabytes = 100;
+// The rest wait, so that each file gets enough of a slow connection.
+const uploadsAtOnce = 3;
 const supportedExtensions = [".pdf", ".txt", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".doc", ".docx", ".ppt", ".pptx", ".xlsx", ".mp3", ".m4a", ".wav", ".mp4", ".webm"];
 
 export default function FileUpload(props: { courseTag: string }) {
@@ -37,6 +38,10 @@ export default function FileUpload(props: { courseTag: string }) {
     const uploadSucceeded = uploadComplete && !hasUploadError;
     const canChooseFiles = !submitting && !uploadSucceeded;
 
+    const updateFile = (id: string, status: UploadStatus, message: string) => {
+        setDetails(prevState => prevState.map(value => value.id === id ? {...value, status, message} : value));
+    }
+
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         // @ts-expect-error Clarity is not defined
         clarity("set", "FilesUpload", "true");
@@ -50,50 +55,22 @@ export default function FileUpload(props: { courseTag: string }) {
         setUploadComplete(false);
         setSubmitting(true);
 
-        setDetails((prevState) => {
-            return prevState.map(value => {
-                if (value.status === "uploaded") return value;
+        uploadTargets.forEach(value => updateFile(value.id, "uploading", "Waiting..."));
 
-                return {
-                    ...value,
-                    status: "uploading",
-                    message: "Uploading..."
-                };
-            });
-        });
-
-        const results = await Promise.all(uploadTargets.map(async (value) => {
-            try {
-                const result = await uploadFile(value.name, value.file, props.courseTag);
-                return {
-                    id: value.id,
-                    ok: result.ok,
-                    message: result.ok ? "Uploaded" : result.message
-                };
-            } catch {
-                return {
-                    id: value.id,
-                    ok: false,
-                    message: "Upload failed. Please try again."
-                };
+        const waiting = uploadTargets.slice();
+        let hasError = false;
+        const uploadNext = async () => {
+            for (let next = waiting.shift(); next; next = waiting.shift()) {
+                const {id, name, file} = next;
+                updateFile(id, "uploading", "Uploading...");
+                const result = await uploadFile(name, file, props.courseTag, percent =>
+                    updateFile(id, "uploading", percent < 100 ? `Uploading... ${percent}%` : "Checking..."));
+                hasError ||= !result.ok;
+                updateFile(id, result.ok ? "uploaded" : "failed", result.ok ? "Uploaded" : result.message);
             }
-        }));
+        };
+        await Promise.all(Array.from({length: uploadsAtOnce}, uploadNext));
 
-        const hasError = results.some(value => !value.ok);
-        const resultById = new Map(results.map(value => [value.id, value]));
-
-        setDetails((prevState) => {
-            return prevState.map(value => {
-                const result = resultById.get(value.id);
-                if (!result) return value;
-
-                return {
-                    ...value,
-                    status: result.ok ? "uploaded" : "failed",
-                    message: result.message
-                };
-            });
-        });
         setHasUploadError(hasError);
         setUploadComplete(true);
         setSubmitting(false);

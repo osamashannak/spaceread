@@ -78,30 +78,64 @@ export const getCourse = async (id: string) => {
     return response as CourseAPI ?? null;
 }
 
-export const uploadFile = async (fileName: string, file: File, courseTag: string): Promise<ApiResult> => {
-    const form = new FormData();
-    form.set("course_tag", courseTag);
-    form.set("file_name", fileName);
-    form.set("contents", file);
+const postUpload = (step: "start" | "finish", body: object) => fetch(`${HOST}/course/uploads/${step}`, {
+    method: "POST",
+    headers: {
+        "Content-Type": "application/json",
+        ...csrfHeader()
+    },
+    body: JSON.stringify(body),
+    credentials: "include"
+});
 
-    let response;
+// Only XMLHttpRequest tells how much was sent. The status is 0 when the connection was lost.
+const sendToStorage = (url: string, file: File, onProgress: (percent: number) => void) => new Promise<number>((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.setRequestHeader("x-ms-blob-type", "BlockBlob");
+    request.upload.onprogress = event => onProgress(Math.floor(event.loaded / event.total * 100));
+    request.onloadend = () => resolve(request.status);
+    request.send(file);
+});
 
+// The file has already been sent, so a short loss of connection shouldn't waste that. Asking again is safe.
+const finishUpload = async (id: string) => {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await postUpload("finish", {id});
+        } catch (error) {
+            if (attempt === 4) throw error;
+            await new Promise(resolve => setTimeout(resolve, attempt * 2000));
+        }
+    }
+};
+
+/**
+ * Sends a file straight to storage through a link from the server, which then checks what arrived. The server
+ * itself can't receive files over 32 MB.
+ */
+export const uploadFile = async (title: string, file: File, courseTag: string, onProgress: (percent: number) => void): Promise<ApiResult> => {
     try {
-        response = await fetch(HOST + "/course/upload", {
-            method: "POST",
-            headers: csrfHeader(),
-            body: form,
-            credentials: "include"
-        });
+        const started = await postUpload("start", {course_tag: courseTag, file_name: file.name, title, size: file.size});
+        if (!started.ok) {
+            return apiFailure(started, "courseUpload");
+        }
+
+        const {id, url} = await started.json() as { id: string; url: string };
+        const status = await sendToStorage(url, file, onProgress);
+        if (status === 0) {
+            return {ok: false, message: "The upload was interrupted. Check your connection and try again."};
+        }
+        if (status !== 201) {
+            return {ok: false, status, message: "Upload failed. Please try again."};
+        }
+
+        const finished = await finishUpload(id);
+        return finished.ok ? apiSuccess(undefined) : apiFailure(finished, "courseUpload");
     } catch {
         return apiFailure(undefined, "courseUpload");
     }
-
-    if (!response.ok) {
-        return apiFailure(response, "courseUpload");
-    }
-
-    return apiSuccess(undefined);
 }
 
 export const reportFile = async (fileId: number, reason: string, details: string): Promise<ApiResult> => {
