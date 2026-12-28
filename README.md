@@ -40,7 +40,7 @@ cd spaceread
 docker compose up --build
 ```
 
-Then open http://localhost:5173. This starts both sites, the APIs and a database with made-up professors and reviews, all on your computer. Nothing you do there reaches spaceread.net, so you can post, report and delete anything. You don't need any passwords or keys.
+Then open http://localhost:5173. This starts both sites, the APIs and a database with made-up professors and reviews, all on your computer. You don't need any passwords or keys.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) lists the sample accounts, and explains how to test and send a change.
 

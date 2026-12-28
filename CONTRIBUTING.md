@@ -34,7 +34,7 @@ You can sign in with these sample accounts:
 | Admin | `admin@spaceread.local` | `DevAdmin123!` |
 | Student | `user@spaceread.local` | `DevUser123!` |
 
-To see some sample data, search for the professor Maya Hassan or the course COMP370. Nothing here uses the real SpaceRead servers or counts in the site's statistics, so you can post, report and delete anything.
+To see some sample data, search for the professor Maya Hassan or the course COMP370.
 
 Changes to either site show up as you save. After changing Go code, stop it with Ctrl+C and start it again. `docker compose down` removes everything except the data, and `docker compose down -v` deletes the data too. If you have `make`, `make help` lists shorter commands.
 
