@@ -19,6 +19,8 @@ type UploadDetails = {
 }
 
 const readyMessage = "Ready to upload";
+// The server can't receive more than 32 MB at once.
+const maxFileMegabytes = 30;
 const supportedExtensions = [".pdf", ".txt", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".doc", ".docx", ".ppt", ".pptx", ".xlsx", ".mp3", ".m4a", ".wav", ".mp4", ".webm"];
 
 export default function FileUpload(props: { courseTag: string }) {
@@ -147,7 +149,7 @@ export default function FileUpload(props: { courseTag: string }) {
                 return;
             }
 
-            if (file.size > (100 * 1024 * 1024)) {
+            if (file.size > (maxFileMegabytes * 1024 * 1024)) {
                 skipped.push(file.name);
                 return;
             }
@@ -180,7 +182,7 @@ export default function FileUpload(props: { courseTag: string }) {
             notices.push(`${skippedForType} ${skippedForType === 1 ? "file has an unsupported format and was" : "files have unsupported formats and were"} not added.`);
         }
         if (skipped.length > 0) {
-            notices.push(`${skipped.length} ${skipped.length === 1 ? "file was" : "files were"} over 100 MB and not added.`);
+            notices.push(`${skipped.length} ${skipped.length === 1 ? "file was" : "files were"} over ${maxFileMegabytes} MB and not added.`);
         }
         if (skippedForLimit > 0) {
             notices.push(`${skippedForLimit} ${skippedForLimit === 1 ? "file was" : "files were"} not added because the limit is 10 files.`);
@@ -260,7 +262,7 @@ export default function FileUpload(props: { courseTag: string }) {
                 <div className={styles.limits}>
                     <span>{details.length}/10 selected</span>
                     <span className={styles.metaDivider}/>
-                    <span>Max 100 MB per file</span>
+                    <span>Max {maxFileMegabytes} MB per file</span>
                 </div>
 
                 {details.length > 0 && <div className={styles.previewHeader}>Selected files</div>}

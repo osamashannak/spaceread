@@ -28,7 +28,7 @@ const (
 	SeveritySuspicious = "suspicious"
 	SeverityMalicious  = "malicious"
 
-	// Uploads are limited to 101 MB.
+	// Older files can be up to 101 MB, new ones 30 MB.
 	maxFileSize = 110 << 20
 
 	// One or two engines out of about 70 are often wrong. They still block

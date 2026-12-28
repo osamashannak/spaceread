@@ -16,7 +16,12 @@ import (
 	"time"
 )
 
-const maxCourseUploadSize = 101 << 20
+// Cloud Run refuses requests over 32 MiB, so the file and the rest of the form have to stay below that.
+const (
+	maxCourseFileSize   = 30 << 20
+	maxCourseUploadSize = 31 << 20
+)
+
 const courseDownloadSASDuration = 15 * time.Minute
 
 func (s *Server) Get() http.Handler {
@@ -133,10 +138,7 @@ func (s *Server) UploadCourseFile() http.Handler {
 		if err != nil {
 			var maxBytesErr *http.MaxBytesError
 			if errors.As(err, &maxBytesErr) {
-				jsonutil.MarshalResponse(w, http.StatusRequestEntityTooLarge, v1.ErrorResponse{
-					Message: fmt.Sprintf("file size cannot exceed %d MB", maxCourseUploadSize>>20),
-					Error:   http.StatusRequestEntityTooLarge,
-				})
+				writeCourseFileTooLarge(w)
 				return
 			}
 
@@ -156,6 +158,11 @@ func (s *Server) UploadCourseFile() http.Handler {
 			return
 		}
 		defer file.Close()
+
+		if fileHeader.Size > maxCourseFileSize {
+			writeCourseFileTooLarge(w)
+			return
+		}
 
 		contents, err := io.ReadAll(file)
 		if err != nil {
@@ -262,6 +269,13 @@ func (s *Server) UploadCourseFile() http.Handler {
 
 		w.WriteHeader(http.StatusCreated)
 
+	})
+}
+
+func writeCourseFileTooLarge(w http.ResponseWriter) {
+	jsonutil.MarshalResponse(w, http.StatusRequestEntityTooLarge, v1.ErrorResponse{
+		Message: fmt.Sprintf("file size cannot exceed %d MB", maxCourseFileSize>>20),
+		Error:   http.StatusRequestEntityTooLarge,
 	})
 }
 

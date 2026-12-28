@@ -170,7 +170,7 @@ function conflictMessage(context: ApiErrorContext, code?: ErrorCode) {
 
 function tooLargeMessage(context: ApiErrorContext) {
     if (context === "courseUpload") {
-        return "This file is too large. Choose a file under 100 MB.";
+        return "This file is too large. Choose a file under 30 MB.";
     }
 
     return "This file is too large.";
