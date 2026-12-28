@@ -7,19 +7,42 @@
   margin: 0 auto;
   max-width: 600px;
 
-  // Room to scroll through the search results above the keyboard, only while they're open.
-  &:has(input[aria-expanded="true"]) {
-    padding-bottom: 320px;
-  }
-
   @media (min-width: 769px) {
     margin-top: -17px;
     padding-bottom: 48px;
   }
 }
 
+// Room to scroll through the search results above the keyboard, only while they're open.
+.page,
+.notFound {
+  &:has(input[aria-expanded="true"]) {
+    padding-bottom: 320px;
+  }
+}
+
+// Its panel starts under the back arrow, not at the top of the screen.
+.notFound {
+  @media (min-width: 769px) {
+    padding: 12px 0 36px;
+  }
+}
+
 .panel {
   @include panel.panel;
+}
+
+.copy {
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 22px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
 }
 
 .planner {
@@ -286,6 +309,16 @@
   svg {
     color: var(--color-link);
   }
+}
+
+// Under each other, so they're easy to compare.
+.code {
+  color: var(--color-text-muted);
+  flex: 0 0 80px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  padding-left: 8px;
 }
 
 .text {
