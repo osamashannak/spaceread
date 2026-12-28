@@ -19,7 +19,7 @@ jobs:
           cat > check.mjs <<'JS'
           import {chromium, devices} from 'playwright-core';
           const site = 'https://spaceread.net';
-          const browser = await chromium.launch({channel: 'chrome'});
+          const browser = await chromium.launch({channel: 'chrome', args: ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process']});
           const open = async (options) => {
             const context = await browser.newContext(options);
             const page = await context.newPage();
@@ -32,27 +32,20 @@ jobs:
             console.log(`SHOT ${name} ${image.toString('base64')}`);
           };
           const heading = page => page.locator('main h1').first().innerText();
-          for (const [name, options] of [['computer', {viewport: {width: 1280, height: 860}}], ['dark', {viewport: {width: 1280, height: 860}, colorScheme: 'dark'}], ['phone', devices['iPhone 13']]]) {
+          // In a tab that only pretends to be a phone, a frame from another site isn't drawn at the phone's scale.
+          for (const [name, options] of [['phone', devices['iPhone 13']], ['phone-scale1', {...devices['iPhone 13'], deviceScaleFactor: 1}]]) {
             const page = await open(options);
-            await page.goto(site + '/account');
-            await page.waitForURL('**/login?next=%2Faccount');
-            await page.locator('iframe[src*="accounts.google.com"]').first().waitFor({timeout: 15000}).catch(() => console.log('NO GOOGLE BUTTON'));
+            await page.goto(site + '/login');
+            const frame = page.locator('iframe[src*="accounts.google.com"]').first();
+            await frame.waitFor({timeout: 15000}).catch(() => console.log('NO GOOGLE BUTTON'));
             await page.waitForTimeout(2500);
-            console.log(name, 'account while signed out:', page.url(), '|', await heading(page));
+            console.log(name, 'login', JSON.stringify(await frame.boundingBox()));
             await shot(page, name + '-login');
-            if (name !== 'computer') continue;
             await page.getByRole('link', {name: /Create an account/}).click();
-            await page.waitForURL('**/signup?next=%2Faccount');
-            console.log('signup:', await heading(page));
-            await page.goBack();
-            await page.getByRole('link', {name: 'Forgot password?'}).click();
-            await page.waitForURL(site + '/reset-password');
-            await page.locator('main h1').waitFor();
-            console.log('reset:', await heading(page));
-            await page.goto(site + '/professor');
-            await page.locator('header').getByRole('link', {name: /Sign in/}).waitFor();
-            console.log('professor:', await heading(page));
-            for (const path of ['/login', '/signup', '/account', '/reset-password', '/privacy', '/terms-of-service']) console.log(path, (await page.request.get(site + path)).status());
+            await page.getByRole('heading', {name: 'Create your account'}).waitFor();
+            await page.waitForTimeout(2500);
+            console.log(name, 'signup', JSON.stringify(await frame.boundingBox()));
+            await shot(page, name + '-signup');
           }
           await browser.close();
           JS
