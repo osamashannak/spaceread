@@ -1,0 +1,59 @@
+name: 'Temporary: check the live account pages'
+
+on:
+  push:
+    branches:
+      - 'claude/project-thread-0znyft'
+    paths:
+      - '.github/workflows/temporary-check-live-site.yml'
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: 'Open them in a browser'
+        run: |-
+          npm init -y > /dev/null && npm install --silent playwright@1.55.0 && npx playwright install --with-deps --only-shell chromium > /dev/null 2>&1
+          cat > check.mjs <<'JS'
+          import {chromium, devices} from 'playwright';
+          const site = 'https://spaceread.net';
+          const browser = await chromium.launch();
+          const open = async (options) => {
+            const context = await browser.newContext(options);
+            const page = await context.newPage();
+            page.on('pageerror', error => console.log('PAGE ERROR', error.message.slice(0, 200)));
+            page.on('response', r => { if (r.status() >= 400 && /spaceread/.test(r.url())) console.log(r.status(), r.url().slice(0, 120)); });
+            return page;
+          };
+          const shot = async (page, name) => {
+            const image = await page.screenshot({type: 'jpeg', quality: 60});
+            console.log(`SHOT ${name} ${image.toString('base64')}`);
+          };
+          const heading = page => page.locator('main h1').first().innerText();
+          for (const [name, options] of [['computer', {viewport: {width: 1280, height: 860}}], ['dark', {viewport: {width: 1280, height: 860}, colorScheme: 'dark'}], ['phone', devices['iPhone 13']]]) {
+            const page = await open(options);
+            await page.goto(site + '/account');
+            await page.waitForURL('**/login?next=%2Faccount');
+            await page.locator('iframe[src*="accounts.google.com"]').first().waitFor({timeout: 15000}).catch(() => console.log('NO GOOGLE BUTTON'));
+            await page.waitForTimeout(2500);
+            console.log(name, 'account while signed out:', page.url(), '|', await heading(page));
+            await shot(page, name + '-login');
+            if (name !== 'computer') continue;
+            await page.getByRole('link', {name: /Create an account/}).click();
+            await page.waitForURL('**/signup?next=%2Faccount');
+            console.log('signup:', await heading(page));
+            await page.goBack();
+            await page.getByRole('link', {name: 'Forgot password?'}).click();
+            await page.waitForURL(site + '/reset-password');
+            await page.locator('main h1').waitFor();
+            console.log('reset:', await heading(page));
+            await page.goto(site + '/professor');
+            await page.locator('header').getByRole('link', {name: /Sign in/}).waitFor();
+            console.log('professor:', await heading(page));
+            for (const path of ['/login', '/signup', '/account', '/reset-password', '/privacy', '/terms-of-service']) console.log(path, (await page.request.get(site + path)).status());
+          }
+          await browser.close();
+          JS
+          node check.mjs
