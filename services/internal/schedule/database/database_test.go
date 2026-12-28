@@ -119,6 +119,22 @@ func TestSavingSections(t *testing.T) {
 		t.Fatalf("old details should be refreshed, got %+v", refs)
 	}
 
+	// Details that could not be read are due a day later instead of a week, and nothing saved is lost.
+	const week, day = 7 * 24 * time.Hour, 24 * time.Hour
+	must(store.SaveDetails(ctx, "TEST10", []schedule.SectionDetails{{CRN: "1", Backdate: week - day}, {CRN: "2", Backdate: week - day}}))
+	if refs := needing(time.Now().Add(-week)); len(refs) != 0 {
+		t.Fatalf("failed sections should not be due on the next run, got %+v", refs)
+	}
+	refs := needing(time.Now().Add(day + time.Hour - week))
+	if len(refs) != 2 || refs[0].Incomplete || !refs[1].Incomplete {
+		t.Fatalf("both failed sections should be due after a day, and only the second still misses rules, got %+v", refs)
+	}
+	if n := count(`SELECT count(*) FROM schedule.section WHERE term = 'TEST10' AND crn = '1' AND links = '[["2"]]' AND prerequisites = '[]'
+		AND restrictions->0->>'kind' = 'college' AND corequisites->0->>'course_tag' = 'TEST102'`); n != 1 {
+		t.Fatal("a failed check should keep every rule already saved")
+	}
+	must(store.SaveDetails(ctx, "TEST10", []schedule.SectionDetails{{CRN: "1"}, {CRN: "2"}}))
+
 	moving := func() int {
 		t.Helper()
 		return count(`SELECT count(*) FROM schedule.term WHERE code = 'TEST10' AND seats_moving`)

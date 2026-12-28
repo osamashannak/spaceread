@@ -22,6 +22,7 @@ type memoryStore struct {
 	needing    []SectionRef
 	before     time.Time
 	details    map[string]models.Details
+	backdated  map[string]time.Duration
 }
 
 func (m *memoryStore) Professors(context.Context) ([]Professor, error) { return m.professors, nil }
@@ -39,9 +40,11 @@ func (m *memoryStore) SectionsNeedingDetails(_ context.Context, _ string, before
 func (m *memoryStore) SaveDetails(_ context.Context, _ string, details []SectionDetails) error {
 	if m.details == nil {
 		m.details = map[string]models.Details{}
+		m.backdated = map[string]time.Duration{}
 	}
 	for _, d := range details {
 		m.details[d.CRN] = d.Details
+		m.backdated[d.CRN] = d.Backdate
 	}
 	return nil
 }
@@ -197,6 +200,48 @@ func TestRunToleratesSectionsThatAlwaysFail(t *testing.T) {
 	}
 	if _, checked := store.details["2"]; !checked {
 		t.Fatal("a broken section should be marked as checked, or every run would retry it")
+	}
+}
+
+func TestRunTriesFailedSectionsAgainTheNextDay(t *testing.T) {
+	client, _ := startBanner(t, threeSections, "2")
+	for maxAge, want := range map[time.Duration]time.Duration{
+		7 * 24 * time.Hour: 6 * 24 * time.Hour,
+		12 * time.Hour:     0, // already due sooner than that
+	} {
+		store := &memoryStore{needing: []SectionRef{{CRN: "1"}, {CRN: "2"}}}
+		syncer := newSyncer(client, store)
+		syncer.options.DetailsMaxAge = maxAge
+		if err := syncer.Run(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if store.backdated["1"] != 0 || store.backdated["2"] != want {
+			t.Errorf("max age %v: backdated by %v, want 0 for the first and %v for the second", maxAge, store.backdated, want)
+		}
+	}
+}
+
+func TestRunToleratesManySectionsThatAlwaysFail(t *testing.T) {
+	client, _ := startBanner(t, threeSections, "2")
+	// They're due together, a day after they failed.
+	store := &memoryStore{}
+	for range 2 * outageFailures {
+		store.needing = append(store.needing, SectionRef{CRN: "2", Incomplete: true})
+	}
+	if err := newSyncer(client, store).Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, checked := store.details["2"]; !checked {
+		t.Fatal("they should be marked as checked, or every run would retry them")
+	}
+	// An outage still stops the run when other sections are due as well.
+	client, _ = startBanner(t, threeSections, "all")
+	store.details = nil
+	for range outageFailures {
+		store.needing = append(store.needing, SectionRef{CRN: "1"})
+	}
+	if err := newSyncer(client, store).Run(context.Background()); err == nil || store.details != nil {
+		t.Fatalf("got %v and saved %v, want an error", err, store.details)
 	}
 }
 

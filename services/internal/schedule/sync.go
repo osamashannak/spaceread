@@ -20,17 +20,23 @@ const (
 	// A batch where most sections fail, and at least this many, means the class
 	// search is down or has changed. A few sections always fail.
 	outageFailures = 25
+	// Sections with details that could not be read are tried again after this long.
+	retryDetailsAfter = 24 * time.Hour
 )
 
 // SectionRef is a section whose registration rules need fetching.
 type SectionRef struct {
 	CRN    string
 	Linked bool
+	// Incomplete means the section was checked before, but some of its rules could never be read.
+	Incomplete bool
 }
 
 type SectionDetails struct {
 	CRN string
 	models.Details
+	// Backdate makes the check count as this much older, so that the section is due again sooner.
+	Backdate time.Duration
 }
 
 type Store interface {
@@ -178,11 +184,27 @@ func (s *Syncer) syncDetails(ctx context.Context, session *banner.Session, term 
 		batch := refs[:min(detailsBatchSize, len(refs))]
 		refs = refs[len(batch):]
 
-		details, failures := fetchDetails(ctx, session, batch)
+		details, errs := fetchDetails(ctx, session, batch)
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("stopped with %d sections left to check: %w", len(refs)+len(batch), err)
 		}
-		if len(failures) >= outageFailures && len(failures) > len(batch)/2 {
+		var failures []error
+		// Sections that always fail are due together, which doesn't make it an outage.
+		others, otherFailures := 0, 0
+		for i, err := range errs {
+			if !batch[i].Incomplete {
+				others++
+			}
+			if err == nil {
+				continue
+			}
+			failures = append(failures, err)
+			if !batch[i].Incomplete {
+				otherFailures++
+			}
+			details[i].Backdate = max(0, s.options.DetailsMaxAge-retryDetailsAfter)
+		}
+		if otherFailures >= outageFailures && otherFailures > others/2 {
 			return fmt.Errorf("details failed for %d of %d sections: %w", len(failures), len(batch), failures[0])
 		}
 		for i := range details {
@@ -208,8 +230,8 @@ func (s *Syncer) syncDetails(ctx context.Context, session *banner.Session, term 
 	return nil
 }
 
-// fetchDetails returns what could be read for every section, and an error for
-// each section where something could not.
+// fetchDetails returns what could be read for every section, and an error in the
+// same place for each section where something could not.
 func fetchDetails(ctx context.Context, session *banner.Session, refs []SectionRef) ([]SectionDetails, []error) {
 	details := make([]SectionDetails, len(refs))
 	errs := make([]error, len(refs))
@@ -226,7 +248,7 @@ func fetchDetails(ctx context.Context, session *banner.Session, refs []SectionRe
 		}()
 	}
 	wg.Wait()
-	return details, slices.DeleteFunc(errs, func(err error) bool { return err == nil })
+	return details, errs
 }
 
 // courseIndex finds course tags from subject names, which is all that

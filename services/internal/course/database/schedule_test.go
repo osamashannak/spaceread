@@ -129,6 +129,11 @@ func TestScheduleQueries(t *testing.T) {
 	if withDetails == saved {
 		t.Error("new details should change the version")
 	}
+	exec(`UPDATE schedule.section SET details_checked_at = now() - INTERVAL '6 days' WHERE term = $1 AND crn = '3'`, term)
+	if version() == withDetails {
+		t.Error("details that are due again sooner should change the version too")
+	}
+	withDetails = version()
 	exec(`UPDATE schedule.term SET synced_at = now() WHERE code = $1`, term)
 	if version() == withDetails {
 		t.Error("new sections should change the version")

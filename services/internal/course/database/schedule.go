@@ -18,10 +18,11 @@ type ScheduleTerm struct {
 }
 
 func (db *CourseDB) GetScheduleTerms(ctx context.Context) ([]ScheduleTerm, error) {
-	// A sync saves the sections first and then their rules, a few at a time.
+	// A sync saves the sections first and then their rules, a few at a time. It backdates the check of
+	// rules that could not all be read, so the latest time alone doesn't show every change.
 	rows, err := db.Db.Pool.Query(ctx, `
 		SELECT code, name, synced_at, concat_ws(' ', synced_at, (
-			SELECT max(details_checked_at) FROM schedule.section WHERE term = code))
+			SELECT sum(extract(epoch FROM details_checked_at)) FROM schedule.section WHERE term = code))
 		FROM schedule.term`)
 	if err != nil {
 		return nil, err

@@ -212,7 +212,8 @@ func (s *ScheduleDB) SaveSections(ctx context.Context, term models.Term, section
 
 func (s *ScheduleDB) SectionsNeedingDetails(ctx context.Context, term string, before time.Time) ([]schedule.SectionRef, error) {
 	rows, err := s.db.Pool.Query(ctx, `
-		SELECT crn, linked
+		SELECT crn, linked, details_checked_at IS NOT NULL
+			AND (links IS NULL OR restrictions IS NULL OR prerequisites IS NULL OR corequisites IS NULL)
 		FROM schedule.section
 		WHERE term = $1 AND (details_checked_at IS NULL OR details_checked_at < $2)
 		ORDER BY details_checked_at NULLS FIRST, crn`, term, before)
@@ -224,7 +225,7 @@ func (s *ScheduleDB) SectionsNeedingDetails(ctx context.Context, term string, be
 	var refs []schedule.SectionRef
 	for rows.Next() {
 		var ref schedule.SectionRef
-		if err := rows.Scan(&ref.CRN, &ref.Linked); err != nil {
+		if err := rows.Scan(&ref.CRN, &ref.Linked, &ref.Incomplete); err != nil {
 			return nil, err
 		}
 		refs = append(refs, ref)
@@ -239,10 +240,11 @@ func (s *ScheduleDB) SaveDetails(ctx context.Context, term string, details []sch
 		Restrictions  []models.Restriction  `json:"restrictions"`
 		Prerequisites []models.Prerequisite `json:"prerequisites"`
 		Corequisites  []models.Corequisite  `json:"corequisites"`
+		Backdate      float64               `json:"backdate"` // in seconds
 	}
 	rows := make([]row, 0, len(details))
 	for _, d := range details {
-		rows = append(rows, row{d.CRN, d.Links, d.Restrictions, d.Prerequisites, d.Corequisites})
+		rows = append(rows, row{d.CRN, d.Links, d.Restrictions, d.Prerequisites, d.Corequisites, d.Backdate.Seconds()})
 	}
 	payload, err := json.Marshal(rows)
 	if err != nil {
@@ -254,9 +256,9 @@ func (s *ScheduleDB) SaveDetails(ctx context.Context, term string, details []sch
 			restrictions = COALESCE(d.restrictions, section.restrictions),
 			prerequisites = COALESCE(d.prerequisites, section.prerequisites),
 			corequisites = COALESCE(d.corequisites, section.corequisites),
-			details_checked_at = now()
+			details_checked_at = now() - make_interval(secs => d.backdate)
 		FROM jsonb_to_recordset($2::jsonb) AS d(
-			crn text, links jsonb, restrictions jsonb, prerequisites jsonb, corequisites jsonb)
+			crn text, links jsonb, restrictions jsonb, prerequisites jsonb, corequisites jsonb, backdate double precision)
 		WHERE section.term = $1 AND section.crn = d.crn`, term, string(payload))
 	return err
 }
