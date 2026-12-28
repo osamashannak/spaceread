@@ -1,7 +1,8 @@
 import {CourseAPI} from "../typed/course.ts";
 import {useEffect, useState} from "react";
-import {useLocation, useParams} from "react-router-dom";
-import {getCourse} from "../api/course.ts";
+import {useLocation, useNavigate, useParams} from "react-router-dom";
+import type {CourseItem} from "../typed/searchbox.ts";
+import {getCourse, getCoursesList} from "../api/course.ts";
 import Skeleton from "react-loading-skeleton";
 import styles from "../styles/pages/course.module.scss";
 import fileStyles from "../styles/components/course/file.module.scss";
@@ -11,10 +12,12 @@ import {headingFromState} from "../lib/view_transition.ts";
 import {coursePageText} from "../lib/page_metadata_text.ts";
 import {useRowsToKeepPlace} from "../lib/scroll_memory.ts";
 import {savedPart, savePart} from "../lib/saved_page.ts";
+import {courseWithSameCode} from "../lib/similar_courses.ts";
 import FileSkeleton from "../components/skeletons/file.tsx";
 import TextSkeleton from "../components/skeletons/text.tsx";
 import FileUpload from "../components/course/file_upload.tsx";
 import File from "../components/course/file.tsx";
+import CourseNotFound from "../components/course/course_not_found.tsx";
 import LoadError from "../components/load_error.tsx";
 
 
@@ -32,9 +35,12 @@ export default function Course() {
         tag: string | undefined;
         course: CourseAPI | undefined | null;
         failed?: boolean;
+        // Every course, to find the ones like a course that doesn't exist.
+        others?: CourseItem[];
     }>();
     const [requestVersion, setRequestVersion] = useState(0);
     const {tag} = useParams();
+    const navigate = useNavigate();
     const heading = headingFromState(useLocation().state);
     const rowsToKeepPlace = useRowsToKeepPlace(FILE_HEIGHT);
     const course = result && result.tag === tag ? result.course : undefined;
@@ -51,18 +57,26 @@ export default function Course() {
             return;
         }
 
-        getCourse(tag.toLowerCase()).then((course) => {
-            if (active) {
-                // Without a connection, a refresh shows the files that were already here.
-                const shown = course === undefined ? savedCourse(tag) : course;
-                setResult({tag, course: shown, failed: shown === undefined});
+        (async () => {
+            const course = await getCourse(tag.toLowerCase());
+            const others = course === null ? await getCoursesList() ?? [] : [];
+            if (!active) return;
+
+            const meant = courseWithSameCode(others, tag);
+            if (meant) {
+                navigate(`/course/${encodeURIComponent(meant.tag)}`, {replace: true, state: {heading: meant.name}});
+                return;
             }
-        });
+
+            // Without a connection, a refresh shows the files that were already here.
+            const shown = course === undefined ? savedCourse(tag) : course;
+            setResult({tag, course: shown, failed: shown === undefined, others});
+        })();
 
         return () => {
             active = false;
         };
-    }, [tag, requestVersion]);
+    }, [tag, requestVersion, navigate]);
 
     if (failed) {
         return (
@@ -129,10 +143,7 @@ export default function Course() {
                     noIndex
                 />
                 <BackArrow text={"Course"}/>
-                <section className={styles.courseInfoHead} style={{width: "100%", borderBottom: 0}}>
-                    <h1>Course Not Found</h1>
-                </section>
-
+                <CourseNotFound code={tag ?? ""} courses={result?.others ?? []}/>
             </div>
         )
     }
