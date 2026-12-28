@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/jackc/pgx/v5"
 	"github.com/osamashannak/uaeu-space/services/internal/professor/model"
 )
@@ -64,9 +65,17 @@ func (db *ProfessorDB) GetCourseName(ctx context.Context, tag string) (*string, 
 }
 
 func (db *ProfessorDB) ExistsReviewIdentity(ctx context.Context, email string, sessionId int64, userId *int64) (bool, error) {
+	return existsReviewIdentity(ctx, db.Db.Pool, email, sessionId, userId)
+}
+
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func existsReviewIdentity(ctx context.Context, db rowQuerier, email string, sessionId int64, userId *int64) (bool, error) {
 	var exists bool
 
-	err := db.Db.Pool.QueryRow(ctx,
+	err := db.QueryRow(ctx,
 		`SELECT EXISTS(
 			SELECT 1
 			FROM professor.review
@@ -81,8 +90,39 @@ func (db *ProfessorDB) ExistsReviewIdentity(ctx context.Context, email string, s
 	return exists, nil
 }
 
+// ErrAlreadyReviewed means the visitor already has a review of this professor.
+var ErrAlreadyReviewed = errors.New("the visitor already reviewed this professor")
+
+// InsertReview returns ErrAlreadyReviewed instead of saving a second review of the same visitor.
 func (db *ProfessorDB) InsertReview(ctx context.Context, review *model.Review) error {
-	_, err := db.Db.Pool.Exec(ctx,
+	return pgx.BeginFunc(ctx, db.Db.Pool, func(tx pgx.Tx) error {
+		// Two submissions at once wait for each other here. Everyone locks the session before the
+		// user, so that they never wait in a circle.
+		identities := []string{fmt.Sprintf("session %d", *review.SessionId)}
+		if review.UserId != nil {
+			identities = append(identities, fmt.Sprintf("user %d", *review.UserId))
+		}
+		for _, identity := range identities {
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+				"review of "+review.ProfessorEmail+" by "+identity); err != nil {
+				return err
+			}
+		}
+
+		// This has to be a statement of its own, to see what was saved while waiting.
+		exists, err := existsReviewIdentity(ctx, tx, review.ProfessorEmail, *review.SessionId, review.UserId)
+		if err != nil {
+			return err
+		}
+		if exists {
+			return ErrAlreadyReviewed
+		}
+		return insertReview(ctx, tx, review)
+	})
+}
+
+func insertReview(ctx context.Context, tx pgx.Tx, review *model.Review) error {
+	_, err := tx.Exec(ctx,
 		`INSERT INTO professor.review (
 			sort_index, id, score, positive, content, attachment, professor_email, ip_address, session_id, user_id,
 			visible, uaeu_origin, language, created_at, gif, grade_received, course_taken,

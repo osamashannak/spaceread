@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
+	"github.com/osamashannak/uaeu-space/services/internal/professor/database"
 	"github.com/osamashannak/uaeu-space/services/internal/professor/model"
 	"github.com/osamashannak/uaeu-space/services/internal/professor/policywarning"
 	"github.com/osamashannak/uaeu-space/services/internal/professor/ranking"
@@ -295,6 +296,17 @@ func (s *Server) PostReview() http.Handler {
 		}).SortIndex
 
 		err = s.db.InsertReview(ctx, &review)
+
+		if errors.Is(err, database.ErrAlreadyReviewed) {
+			// Another submission was saved while this one was being checked.
+			logger.Debugf("user has already reviewed this professor: %s", *request.ProfessorEmail)
+			errorResponse := v1.ErrorResponse{
+				Message: "you have already reviewed this professor",
+				Error:   http.StatusBadRequest,
+			}
+			jsonutil.MarshalResponse(w, http.StatusBadRequest, errorResponse)
+			return
+		}
 
 		if err != nil {
 			logger.Errorf("failed to insert review: %v", err)
