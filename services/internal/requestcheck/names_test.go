@@ -29,7 +29,19 @@ func TestCompareNames(t *testing.T) {
 		{"Hala Omar", "Hana Omar", closeSpelling},
 		{"Ali Omar", "Adi Omar", different},
 		{"Rachid", "Rachid Bezzazi", different},
-		{"رائد الفقير", "Raed Faqir", different},
+		{"رائد الفقير", "Raed Faqir", closeSpelling},
+		{"عبدالرحيم الصمدي", "AbdalRaheem Al Smadi", closeSpelling},
+		{"عبد الرحيم الصمدي", "AbdalRaheem Al Smadi", closeSpelling},
+		{"وليد إبراهيم", "Ibrahim, Walid", closeSpelling},
+		{"يوسف الحمادي", "Yousef Al Hammadi", closeSpelling},
+		{"نورة خليل", "Khalil, Noura", closeSpelling},
+		{"إبراهيم ملحم", "Ibrahim A.Th. Mlhem", partlyClose},
+		{"د. شيخة عبدالله", "Shaikha Abdulla", closeSpelling},
+		{"محمد القاسمي", "Mohammed Al Qasimi", closeSpelling},
+		{"الدكتورة مريم حسن آل علي", "Mariam Hassan Al Ali", closeSpelling},
+		{"محمد القاسمي", "Mohammed Al Mansoori", different},
+		{"إبراهيم", "Ibrahim", different},
+		{"رائد الفقير", "الفقير رائد", sameName},
 	} {
 		if got := compareNames(nameWords(test.a), nameWords(test.b)); got != test.want {
 			t.Errorf("%q and %q: got %d, want %d (%q, %q)", test.a, test.b, got, test.want, nameWords(test.a), nameWords(test.b))

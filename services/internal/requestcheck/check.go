@@ -10,7 +10,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/osamashannak/uaeu-space/services/internal/requestcheck/directory"
 	"github.com/osamashannak/uaeu-space/services/pkg/logging"
@@ -165,6 +164,8 @@ func NewChecker(ctx context.Context, client *directory.Client, sources []directo
 				logging.FromContext(ctx).Infof("read %d people on the staff list of %s", len(listed), source.University)
 			}
 		}
+		// The first entry for someone counts, so the ones that were looked up by hand go before the list.
+		listed = append(slices.Clone(directory.Confirmed(source.University)), listed...)
 		var known []Teacher
 		if source.University == classSearchUniversity {
 			known = teachers
@@ -222,7 +223,9 @@ func (u *university) fill(professors []Professor, listed []directory.Person, tea
 			someone = &person{university: u.source.University}
 			u.people = append(u.people, someone)
 		}
-		someone.add(entry.Name)
+		for _, name := range append([]string{entry.Name}, entry.OtherNames...) {
+			someone.add(name)
+		}
 		// Some people are on several lists, and not every list has their address or that they teach.
 		if someone.listed == nil || (someone.listed.Email == "" && entry.Email != "") || (!someone.listed.Teaches() && entry.Teaches()) {
 			someone.listed = &entry
@@ -456,8 +459,8 @@ func (c *Checker) find(request Request) (Check, *person) {
 			note += " The name is close to " + names(people) + "."
 		}
 	}
-	if strings.ContainsFunc(request.Name, func(r rune) bool { return unicode.Is(unicode.Arabic, r) }) {
-		note = "The name is in Arabic, and the university's staff list is in English."
+	if isArabic(request.Name) {
+		note += " The name is in Arabic, so only its consonants were compared."
 	}
 	for _, other := range c.sources {
 		if other.University == place {

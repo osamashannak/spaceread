@@ -1,0 +1,72 @@
+[
+	{
+		"university": "American University of Sharjah",
+		"name": "Abdul Mohi Khizer",
+		"other_names": [
+			"Abdul Khizer"
+		],
+		"email": "akhizer@aus.edu",
+		"college": "School of Business Administration",
+		"title": "Assistant Professor",
+		"url": "https://www.aus.edu/node/127491"
+	},
+	{
+		"university": "American University of Sharjah",
+		"name": "Ameera Jaradat",
+		"email": "asjaradat@aus.edu",
+		"college": "College of Engineering",
+		"title": "Visiting Associate Professor",
+		"url": "https://www.aus.edu/faculty/ameera-jaradat"
+	},
+	{
+		"university": "American University of Sharjah",
+		"name": "Jessica March",
+		"email": "jmarch@aus.edu",
+		"college": "College of Arts and Sciences",
+		"title": "Senior Instructor",
+		"url": "https://www.aus.edu/faculty/jessica-march"
+	},
+	{
+		"university": "American University of Sharjah",
+		"name": "Jiayin Zhai",
+		"email": "jzhai@aus.edu",
+		"college": "School of Business Administration",
+		"title": "Assistant Professor",
+		"url": "https://www.aus.edu/faculty/jiayin-zhai"
+	},
+	{
+		"university": "American University of Sharjah",
+		"name": "Sergii Drobot",
+		"email": "sdrobot@aus.edu",
+		"college": "School of Business Administration",
+		"title": "Assistant Professor",
+		"url": "https://www.aus.edu/faculty/sergii-drobot"
+	},
+	{
+		"university": "American University of Sharjah",
+		"name": "Valon Vitaku",
+		"email": "vvitaku@aus.edu",
+		"college": "School of Business Administration",
+		"title": "Assistant Professor",
+		"url": "https://www.aus.edu/faculty/valon-vitaku"
+	},
+	{
+		"university": "United Arab Emirates University",
+		"name": "Yujin Park",
+		"other_names": [
+			"Yuhjin Park"
+		],
+		"email": "yjpark@uaeu.ac.ae",
+		"college": "College of Humanities and Social Sciences",
+		"title": "Teacher in the class search",
+		"url": "https://www.uaeu.ac.ae/en/chss/contact.shtml"
+	},
+	{
+		"university": "United Arab Emirates University",
+		"name": "Nada Odeh",
+		"email": "700045202@uaeu.ac.ae",
+		"college": "College of Information Technology",
+		"title": "Teacher in the class search",
+		"url": "https://research.uaeu.ac.ae/en/persons/nada-odeh/"
+	}
+]

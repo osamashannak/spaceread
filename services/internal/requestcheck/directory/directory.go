@@ -23,6 +23,8 @@ const (
 // Person is someone on a university's own list.
 type Person struct {
 	Name string
+	// OtherNames are other spellings that the university uses too.
+	OtherNames []string
 	// Email is empty when the university doesn't publish one, or gives the same one to several people.
 	Email   string
 	College string
@@ -67,7 +69,18 @@ type Client struct {
 }
 
 func NewClient() *Client {
-	return &Client{http: &http.Client{Timeout: 45 * time.Second}, pause: time.Second}
+	sites := transports{"www.zu.ac.ae": zayedTransport()}
+	return &Client{http: &http.Client{Timeout: 45 * time.Second, Transport: sites}, pause: time.Second}
+}
+
+// transports has the sites that need their own connection settings.
+type transports map[string]http.RoundTripper
+
+func (t transports) RoundTrip(request *http.Request) (*http.Response, error) {
+	if own := t[request.URL.Host]; own != nil {
+		return own.RoundTrip(request)
+	}
+	return http.DefaultTransport.RoundTrip(request)
 }
 
 func (c *Client) page(ctx context.Context, url string) (*html.Node, error) {

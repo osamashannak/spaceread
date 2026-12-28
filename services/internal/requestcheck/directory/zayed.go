@@ -2,7 +2,9 @@ package directory
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -19,6 +21,26 @@ var zayedLists = []struct{ folder, name string }{
 	{"__college_of_interdisciplinary_studies/faculty_and_staff/", "College of Interdisciplinary Studies"},
 	{"__college_of_natural_and_health_sciences/faculty_and_staff/", "College of Natural and Health Sciences"},
 	{"__college_of_technological_innovation/faculty_and_staff/", "College of Technological Innovation"},
+}
+
+// zayedTransport is for a site that drops connections with Go's usual settings. It is older, so this
+// leaves out the newest key exchanges and allows the older ciphers that browsers still offer too.
+// The certificate is checked as always.
+func zayedTransport() *http.Transport {
+	ciphers := []uint16{
+		tls.TLS_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_RSA_WITH_AES_128_CBC_SHA, tls.TLS_RSA_WITH_AES_256_CBC_SHA,
+	}
+	for _, suite := range tls.CipherSuites() {
+		ciphers = append(ciphers, suite.ID)
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{
+		MinVersion:       tls.VersionTLS12,
+		CipherSuites:     ciphers,
+		CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384},
+	}
+	return transport
 }
 
 // listZayed reads every college's list, and the lists for its campuses and departments. The

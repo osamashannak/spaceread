@@ -55,7 +55,7 @@ func nameWords(name string) []string {
 		word := parts[i]
 		if i+1 < len(parts) {
 			switch word {
-			case "al", "el", "abd", "abdul", "abdel", "abdal", "abu", "abo", "abou":
+			case "al", "el", "abd", "abdul", "abdel", "abdal", "abu", "abo", "abou", "عبد", "ابو", "ال":
 				if word == "abd" {
 					word = "abdul"
 				}
@@ -114,6 +114,9 @@ func compareNames(a, b []string) closeness {
 	}
 	if len(a) == 0 {
 		return different
+	}
+	if isArabic(a[0]) != isArabic(b[0]) {
+		return compareConsonants(a, b)
 	}
 	if slices.Equal(a, b) && (len(a) > 1 || strings.HasPrefix(a[0], "abdul")) {
 		return sameName

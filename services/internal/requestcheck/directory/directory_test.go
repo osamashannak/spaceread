@@ -2,12 +2,14 @@ package directory
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -95,6 +97,42 @@ func TestSharjahReadsEveryPage(t *testing.T) {
 	})
 }
 
+// The search fails for every page that has entry 105 on it.
+func TestSharjahSkipsOnlyBrokenEntries(t *testing.T) {
+	requests := 0
+	client := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		page, _ := strconv.Atoi(r.URL.Query().Get("pageNumber"))
+		size, _ := strconv.Atoi(r.URL.Query().Get("pageSize"))
+		members := []map[string]string{}
+		for entry := (page-1)*size + 1; entry <= min(page*size, 120); entry++ {
+			if entry == 105 {
+				fmt.Fprint(w, "<!DOCTYPE html><title>Error</title>")
+				return
+			}
+			members = append(members, map[string]string{"Title": fmt.Sprint("Person ", entry), "URL": "/"})
+		}
+		json.NewEncoder(w).Encode(map[string]any{"TotalCount": 120, "StaffMembers": members})
+	})
+	people, err := listSharjah(t.Context(), client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(people) != 119 || people[103].Name != "Person 104" || people[104].Name != "Person 106" {
+		t.Errorf("got %d people", len(people))
+	}
+	if requests != 22 {
+		t.Errorf("it took %d requests", requests)
+	}
+}
+
+func TestSharjahWithOnlyErrors(t *testing.T) {
+	client := serve(t, func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "<!DOCTYPE html>") })
+	if people, err := listSharjah(t.Context(), client); err == nil {
+		t.Errorf("got %d people", len(people))
+	}
+}
+
 func TestAUSReadsEveryPage(t *testing.T) {
 	client := serve(t, func(w http.ResponseWriter, r *http.Request) {
 		number := r.URL.Query().Get("page")
@@ -113,6 +151,25 @@ func TestAUSReadsEveryPage(t *testing.T) {
 		{Name: "Person 0", College: "School of Business Administration", Title: "Professor", URL: "https://www.aus.edu/faculty/p0"},
 		{Name: "Person 1", College: "School of Business Administration", Title: "Professor", URL: "https://www.aus.edu/faculty/p1"},
 	})
+}
+
+// The site can only use an older cipher, which Go doesn't offer by itself.
+func TestZayedTransport(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "ok") }))
+	server.TLS = &tls.Config{MaxVersion: tls.VersionTLS12, CipherSuites: []uint16{tls.TLS_RSA_WITH_AES_128_GCM_SHA256}}
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	transport := zayedTransport()
+	if _, err := (&http.Client{Transport: transport}).Get(server.URL); err == nil {
+		t.Error("accepted a certificate that nobody signed")
+	}
+	transport.TLSClientConfig.RootCAs = server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
+	response, err := (&http.Client{Transport: transport}).Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
 }
 
 func TestZayedFollowsDepartments(t *testing.T) {
