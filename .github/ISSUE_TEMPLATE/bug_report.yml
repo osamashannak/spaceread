@@ -1,0 +1,41 @@
+name: Report a bug
+description: Something on SpaceRead is broken or doesn't work like it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us! Everyone can read this report, so please leave out personal information, such as your email address, student ID or password. Check your screenshots for it too.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Also say what you expected instead. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      description: If it only happened once, say what you were doing.
+      placeholder: |
+        1. Open a course
+        2. Choose a file
+        3. Press the upload button
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page address
+      description: Copy it from the top of your browser.
+      placeholder: https://spaceread.net/course
+    validations:
+      required: false
+  - type: input
+    id: browser-and-device
+    attributes:
+      label: Browser and device
+      placeholder: Safari on an iPhone 15
+    validations:
+      required: true

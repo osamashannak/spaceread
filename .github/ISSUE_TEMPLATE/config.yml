@@ -1,0 +1,6 @@
+# Ideas and questions don't need a form.
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/osamashannak/spaceread/security/advisories/new
+    about: Please report it privately, because everyone can read issues.

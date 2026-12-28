@@ -7,7 +7,7 @@ Thanks for helping! [SpaceRead](https://spaceread.net) lets students at UAE univ
 - **Found a bug, or have an idea?** [Open an issue](https://github.com/osamashannak/spaceread/issues). For a bug, say what you did, what happened, and which browser and device you used. A screenshot helps.
 - **Want to fix something small?** Send a pull request.
 - **Planning something bigger?** Open an issue first, so nobody spends time on something that won't fit.
-- **Found a security problem?** Don't open an issue, because everyone can read it. Email contact@spaceread.net instead.
+- **Found a security problem?** Don't open an issue, because everyone can read it. [SECURITY.md](SECURITY.md) says how to report it privately.
 
 ## Set up the site
 
