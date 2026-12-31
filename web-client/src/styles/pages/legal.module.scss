@@ -63,6 +63,16 @@
   line-height: 1.55;
   margin-top: 20px;
   padding: 14px 16px;
+
+  a {
+    color: var(--color-link);
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+
+    &:hover {
+      color: var(--color-link-hover);
+    }
+  }
 }
 
 .section {
@@ -120,19 +130,19 @@
   ol {
     counter-reset: item;
     list-style: none;
-  }
 
-  li {
-    counter-increment: item;
-    margin-bottom: 6px;
-    padding-left: 32px;
-    position: relative;
+    li {
+      counter-increment: item;
+      margin-bottom: 6px;
+      padding-left: 32px;
+      position: relative;
 
-    &::before {
-      color: var(--color-text-muted);
-      content: "(" counter(item, lower-alpha) ")";
-      left: 0;
-      position: absolute;
+      &::before {
+        color: var(--color-text-muted);
+        content: "(" counter(item, lower-alpha) ")";
+        left: 0;
+        position: absolute;
+      }
     }
   }
 

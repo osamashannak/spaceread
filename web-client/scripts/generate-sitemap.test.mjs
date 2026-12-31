@@ -200,6 +200,7 @@ test('buildPages writes one page per safe professor and course, plus every app r
         'professor/jawadh@uaeu.ac.ae',
         'routes/account',
         'routes/course',
+        'routes/guidelines',
         'routes/login',
         'routes/notifications',
         'routes/privacy',
@@ -252,7 +253,7 @@ test('generateSitemap writes pages beside the sitemap and replaces old pages', a
             : Response.json([{tag: 'MATH105', name: 'Calculus I'}]),
     });
 
-    assert.equal(result.pageCount, 13);
+    assert.equal(result.pageCount, 14);
     assert.equal(result.skipped, 0);
     assert.deepEqual((await readdir(join(pagesDir, 'professor'))).sort(), ['a-prof@ku.ac.ae', 'jawadh@uaeu.ac.ae']);
     assert.equal(head(await readFile(join(pagesDir, 'professor', 'a-prof@ku.ac.ae'), 'utf8')).title,

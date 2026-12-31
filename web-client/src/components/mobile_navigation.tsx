@@ -291,6 +291,7 @@ export default function MobileNavigation() {
                                     <li><DarkModeRow/></li>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/terms-of-service">Terms</NavLink></li>
                                     <li><NavLink className={menuLinkClassName} viewTransition to="/privacy">Privacy</NavLink></li>
+                                    <li><NavLink className={menuLinkClassName} viewTransition to="/guidelines">Guidelines</NavLink></li>
                                     <li>
                                         <a className={styles.menuLink} href="https://github.com/Am4nso/uaeu-space"
                                            target="_blank" rel="noopener noreferrer" onClick={() => closeMenu(false)}>

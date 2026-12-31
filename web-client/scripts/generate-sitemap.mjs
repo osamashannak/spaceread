@@ -27,7 +27,7 @@ const DEFAULT_PAGES_DIR = fileURLToPath(new URL('../dist/pages', import.meta.url
 const PRODUCTION_ENV = fileURLToPath(new URL('../.env.production', import.meta.url));
 // App routes other than professor and course pages (see src/router/default.tsx). They get
 // a plain copy of index.html so they keep answering 200 once unknown URLs answer 404.
-export const APP_ROUTES = ['login', 'signup', 'reset-password', 'account', 'notifications', 'schedule', 'privacy', 'terms-of-service'];
+export const APP_ROUTES = ['login', 'signup', 'reset-password', 'account', 'notifications', 'schedule', 'privacy', 'terms-of-service', 'guidelines'];
 // A page file's name is its S3 key. Only plain names are written: anything else keeps
 // falling back to index.html exactly as before. Real emails and course tags all match.
 const SAFE_SEGMENT = /^[A-Za-z0-9@_-][A-Za-z0-9@._-]*$/;

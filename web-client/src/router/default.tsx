@@ -5,6 +5,7 @@ import Course from "../pages/course.tsx";
 import CourseLookup from "../pages/course_lookup.tsx";
 import TermsOfService from "../pages/legal/tos.tsx";
 import Privacy from "../pages/legal/privacy.tsx";
+import Guidelines from "../pages/legal/guidelines.tsx";
 import Login from "../pages/login.tsx";
 import SignUp from "../pages/signup.tsx";
 import Layout from "../layouts/layout.tsx";
@@ -40,6 +41,10 @@ const Router = createBrowserRouter([
             {
                 path: "privacy",
                 element: <Privacy/>
+            },
+            {
+                path: "guidelines",
+                element: <Guidelines/>
             },
             {
                 path: "professor",

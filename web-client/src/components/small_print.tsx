@@ -12,6 +12,7 @@ export default function SmallPrint() {
             <ul>
                 <li><Link to="/terms-of-service">Terms</Link></li>
                 <li><Link to="/privacy">Privacy</Link></li>
+                <li><Link to="/guidelines">Guidelines</Link></li>
                 <li><a href="https://github.com/Am4nso/uaeu-space" rel="noreferrer" target="_blank">Source code</a></li>
             </ul>
         </div>

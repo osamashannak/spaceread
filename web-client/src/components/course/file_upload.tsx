@@ -272,7 +272,7 @@ export default function FileUpload(props: { courseTag: string }) {
                        value={submitLabel}/>
 
                 <div className={styles.disclaimer}>
-                    By uploading files, you agree to the <a href={"/terms-of-service"} target={"_blank"}>Terms of Service</a> and <a href={"/privacy"} target={"_blank"}>Privacy Policy</a>.
+                    By uploading files, you agree to our <a href={"/terms-of-service"} target={"_blank"}>Terms of Service</a>, <a href={"/privacy"} target={"_blank"}>Privacy Policy</a>, and <a href={"/guidelines"} target={"_blank"}>Community Guidelines</a>.
                 </div>
 
             </fieldset>

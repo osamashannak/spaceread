@@ -1,0 +1,507 @@
+// The headings are in a rounder font than the rest of the site, and the Arabic is in its own. Only loaded here.
+@font-face {
+  font-display: swap;
+  font-family: "Baloo Bhaijaan";
+  font-weight: 400 800;
+  src: url("../../assets/fonts/baloo-bhaijaan-2-latin-variable.woff2") format("woff2");
+}
+
+@each $weight in 400, 800 {
+  @font-face {
+    font-display: swap;
+    font-family: Almarai;
+    font-weight: $weight;
+    src: url("../../assets/fonts/almarai-arabic-#{$weight}.woff2") format("woff2");
+    unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+  }
+}
+
+// Room for the picture beside the words.
+:global(main):has(.page) {
+  @media (min-width: 1200px) {
+    flex: 0 1 1040px;
+  }
+}
+
+// The picture is beside the words on wide screens and on phones held sideways, and above them everywhere else.
+@mixin beside {
+  @media (min-width: 1200px), (min-width: 1010px) and (min-aspect-ratio: 9/10), (min-width: 680px) and (max-height: 560px) {
+    @content;
+  }
+}
+
+@mixin above {
+  @media (max-width: 679px), (max-width: 1009px) and (min-height: 561px), (max-width: 1199px) and (not (min-aspect-ratio: 9/10)) and (min-height: 561px) {
+    @content;
+  }
+}
+
+.page {
+  // The bar at the top of phones, what's left of the screen, and the space that every page has above it.
+  --menu: 0px;
+  --screen: calc(100svh - var(--menu));
+  --main-top: 3rem;
+
+  color: var(--color-text);
+  font-size: 17px;
+  line-height: 28px;
+  margin: 0 auto;
+  padding: 0 24px 96px;
+
+  h1,
+  h2 {
+    font-family: "Baloo Bhaijaan", sans-serif;
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 43px;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: 58px;
+    letter-spacing: -0.03em;
+    line-height: 58px;
+  }
+
+  p,
+  ul {
+    color: var(--color-text-secondary);
+    margin-top: 16px;
+    text-wrap: pretty;
+  }
+
+  ul {
+    list-style: none;
+    margin-top: 8px;
+  }
+
+  li {
+    margin-top: 8px;
+    padding-inline-start: 24px;
+    position: relative;
+
+    &::before {
+      background-color: var(--color-brand);
+      border-radius: 50%;
+      content: "";
+      height: 8px;
+      inset-inline-start: 2px;
+      position: absolute;
+      // In the middle of the first line.
+      top: calc(0.5lh - 4px);
+      width: 8px;
+    }
+  }
+
+  a {
+    color: var(--color-link);
+    font-weight: 600;
+  }
+
+  @media (max-width: 768px) {
+    --menu: calc(var(--mobile-shell-top-height) + var(--mobile-safe-top));
+    --main-top: 12px;
+
+    padding: 0 20px 88px;
+  }
+
+  @media (max-width: 1199px) and (min-width: 1010px) {
+    h2 {
+      font-size: 34px;
+      line-height: 38px;
+    }
+  }
+
+  @media (max-width: 679px), (max-height: 560px) {
+    font-size: 16px;
+    line-height: 26px;
+
+    h1 {
+      font-size: 44px;
+      line-height: 45px;
+    }
+
+    h2 {
+      font-size: 31px;
+      line-height: 34px;
+    }
+  }
+
+  // Arabic needs taller lines, and letters that stay joined.
+  &:lang(ar) {
+    font-family: Almarai, Inter, sans-serif;
+    line-height: 32px;
+
+    h1,
+    h2 {
+      font-family: Almarai, "Baloo Bhaijaan", sans-serif;
+      font-size: 36px;
+      letter-spacing: 0;
+      line-height: 52px;
+    }
+
+    h1 {
+      font-size: 50px;
+      line-height: 68px;
+    }
+
+    @media (max-width: 1199px) and (min-width: 1010px) {
+      h2 {
+        font-size: 31px;
+        line-height: 46px;
+      }
+    }
+
+    @media (max-width: 679px), (max-height: 560px) {
+      line-height: 30px;
+
+      h1 {
+        font-size: 36px;
+        line-height: 52px;
+      }
+
+      h2 {
+        font-size: 28px;
+        line-height: 42px;
+      }
+    }
+  }
+}
+
+.bar {
+  display: flex;
+  justify-content: center;
+  view-transition-name: guideline-languages;
+
+  @include above {
+    padding-bottom: 20px;
+  }
+
+  // Stays in the corner. The words fade out before they reach it.
+  @include beside {
+    background: linear-gradient(var(--color-bg) 72px, transparent);
+    direction: ltr;
+    height: 96px;
+    justify-content: flex-end;
+    margin: calc(-1 * var(--main-top)) 0 -96px;
+    padding-top: 24px;
+    pointer-events: none;
+    position: sticky;
+    top: var(--menu);
+    z-index: 2;
+  }
+}
+
+.languages {
+  background-color: var(--color-fill);
+  border-radius: 999px;
+  direction: ltr;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 40px;
+  padding: 4px;
+  pointer-events: auto;
+  width: 204px;
+
+  button {
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    grid-row: 1;
+    line-height: 20px;
+    padding: 6px 0;
+    position: relative;
+
+    // On top of the thumb, which is in one of the same two places.
+    &:first-of-type {
+      grid-column: 1;
+    }
+
+    &:last-of-type {
+      grid-column: 2;
+    }
+
+    &:lang(ar) {
+      font-family: Almarai, sans-serif;
+      font-weight: 800;
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.thumb {
+  background-color: var(--color-bg);
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(15, 20, 25, 0.18);
+  grid-column: 1;
+  grid-row: 1;
+
+  .inArabic & {
+    transform: translateX(100%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 0.32s cubic-bezier(0.3, 0.8, 0.2, 1);
+  }
+}
+
+// At the bottom of the first screen, until the reader scrolls.
+.scroll {
+  background: none;
+  border: 0;
+  border-radius: 12px;
+  bottom: 20px;
+  color: var(--color-brand);
+  cursor: pointer;
+  display: block;
+  height: 52px;
+  margin: -52px auto 0;
+  padding: 0;
+  position: sticky;
+  transition: opacity 0.3s ease, visibility 0.3s;
+  width: 64px;
+
+  svg {
+    display: block;
+    height: 40px;
+    margin: 0 auto;
+    // The arrows move a little below it.
+    overflow: visible;
+    width: 44px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+  }
+
+  &.scrolled {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  // The upper one lights up first, so the light moves down.
+  @media (prefers-reduced-motion: no-preference) {
+    path {
+      animation: point-down 1.6s ease-in-out infinite both;
+    }
+
+    path + path {
+      animation-delay: 0.22s;
+    }
+  }
+}
+
+@keyframes point-down {
+  0%,
+  70%,
+  100% {
+    opacity: 0.5;
+    transform: none;
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(5px);
+  }
+}
+
+// One picture stays on the screen while the words move.
+.stage {
+  display: grid;
+  position: sticky;
+  top: var(--menu);
+  view-transition-name: guideline-picture;
+
+  > div {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: scale(0.94);
+    transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.3, 0.8, 0.2, 1);
+  }
+
+  > .shown {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.story {
+  // In Arabic, they change sides.
+  @include beside {
+    column-gap: clamp(40px, 5vw, 64px);
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+
+    .stage {
+      align-items: center;
+      height: var(--screen);
+    }
+
+    section {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: calc(var(--screen) * 0.88);
+      padding: 56px 0;
+      scroll-margin-top: calc(var(--menu) + var(--screen) * 0.06);
+    }
+
+    .top {
+      min-height: var(--screen);
+    }
+  }
+
+  @media (min-width: 1200px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+
+  // The words disappear under the picture. Each rule fills the rest of the screen.
+  @include above {
+    --picture: clamp(150px, 26svh, 340px);
+    --opening: 1.3;
+    // Tall screens have some of their empty space at the top.
+    --lead: max(0px, (100svh - 720px) * 0.22);
+
+    margin: 0 auto;
+    max-width: 540px;
+    padding-top: var(--lead);
+
+    .stage {
+      height: var(--picture);
+      justify-items: center;
+      z-index: 1;
+
+      // Behind the picture. Also covers the words between it and the top of the screen.
+      &::before {
+        background: linear-gradient(var(--color-bg) calc(100% - 32px), transparent);
+        content: "";
+        inset: calc(-1 * var(--menu)) 0 -32px;
+        position: absolute;
+        z-index: -1;
+      }
+
+      > div {
+        transform-origin: top;
+        width: calc(var(--picture) * 1.25);
+      }
+    }
+
+    // Larger until the reader scrolls.
+    .opening {
+      &::before {
+        display: none;
+      }
+
+      > .shown {
+        transform: scale(var(--opening));
+      }
+    }
+
+    section {
+      min-height: calc(var(--screen) - var(--picture));
+      padding: 24px 0 64px;
+      scroll-margin-top: calc(var(--menu) + var(--picture));
+    }
+
+    // Nothing comes after it that needs a new screen.
+    section:last-child {
+      min-height: calc((var(--screen) - var(--picture)) * 0.6);
+      padding-bottom: 0;
+    }
+
+    h2 {
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .top {
+      min-height: calc(var(--screen) - var(--picture) - var(--main-top) - var(--lead) - 60px);
+      padding: calc(var(--picture) * (var(--opening) - 1) + 20px) 0 84px;
+      text-align: center;
+
+      p {
+        margin-inline: auto;
+        max-width: 440px;
+        text-wrap: balance;
+      }
+    }
+
+    @media (max-height: 700px) {
+      --opening: 1.1;
+    }
+  }
+}
+
+// On the smallest phones, the words already continue below the screen.
+@include above {
+  .scroll {
+    @media (max-height: 600px) {
+      display: none;
+    }
+  }
+}
+
+.page .smallPrint {
+  border-top: 1px solid var(--color-border-medium);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 21px;
+  margin-top: 64px;
+  padding-top: 20px;
+
+  &:lang(ar) {
+    font-size: 14px;
+    line-height: 24px;
+  }
+}
+
+// Changing the language. Below the picture, one language fades into the other.
+:global {
+  ::view-transition-group(guideline-picture),
+  ::view-transition-group(guideline-words) {
+    animation-duration: 300ms;
+  }
+
+  // The thumb slides by itself.
+  ::view-transition-old(guideline-languages) {
+    display: none;
+  }
+
+  ::view-transition-new(guideline-languages) {
+    animation: none;
+  }
+
+  // With the picture beside the words, it glides to the other side, and the new words appear once it has passed.
+  @include beside {
+    ::view-transition-group(guideline-picture),
+    ::view-transition-group(guideline-words) {
+      animation-duration: 520ms;
+      animation-timing-function: cubic-bezier(0.3, 0.8, 0.2, 1);
+    }
+
+    // Gone after a quarter of the time.
+    ::view-transition-old(guideline-words) {
+      animation-duration: 520ms;
+      animation-timing-function: linear(0, 1 25%, 1);
+    }
+
+    ::view-transition-new(guideline-words) {
+      animation-delay: 240ms;
+      animation-duration: 280ms;
+    }
+  }
+}

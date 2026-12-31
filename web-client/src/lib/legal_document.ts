@@ -2,7 +2,7 @@
 //
 //   # Title             starts a section, "4."
 //   (an empty line)     starts a clause, "4.2"
-//   **Title.** Text     gives a clause its title
+//   **Title.** Text     gives a clause a bold lead-in (inline **bold** also works)
 //   - Item              is lettered, so it can be cited as "4.2(a)"
 //   | A | B | C         is a table row, and the first one is the heading
 //   [text](/address)    is a link
@@ -23,6 +23,7 @@ export interface LegalClause {
 }
 
 export interface LegalSection {
+    id: string;
     number: string;
     title: string;
     clauses: LegalClause[];
@@ -42,7 +43,8 @@ export function parseLegalText(source: string): LegalSection[] {
 
     for (const part of source.trim().split(/\n\s*\n/)) {
         if (part.startsWith("# ")) {
-            sections.push({number: String(sections.length + 1), title: part.slice(2).trim(), clauses: []});
+            const number = String(sections.length + 1);
+            sections.push({id: number, number, title: part.slice(2).trim(), clauses: []});
             continue;
         }
 
@@ -69,7 +71,7 @@ function parseBlocks(text: string): LegalBlock[] {
             if (last?.type === "list") last.items.push(item);
             else blocks.push({type: "list", items: [item]});
         } else if (line.startsWith("| ")) {
-            const cells = line.slice(2).split(" | ").map((cell) => cell.trim());
+            const cells = line.slice(2).replace(/\s*\|\s*$/, "").split(" | ").map((cell) => cell.trim());
             if (last?.type === "table") last.rows.push(cells);
             else blocks.push({type: "table", head: cells, rows: []});
         } else {

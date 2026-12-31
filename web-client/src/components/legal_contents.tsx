@@ -9,22 +9,22 @@ const READING_LINE = 120;
 
 function useCurrentSection(sections: LegalSection[]) {
     const {hash} = useLocation();
-    const [current, setCurrent] = useState(sections[0].number);
+    const [current, setCurrent] = useState(sections[0].id);
 
     useEffect(() => {
-        const top = (number: string) => document.getElementById(number)?.getBoundingClientRect().top ?? Infinity;
+        const top = (id: string) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity;
 
         const update = () => {
             const isAtEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
             if (isAtEnd && window.scrollY > 0) {
                 // The last sections are too short to reach the line, so go by the link that was followed.
-                const linked = sections.find(({number}) => hash === `#${number}` && top(number) >= 0);
-                setCurrent((linked ?? sections[sections.length - 1]).number);
+                const linked = sections.find(({id}) => hash === `#${id}` && top(id) >= 0);
+                setCurrent((linked ?? sections[sections.length - 1]).id);
                 return;
             }
 
-            const started = sections.filter(({number}) => top(number) <= READING_LINE);
-            setCurrent((started[started.length - 1] ?? sections[0]).number);
+            const started = sections.filter(({id}) => top(id) <= READING_LINE);
+            setCurrent((started[started.length - 1] ?? sections[0]).id);
         };
 
         update();
@@ -44,15 +44,15 @@ function SectionLinks({sections, current, onSelect}: { sections: LegalSection[],
 
     return (
         <ol>
-            {sections.map(({number, title}) => (
-                <li key={number}>
+            {sections.map(({id, number, title}) => (
+                <li key={id}>
                     <Link
-                        to={`#${number}`}
-                        aria-current={number === current ? "location" : undefined}
+                        to={`#${id}`}
+                        aria-current={id === current ? "location" : undefined}
                         onClick={() => {
                             onSelect?.();
-                            if (hash === `#${number}`) {
-                                document.getElementById(number)?.scrollIntoView();
+                            if (hash === `#${id}`) {
+                                document.getElementById(id)?.scrollIntoView();
                             }
                         }}
                     >
