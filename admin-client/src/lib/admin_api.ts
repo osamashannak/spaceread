@@ -189,6 +189,7 @@ export type AdminReplyDecisionResponse = {
     review: AdminReview;
     reply: AdminReviewReply;
     action: string;
+    resolved_report_count?: number;
 };
 
 export type AdminCourseFileDecisionResponse = {
@@ -343,6 +344,18 @@ export type AdminReviewReport = AdminSender & {
     resolution_note?: string;
 };
 
+/** A report on a reply. Any decision on the reply closes it. */
+export type AdminReplyReport = AdminSender & {
+    id: string;
+    reply_id: string;
+    reason: string;
+    session_id?: string;
+    user_id?: string;
+    created_at: string;
+    resolved: boolean;
+    resolved_at?: string;
+};
+
 export type AdminReviewReply = AdminSender & {
     id: string;
     review_id: string;
@@ -362,6 +375,7 @@ export type AdminReviewReply = AdminSender & {
     like_count: number;
     session_id: string;
     user_id?: string;
+    open_report_count?: number;
 };
 
 export type AdminReviewRating = AdminSender & {
@@ -390,6 +404,7 @@ export type AdminModerationAction = {
 export type AdminReviewReplyResponse = {
     reply: AdminReviewReply;
     parent_review: AdminReview;
+    reports?: AdminReplyReport[];
     likes: AdminReplyLike[];
     action_history: AdminModerationAction[];
 };
@@ -504,13 +519,16 @@ export type AdminReviewReplySummary = {
     gif?: string;
     /** The start of the review this replies to. */
     review_text: string;
+    open_report_count?: number;
 };
 
 export type AdminReviewReportSummary = {
     id: string;
     review_id: string;
+    /** Set when the report is on a reply to the review. */
+    reply_id?: string;
     reason: string;
-    session_id: string;
+    session_id?: string;
     user_id?: string;
     created_at: string;
     resolved: boolean;
@@ -843,6 +861,7 @@ export type AdminCatalogCourseListResponse = {
 /** Decisions that can be made now. */
 export type AdminQueueCounts = {
     reported_reviews: number;
+    reported_replies: number;
     held_reviews: number;
     course_files: number;
     professor_requests: number;
@@ -958,7 +977,7 @@ export async function searchAdmin(query: string, signal?: AbortSignal) {
 
 type FeedQuery = { visible?: "any" | "visible" | "hidden"; search?: string; limit?: number; offset?: number };
 
-export async function listAdminReviewReplies(query: FeedQuery, signal?: AbortSignal) {
+export async function listAdminReviewReplies(query: FeedQuery & { open_reports?: "has" }, signal?: AbortSignal) {
     return adminFetch<{ replies: AdminReviewReplySummary[]; has_more: boolean }>(`/review-replies?${queryString(query)}`, {signal});
 }
 
@@ -1201,6 +1220,11 @@ export async function setReviewReplyVisibility(
         method: "POST",
         body: JSON.stringify(body),
     });
+}
+
+/** Undoes the last decision on a reply, and opens the reports it closed again. */
+export async function reopenReviewReply(replyId: string) {
+    return adminFetch<AdminReplyDecisionResponse>(`/review-replies/${encodeURIComponent(replyId)}/reopen`, {method: "POST", body: "{}"});
 }
 
 export async function setReviewAttachmentVisibility(

@@ -38,7 +38,7 @@ export const navigation: { label?: string; items: NavItem[] }[] = [
             {to: "/reviews/reported", label: "Reported", icon: Flag, queue: "reported_reviews", keywords: "reviews reports moderation"},
             {to: "/reviews/held", label: "Held by the filter", icon: EyeOff, queue: "held_reviews", keywords: "reviews automatic hidden flagged"},
             {to: "/reviews", label: "All reviews", icon: MessageSquareText},
-            {to: "/replies", label: "Replies", icon: MessagesSquare, keywords: "comments"},
+            {to: "/replies", label: "Replies", icon: MessagesSquare, queue: "reported_replies", keywords: "comments reported reports"},
             {to: "/photos", label: "Photos", icon: ImageIcon, keywords: "attachments images"},
             {to: "/fakes/votes", section: "/fakes", label: "Suspected fakes", icon: VenetianMask, keywords: "suspicious ratings votes likes repeated spam duplicate"},
         ],

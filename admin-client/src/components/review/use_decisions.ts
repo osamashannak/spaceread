@@ -1,6 +1,6 @@
 import {useCallback} from "react";
 import {useToast} from "@/components/ui/toast";
-import {type AdminReview, type AdminReviewReply, reopenReview, setReviewReplyVisibility, setReviewVisibility} from "@/lib/admin_api";
+import {type AdminReview, type AdminReviewReply, reopenReview, reopenReviewReply, setReviewReplyVisibility, setReviewVisibility} from "@/lib/admin_api";
 import {announce} from "@/lib/changes";
 import {count, errorMessage} from "@/lib/format";
 
@@ -24,11 +24,12 @@ export function useDecisions() {
         return review;
     }, [toast, undoReview]);
 
-    const decideReply = useCallback(async (id: string, visible: boolean, reasonCode?: string) => {
-        const {reply} = await setReviewReplyVisibility(id, {visible, reason_code: reasonCode});
+    const decideReply = useCallback(async (target: AdminReviewReply, visible: boolean, reasonCode?: string) => {
+        const {reply, resolved_report_count: closed = 0} = await setReviewReplyVisibility(target.id, {visible, reason_code: reasonCode});
         announce({kind: "reply", reply});
-        toast(visible ? "Reply is public now" : "Reply hidden", () => {
-            setReviewReplyVisibility(id, {visible: !visible})
+        const result = !visible ? "Reply hidden" : target.visible ? "Reply kept public" : "Reply is public now";
+        toast(closed > 0 ? `${result}, ${count(closed, "report")} closed` : result, () => {
+            reopenReviewReply(target.id)
                 .then(response => {
                     announce({kind: "reply", reply: response.reply});
                     toast("Decision undone");

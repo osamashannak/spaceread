@@ -16,7 +16,7 @@ import {useToast} from "@/components/ui/toast";
 import {useAdminData} from "@/layouts/admin_data";
 import {type AdminReview, getAdminReview, getAdminReviewReply, pinReview, setReviewAttachmentVisibility} from "@/lib/admin_api";
 import {announce, useChanges} from "@/lib/changes";
-import {errorMessage, formatDateTime} from "@/lib/format";
+import {count, errorMessage, formatDateTime} from "@/lib/format";
 import {isHeld, isUnchecked, reviewStatus} from "@/lib/labels";
 import {publicSiteUrl} from "@/lib/public_site";
 
@@ -53,7 +53,8 @@ export function ReviewDetails({id}: { id: string }) {
                             {review.replies.map(reply => (
                                 <li key={reply.id}>
                                     <Row
-                                        badge={reply.deleted_at ? <Badge>Deleted</Badge> : !reply.visible && <Badge variant="danger">Hidden</Badge>}
+                                        badge={reply.deleted_at ? <Badge>Deleted</Badge> : !reply.visible ? <Badge variant="danger">Hidden</Badge>
+                                            : Boolean(reply.open_report_count) && <Badge variant="warning">{count(reply.open_report_count!, "report")}</Badge>}
                                         time={reply.created_at}
                                         title={reply.author ?? "Student"}
                                         onOpen={() => open("reply", reply.id)}
@@ -113,7 +114,8 @@ export function ReplyDetails({id}: { id: string }) {
     });
 
     if (!data) return <PanelFrame state={{error, reload}} title="Reply"/>;
-    const {reply, parent_review: parent} = data;
+    const {reply, parent_review: parent, reports = []} = data;
+    const reported = reports.some(report => !report.resolved);
     return (
         <>
             <PanelFrame identities subtitle={`On a review of ${parent.professor_name}`} title={reply.author ? `Reply by ${reply.author}` : "Reply"}>
@@ -126,6 +128,7 @@ export function ReplyDetails({id}: { id: string }) {
                     <WrittenText className={styles.leadText} text={reply.text}/>
                     <ReviewMedia review={reply}/>
                 </div>
+                {reports.length > 0 && <Section title="Reports" total={reports.length}><ReportList reports={reports}/></Section>}
                 <Section title="The review">
                     <ul className={styles.rows}>
                         <li>
@@ -139,8 +142,10 @@ export function ReplyDetails({id}: { id: string }) {
                 {data.action_history.length > 0 && <Section title="Earlier decisions"><DecisionHistory actions={data.action_history}/></Section>}
             </PanelFrame>
             {!reply.deleted_at && (
-                <Decision canHide={reply.visible} hideLabel="Hide" onHide={reason => decideReply(id, false, reason)}>
-                    {run => !reply.visible && <Button type="button" onClick={() => run(() => decideReply(id, true))}><Check size={16}/> Make public</Button>}
+                <Decision canHide={reply.visible} hideLabel="Hide" onHide={reason => decideReply(reply, false, reason)}>
+                    {run => (!reply.visible || reported) && (
+                        <Button type="button" onClick={() => run(() => decideReply(reply, true))}><Check size={16}/> {reply.visible ? "Keep public" : "Make public"}</Button>
+                    )}
                 </Decision>
             )}
         </>

@@ -14,6 +14,7 @@ import styles from "./home.module.scss";
 
 const queues: { key: keyof AdminQueueCounts; to: string; label: string }[] = [
     {key: "reported_reviews", to: "/reviews/reported", label: "Reported reviews"},
+    {key: "reported_replies", to: "/replies?show=reported", label: "Reported replies"},
     {key: "held_reviews", to: "/reviews/held", label: "Held by the filter"},
     {key: "course_files", to: "/files/review", label: "Files to review"},
     {key: "professor_requests", to: "/requests", label: "Professor requests"},

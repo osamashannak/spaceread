@@ -369,6 +369,27 @@ export const reportReview = async (reviewId: string, reason: string) => {
     return response.success as boolean ?? false;
 }
 
+/** Resolves to an error message, or undefined when the report was sent. */
+export const reportReply = async (replyId: string, reason: string) => {
+    const failed = "Failed to report reply. Please try again later.";
+
+    try {
+        const response = await fetch(HOST + "/comment/reply/report", {
+            method: "POST",
+            headers: {
+                'Content-Type': 'application/json',
+                ...csrfHeader()
+            },
+            body: JSON.stringify({reply_id: replyId, reason}),
+            credentials: "include"
+        });
+        if (response.ok) return undefined;
+        return response.status === 404 ? "This reply isn't available anymore." : failed;
+    } catch {
+        return failed;
+    }
+}
+
 export const deleteReply = async (replyId: string) => {
     let response;
 

@@ -124,7 +124,7 @@ function Activity({activity}: { activity: AdminEntityActivity }) {
         ))],
         ["Reports they sent", reports.length, reports.map(report => (
             <li key={report.id}>
-                <Row badge={report.resolved && <Badge>Closed</Badge>} time={report.created_at} title={parseReport(report.reason).category} onOpen={() => open("review", report.review_id)}>
+                <Row badge={report.resolved && <Badge>Closed</Badge>} time={report.created_at} title={parseReport(report.reason).category} onOpen={() => report.reply_id ? open("reply", report.reply_id) : open("review", report.review_id)}>
                     <WrittenText clamp text={report.review_text}/>
                 </Row>
             </li>

@@ -4,7 +4,7 @@ import {DetailsLink} from "@/components/details/details_context";
 import {Badge} from "@/components/ui/badge";
 import {ZoomImage} from "@/components/ui/zoom_image";
 import {useAdminData} from "@/layouts/admin_data";
-import type {AdminReview, AdminReviewReport, AdminSender} from "@/lib/admin_api";
+import type {AdminReplyReport, AdminReview, AdminReviewReport, AdminSender} from "@/lib/admin_api";
 import {count, deviceName, formatExactTime, formatNumber, timeAgo} from "@/lib/format";
 import {type Status, parseReport} from "@/lib/labels";
 import {cn} from "@/lib/utils";
@@ -63,7 +63,7 @@ export function ReviewMedia({review, small}: { review: Pick<AdminReview, "attach
     );
 }
 
-export function ReportList({reports}: { reports: AdminReviewReport[] }) {
+export function ReportList({reports}: { reports: (AdminReviewReport | AdminReplyReport)[] }) {
     // Open ones first. The server returns each part from newest to oldest.
     const sorted = [...reports].sort((a, b) => Number(a.resolved) - Number(b.resolved));
     return (

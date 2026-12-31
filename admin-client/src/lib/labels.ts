@@ -37,7 +37,7 @@ export function fileStatus(file: Pick<AdminCourseFileSummary, "visible" | "revie
     return file.reviewed ? {label: "Rejected", tone: "danger"} : {label: "Not reviewed", tone: "info"};
 }
 
-// The categories offered by the public site's report window, and the reason that fits each.
+// The categories offered by the public site's report windows for reviews and replies, and the reason that fits each.
 const reportCategories: Record<string, string> = {
     "Personal attack or character insult": "personal_attack",
     "Profanity, slurs, or abusive language": "profanity_slur",
@@ -48,6 +48,8 @@ const reportCategories: Record<string, string> = {
     "Privacy concern": "personal_or_sensitive_info",
     "Spam, gibberish, duplicate, or not a genuine review": "spam",
     "Question rather than a review": "irrelevant_or_low_quality",
+    "Trying to identify or pressure someone": "personal_or_sensitive_info",
+    "Spam or off-topic": "spam",
 };
 
 /** Splits "Privacy concern: my phone number" into what was chosen and what was typed. */

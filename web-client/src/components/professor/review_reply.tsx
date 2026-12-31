@@ -11,6 +11,8 @@ import {useDispatch} from "react-redux";
 import {removeReply} from "../../redux/slice/professor_slice.ts";
 import {useReply} from "../../context/reply.ts";
 import ReplyComposeModal from "../modal/reply_compose_modal.tsx";
+import ReportReplyModal from "../modal/report_reply_modal.tsx";
+import {useModal} from "../../context/modal.ts";
 
 
 export default function ReviewReply({reply, reviewId, op}: { reply: ReviewReplyAPI, reviewId: string, op: boolean }) {
@@ -18,6 +20,7 @@ export default function ReviewReply({reply, reviewId, op}: { reply: ReviewReplyA
     const [replyCompose, showReplyCompose] = useState(false);
     const replyTextRef = useRef<HTMLParagraphElement>(null);
     const context = useReply();
+    const modal = useModal();
 
     const dispatch = useDispatch();
 
@@ -71,16 +74,17 @@ export default function ReviewReply({reply, reviewId, op}: { reply: ReviewReplyA
                         }}>
                             <span>Reply</span>
                         </button>
-                        {
-                            reply.self && <>
-                                <div className={"text-separator"}>
-                                    <span>·</span>
-                                </div>
-                                <button type="button" className={styles.replyButton} onClick={deleteReplyPressed}>
-                                    <span>Delete</span>
-                                </button>
-                            </>
-                        }
+                        <div className={"text-separator"}>
+                            <span>·</span>
+                        </div>
+                        {reply.self ?
+                            <button type="button" className={styles.replyButton} onClick={deleteReplyPressed}>
+                                <span>Delete</span>
+                            </button>
+                            : <button type="button" className={styles.replyButton}
+                                      onClick={() => modal.openModal(ReportReplyModal, {replyId: reply.id})}>
+                                <span>Report</span>
+                            </button>}
                     </div>
                     <ReplyLike id={reply.id} likes={reply.like_count} self={reply.liked}/>
                 </div>
