@@ -552,70 +552,20 @@ func (db *AdminDB) SetReviewVisibility(ctx context.Context, decision ReviewVisib
 	}, nil
 }
 
-// ErrNothingToUndo is returned when a review has no decision that can be undone.
-var ErrNothingToUndo = errors.New("review has no decision to undo")
+// ErrNothingToUndo is returned when a review or reply has no decision that can be undone.
+var ErrNothingToUndo = errors.New("no decision to undo")
 
 // ReopenReview undoes the last decision on a review: it goes back to the state it
 // had before, and the reports that decision closed are opened again.
 func (db *AdminDB) ReopenReview(ctx context.Context, reviewID int64, actorUserID *int64) (*v1.AdminReview, error) {
 	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
-		// A decision is logged in the transaction that sets reviewed_at, so the two times match.
-		var state string
-		err := tx.QueryRow(ctx, `
-			SELECT log.previous_state::text
-			FROM professor.review r
-			JOIN moderation.action_log log ON log.target_type = 'professor_review'
-				AND log.target_id = r.id::text AND log.created_at = r.reviewed_at
-				AND log.action IN ('approve', 'hide', 'restore')
-			WHERE r.id = $1 AND r.deleted_at IS NULL
-			FOR UPDATE OF r`, reviewID).Scan(&state)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNothingToUndo
-		}
-		if err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, `
+		return undoDecision(ctx, tx, "professor_review", "professor.review", `
 			UPDATE professor.review_report rr
 			SET resolved = false, resolved_at = NULL, resolver_user_id = NULL,
 				resolution_action = NULL, resolution_reason_code = NULL, resolution_note = NULL
 			FROM professor.review r
-			WHERE r.id = $1 AND rr.review_id = r.id AND rr.resolved_at = r.reviewed_at`, reviewID); err != nil {
-			return err
-		}
-
-		var previousState, nextState []byte
-		if err := tx.QueryRow(ctx, `
-			WITH current AS (
-				SELECT id, jsonb_build_object(
-					'visible', visible, 'reviewed', reviewed, 'reviewed_at', reviewed_at, 'reviewer_user_id', reviewer_user_id,
-					'moderation_reason_code', moderation_reason_code, 'moderation_note', moderation_note) AS state
-				FROM professor.review WHERE id = $1
-			)
-			UPDATE professor.review r
-			SET visible = (old.state->>'visible')::boolean,
-				reviewed = (old.state->>'reviewed')::boolean,
-				reviewed_at = (old.state->>'reviewed_at')::timestamptz,
-				reviewer_user_id = (old.state->>'reviewer_user_id')::bigint,
-				moderation_reason_code = old.state->>'moderation_reason_code',
-				moderation_note = old.state->>'moderation_note'
-			FROM current, (SELECT $2::jsonb AS state) old
-			WHERE r.id = current.id
-			RETURNING current.state, jsonb_build_object('visible', r.visible, 'reviewed', r.reviewed)`,
-			reviewID, state).Scan(&previousState, &nextState); err != nil {
-			return err
-		}
-		note := "Decision undone."
-		return insertActionLog(ctx, tx, actionLogInput{
-			ActorUserID:   actorUserID,
-			TargetType:    "professor_review",
-			TargetID:      strconv.FormatInt(reviewID, 10),
-			Action:        "edit",
-			Note:          &note,
-			PreviousState: previousState,
-			NextState:     nextState,
-		})
+			WHERE r.id = $1 AND rr.review_id = r.id AND rr.resolved_at = r.reviewed_at`,
+			reviewID, actorUserID)
 	})
 	if err != nil {
 		return nil, err
@@ -625,6 +575,64 @@ func (db *AdminDB) ReopenReview(ctx context.Context, reviewID int64, actorUserID
 		err = ErrNotFound
 	}
 	return review, err
+}
+
+// undoDecision puts a review or reply back to the state before the last decision. reopenReports runs
+// first, and opens the reports that were closed at the item's reviewed_at.
+func undoDecision(ctx context.Context, tx pgx.Tx, targetType, table, reopenReports string, id int64, actorUserID *int64) error {
+	// A decision is logged in the transaction that sets reviewed_at, so the two times match.
+	var state string
+	err := tx.QueryRow(ctx, `
+		SELECT log.previous_state::text
+		FROM `+table+` r
+		JOIN moderation.action_log log ON log.target_type = $2
+			AND log.target_id = r.id::text AND log.created_at = r.reviewed_at
+			AND log.action IN ('approve', 'hide', 'restore')
+		WHERE r.id = $1 AND r.deleted_at IS NULL
+		FOR UPDATE OF r`, id, targetType).Scan(&state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNothingToUndo
+	}
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, reopenReports, id); err != nil {
+		return err
+	}
+
+	// Marking a reply as reviewed doesn't log whether it was visible, because that stays the same.
+	var previousState, nextState []byte
+	if err := tx.QueryRow(ctx, `
+		WITH current AS (
+			SELECT id, jsonb_build_object(
+				'visible', visible, 'reviewed', reviewed, 'reviewed_at', reviewed_at, 'reviewer_user_id', reviewer_user_id,
+				'moderation_reason_code', moderation_reason_code, 'moderation_note', moderation_note) AS state
+			FROM `+table+` WHERE id = $1
+		)
+		UPDATE `+table+` r
+		SET visible = COALESCE((old.state->>'visible')::boolean, r.visible),
+			reviewed = (old.state->>'reviewed')::boolean,
+			reviewed_at = (old.state->>'reviewed_at')::timestamptz,
+			reviewer_user_id = (old.state->>'reviewer_user_id')::bigint,
+			moderation_reason_code = old.state->>'moderation_reason_code',
+			moderation_note = old.state->>'moderation_note'
+		FROM current, (SELECT $2::jsonb AS state) old
+		WHERE r.id = current.id
+		RETURNING current.state, jsonb_build_object('visible', r.visible, 'reviewed', r.reviewed)`,
+		id, state).Scan(&previousState, &nextState); err != nil {
+		return err
+	}
+	note := "Decision undone."
+	return insertActionLog(ctx, tx, actionLogInput{
+		ActorUserID:   actorUserID,
+		TargetType:    targetType,
+		TargetID:      strconv.FormatInt(id, 10),
+		Action:        "edit",
+		Note:          &note,
+		PreviousState: previousState,
+		NextState:     nextState,
+	})
 }
 
 func (db *AdminDB) KeepLatestReviewInPair(ctx context.Context, decision ReviewPairKeepLatestDecision) (*PairDecisionResult, error) {
@@ -1866,7 +1874,8 @@ func (db *AdminDB) attachReplies(ctx context.Context, ids []int64, reviewsByID m
 			r.op,
 			r.like_count,
 			r.session_id,
-			r.user_id,`+senderColumns("r", "s")+`
+			r.user_id,
+			(SELECT count(*) FROM professor.reply_report rp WHERE rp.reply_id = r.id AND rp.resolved_at IS NULL),`+senderColumns("r", "s")+`
 		FROM professor.review_reply r
 		LEFT JOIN professor.reply_name rn
 			ON rn.review_id = r.review_id AND rn.session_id = r.session_id
@@ -1905,6 +1914,7 @@ func (db *AdminDB) attachReplies(ctx context.Context, ids []int64, reviewsByID m
 			&reply.LikeCount,
 			&reply.SessionID,
 			&reply.UserID,
+			&reply.OpenReportCount,
 		}, senderTargets(&reply.AdminSender)...)...); err != nil {
 			return err
 		}

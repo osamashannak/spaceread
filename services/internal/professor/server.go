@@ -97,6 +97,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /comment/reply/name", s.gateway.OptionalAuthMiddleware(s.GetReplyName()))
 	mux.Handle("POST /comment/reply", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.PostReply())))
 	mux.Handle("DELETE /comment/reply", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.DeleteReply())))
+	mux.Handle("POST /comment/reply/report", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.ReportReply())))
 	mux.Handle("POST /comment/reply/like", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.LikeReply())))
 	mux.Handle("DELETE /comment/reply/like", s.gateway.OptionalAuthMiddleware(s.gateway.RequireCSRF(s.UnlikeReply())))
 

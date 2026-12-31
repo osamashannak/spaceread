@@ -92,10 +92,12 @@ var statsSources = []statsSource{
 		`SELECT created_at AT TIME ZONE 'UTC' AS ts FROM account.session WHERE `+naiveRange("created_at"),
 		func(c *v1.AdminStatsCounts, n int64) { c.Sessions += n }),
 	countSource("reports",
-		`SELECT created_at AT TIME ZONE 'UTC' AS ts FROM professor.review_report WHERE `+naiveRange("created_at"),
+		`SELECT created_at AT TIME ZONE 'UTC' AS ts FROM professor.review_report WHERE `+naiveRange("created_at")+`
+			UNION ALL SELECT created_at FROM professor.reply_report WHERE `+tzRange("created_at"),
 		func(c *v1.AdminStatsCounts, n int64) { c.Reports += n }),
 	countSource("reports_resolved",
-		`SELECT resolved_at AS ts FROM professor.review_report WHERE `+tzRange("resolved_at"),
+		`SELECT resolved_at AS ts FROM professor.review_report WHERE `+tzRange("resolved_at")+`
+			UNION ALL SELECT resolved_at FROM professor.reply_report WHERE `+tzRange("resolved_at"),
 		func(c *v1.AdminStatsCounts, n int64) { c.ReportsResolved += n }),
 	{
 		// Daily view and download counters are written by triggers (migration 000020). Visitors are only
@@ -161,7 +163,8 @@ const statsBacklogQuery = `
 			AND created_at >= (now() AT TIME ZONE 'UTC') - interval '30 days'),
 		(SELECT count(*) FROM professor.review_reply WHERE NOT reviewed AND deleted_at IS NULL),
 		(SELECT count(*) FROM course.file cf WHERE NOT cf.reviewed OR ` + hasOpenReportSQL + `),
-		(SELECT count(*) FROM professor.review_report WHERE NOT resolved),
+		(SELECT count(*) FROM professor.review_report WHERE NOT resolved)
+			+ (SELECT count(*) FROM professor.reply_report WHERE resolved_at IS NULL),
 		(SELECT count(*) FROM professor.professor_request WHERE status = 'pending')`
 
 // Median hours from submission to decision, for decisions made in the current period.
@@ -171,8 +174,11 @@ const statsTurnaroundQuery = `
 			FROM professor.review WHERE reviewed_at >= $1::timestamptz AND reviewed_at < $2::timestamptz),
 		(SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM reviewed_at - created_at)::float8 / 3600)
 			FROM course.file WHERE reviewed_at >= $1::timestamptz AND reviewed_at < $2::timestamptz),
-		(SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at - (created_at AT TIME ZONE 'UTC'))::float8 / 3600)
-			FROM professor.review_report WHERE resolved_at >= $1::timestamptz AND resolved_at < $2::timestamptz),
+		(SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM resolved_at - created_at)::float8 / 3600)
+			FROM (
+				SELECT created_at AT TIME ZONE 'UTC' AS created_at, resolved_at FROM professor.review_report
+				UNION ALL SELECT created_at, resolved_at FROM professor.reply_report
+			) report WHERE resolved_at >= $1::timestamptz AND resolved_at < $2::timestamptz),
 		(SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM reviewed_at - created_at)::float8 / 3600)
 			FROM professor.professor_request WHERE status <> 'pending' AND reviewed_at >= $1::timestamptz AND reviewed_at < $2::timestamptz)`
 

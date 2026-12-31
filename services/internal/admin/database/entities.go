@@ -35,9 +35,10 @@ type ReviewReplyNoteDecision struct {
 }
 
 type ReplyDecisionResult struct {
-	Review *v1.AdminReview
-	Reply  *v1.AdminReviewReply
-	Action string
+	Review              *v1.AdminReview
+	Reply               *v1.AdminReviewReply
+	Action              string
+	ResolvedReportCount int64
 }
 
 func (db *AdminDB) GetReviewReplyDetail(ctx context.Context, id int64) (*v1.AdminReviewReplyResponse, error) {
@@ -61,6 +62,10 @@ func (db *AdminDB) GetReviewReplyDetail(ctx context.Context, id int64) (*v1.Admi
 	if err != nil {
 		return nil, err
 	}
+	reports, err := db.listReplyReports(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	actions, err := db.listActionsForTargets(ctx, []string{"review_reply"}, [][]string{{strconv.FormatInt(id, 10)}}, nil)
 	if err != nil {
 		return nil, err
@@ -69,6 +74,7 @@ func (db *AdminDB) GetReviewReplyDetail(ctx context.Context, id int64) (*v1.Admi
 	return &v1.AdminReviewReplyResponse{
 		Reply:         *reply,
 		ParentReview:  *review,
+		Reports:       reports,
 		Likes:         likes,
 		ActionHistory: actions,
 	}, nil
@@ -155,11 +161,21 @@ func (db *AdminDB) SetReviewReplyVisibility(ctx context.Context, decision Review
 		return nil, err
 	}
 
+	closed, err := closeReplyReports(ctx, tx, decision.ReplyID, decision.ActorUserID)
+	if err != nil {
+		return nil, err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
 
-	return db.replyDecisionResult(ctx, reviewID, decision.ReplyID, action)
+	result, err := db.replyDecisionResult(ctx, reviewID, decision.ReplyID, action)
+	if err != nil {
+		return nil, err
+	}
+	result.ResolvedReportCount = closed
+	return result, nil
 }
 
 func (db *AdminDB) MarkReviewReplyReviewed(ctx context.Context, decision ReviewReplyReviewDecision) (*ReplyDecisionResult, error) {
@@ -242,11 +258,59 @@ func (db *AdminDB) MarkReviewReplyReviewed(ctx context.Context, decision ReviewR
 		return nil, err
 	}
 
+	closed, err := closeReplyReports(ctx, tx, decision.ReplyID, decision.ActorUserID)
+	if err != nil {
+		return nil, err
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
 
-	return db.replyDecisionResult(ctx, reviewID, decision.ReplyID, action)
+	result, err := db.replyDecisionResult(ctx, reviewID, decision.ReplyID, action)
+	if err != nil {
+		return nil, err
+	}
+	result.ResolvedReportCount = closed
+	return result, nil
+}
+
+// closeReplyReports closes the open reports on a reply. They are closed at the same time as the decision
+// is logged, so ReopenReviewReply can find them again.
+func closeReplyReports(ctx context.Context, tx txRunner, replyID int64, actorUserID *int64) (int64, error) {
+	tag, err := tx.Exec(ctx, `
+		UPDATE professor.reply_report SET resolved_at = now(), resolver_user_id = $2
+		WHERE reply_id = $1 AND resolved_at IS NULL`, replyID, actorUserID)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+// ReopenReviewReply undoes the last decision on a reply, and opens the reports it closed again.
+func (db *AdminDB) ReopenReviewReply(ctx context.Context, replyID int64, actorUserID *int64) (*ReplyDecisionResult, error) {
+	err := pgx.BeginFunc(ctx, db.db.Pool, func(tx pgx.Tx) error {
+		return undoDecision(ctx, tx, "review_reply", "professor.review_reply", `
+			UPDATE professor.reply_report rp SET resolved_at = NULL, resolver_user_id = NULL
+			FROM professor.review_reply r
+			WHERE r.id = $1 AND rp.reply_id = r.id AND rp.resolved_at = r.reviewed_at
+				-- Whoever reported it again since then already has an open report.
+				AND NOT EXISTS (
+					SELECT 1 FROM professor.reply_report newer
+					WHERE newer.reply_id = rp.reply_id AND newer.session_id = rp.session_id AND newer.resolved_at IS NULL)`,
+			replyID, actorUserID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	reply, err := db.getReviewReply(ctx, replyID)
+	if err != nil {
+		return nil, err
+	}
+	if reply == nil {
+		return nil, ErrNotFound
+	}
+	return db.replyDecisionResult(ctx, reply.ReviewID, replyID, "reopen")
 }
 
 func (db *AdminDB) SaveReviewReplyNote(ctx context.Context, decision ReviewReplyNoteDecision) (*ReplyDecisionResult, error) {
@@ -399,6 +463,8 @@ func (db *AdminDB) GetIPDetail(ctx context.Context, address string) (*v1.AdminIP
 			UNION ALL
 			SELECT 1 FROM professor.review_report WHERE ip_address = $1::inet
 			UNION ALL
+			SELECT 1 FROM professor.reply_report WHERE ip_address = $1::inet
+			UNION ALL
 			SELECT 1 FROM professor.professor_request WHERE ip_address = $1::inet
 			UNION ALL
 			SELECT 1 FROM course.file WHERE ip_address = $1::inet
@@ -454,6 +520,40 @@ func (db *AdminDB) replyDecisionResult(ctx context.Context, reviewID, replyID in
 	return &ReplyDecisionResult{Review: review, Reply: reply, Action: action}, nil
 }
 
+// listReplyReports returns the reports on one reply, the open ones first.
+func (db *AdminDB) listReplyReports(ctx context.Context, replyID int64) ([]v1.AdminReplyReport, error) {
+	rows, err := db.db.Pool.Query(ctx, `
+		SELECT rp.id, rp.reply_id, rp.reason, rp.session_id, rp.user_id, rp.created_at,
+			rp.resolved_at IS NOT NULL, rp.resolved_at,`+senderColumns("rp", "s")+`
+		FROM professor.reply_report rp
+		LEFT JOIN account.session s ON s.id = rp.session_id
+		WHERE rp.reply_id = $1
+		ORDER BY rp.resolved_at IS NOT NULL, rp.created_at DESC`, replyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	reports := []v1.AdminReplyReport{}
+	for rows.Next() {
+		var report v1.AdminReplyReport
+		if err := rows.Scan(append([]any{
+			&report.ID,
+			&report.ReplyID,
+			&report.Reason,
+			&report.SessionID,
+			&report.UserID,
+			&report.CreatedAt,
+			&report.Resolved,
+			&report.ResolvedAt,
+		}, senderTargets(&report.AdminSender)...)...); err != nil {
+			return nil, err
+		}
+		reports = append(reports, report)
+	}
+	return reports, rows.Err()
+}
+
 func (db *AdminDB) getReviewReply(ctx context.Context, id int64) (*v1.AdminReviewReply, error) {
 	var reply v1.AdminReviewReply
 	err := db.db.Pool.QueryRow(ctx, `
@@ -475,7 +575,8 @@ func (db *AdminDB) getReviewReply(ctx context.Context, id int64) (*v1.AdminRevie
 			r.op,
 			r.like_count,
 			r.session_id,
-			r.user_id,`+senderColumns("r", "s")+`
+			r.user_id,
+			(SELECT count(*) FROM professor.reply_report rp WHERE rp.reply_id = r.id AND rp.resolved_at IS NULL),`+senderColumns("r", "s")+`
 		FROM professor.review_reply r
 		LEFT JOIN professor.reply_name rn
 			ON rn.review_id = r.review_id AND rn.session_id = r.session_id
@@ -505,6 +606,7 @@ func (db *AdminDB) getReviewReply(ctx context.Context, id int64) (*v1.AdminRevie
 		&reply.LikeCount,
 		&reply.SessionID,
 		&reply.UserID,
+		&reply.OpenReportCount,
 	}, senderTargets(&reply.AdminSender)...)...)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -834,7 +936,8 @@ func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, 
 			rr.user_id,
 			COALESCE(rr.ip_address, s.ip_address)::text,
 			rr.gif,
-			left(r.content, 300)
+			left(r.content, 300),
+			(SELECT count(*) FROM professor.reply_report rp WHERE rp.reply_id = rr.id AND rp.resolved_at IS NULL)
 		FROM page
 		JOIN professor.review_reply rr ON rr.id = page.id
 		JOIN professor.review r ON r.id = rr.review_id
@@ -874,6 +977,7 @@ func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, 
 			&reply.IPAddress,
 			&reply.Gif,
 			&reply.ReviewText,
+			&reply.OpenReportCount,
 		); err != nil {
 			return nil, err
 		}
@@ -882,15 +986,17 @@ func (db *AdminDB) pageReplySummaries(ctx context.Context, where string, limit, 
 	return replies, rows.Err()
 }
 
+// listReportSummaries returns the reports on reviews and on replies. The condition is used for both, as rp.
 func (db *AdminDB) listReportSummaries(ctx context.Context, where string, args ...any) ([]v1.AdminReviewReportSummary, error) {
 	rows, err := db.db.Pool.Query(ctx, fmt.Sprintf(`
 		SELECT
 			rp.id,
 			rp.review_id,
+			NULL::bigint AS reply_id,
 			rp.reason,
 			rp.session_id,
 			rp.user_id,
-			rp.created_at,
+			rp.created_at AT TIME ZONE 'UTC' AS created_at,
 			rp.resolved,
 			rp.resolved_at,
 			r.content,
@@ -898,9 +1004,27 @@ func (db *AdminDB) listReportSummaries(ctx context.Context, where string, args .
 		FROM professor.review_report rp
 		JOIN professor.review r ON r.id = rp.review_id
 		LEFT JOIN professor.professor p ON p.email = r.professor_email
-		WHERE %s
-		ORDER BY rp.resolved ASC, rp.created_at DESC
-		LIMIT %d`, where, entityActivityLimit), args...)
+		WHERE %[1]s
+		UNION ALL
+		SELECT
+			rp.id,
+			rr.review_id,
+			rr.id,
+			rp.reason,
+			rp.session_id,
+			rp.user_id,
+			rp.created_at,
+			rp.resolved_at IS NOT NULL,
+			rp.resolved_at,
+			rr.content,
+			COALESCE(p.name, r.professor_email)
+		FROM professor.reply_report rp
+		JOIN professor.review_reply rr ON rr.id = rp.reply_id
+		JOIN professor.review r ON r.id = rr.review_id
+		LEFT JOIN professor.professor p ON p.email = r.professor_email
+		WHERE %[1]s
+		ORDER BY resolved ASC, created_at DESC
+		LIMIT %[2]d`, where, entityActivityLimit), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -912,6 +1036,7 @@ func (db *AdminDB) listReportSummaries(ctx context.Context, where string, args .
 		if err := rows.Scan(
 			&report.ID,
 			&report.ReviewID,
+			&report.ReplyID,
 			&report.Reason,
 			&report.SessionID,
 			&report.UserID,
@@ -1351,7 +1476,9 @@ func buildEntityStats(activity v1.AdminEntityActivity, sessions []v1.AdminEntity
 	}
 	for _, report := range activity.Reports {
 		stats.RecentActivityCount++
-		recordSession(report.SessionID)
+		if report.SessionID != nil {
+			recordSession(*report.SessionID)
+		}
 		recordUser(report.UserID)
 		recordTime(&report.CreatedAt)
 		if !report.Resolved {

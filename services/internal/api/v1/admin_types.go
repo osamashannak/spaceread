@@ -276,6 +276,19 @@ type AdminReviewReport struct {
 	AdminSender
 }
 
+// AdminReplyReport is closed by any decision on the reply.
+type AdminReplyReport struct {
+	ID         int64      `json:"id,string"`
+	ReplyID    int64      `json:"reply_id,string"`
+	Reason     string     `json:"reason"`
+	SessionID  *int64     `json:"session_id,string,omitempty"`
+	UserID     *int64     `json:"user_id,string,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	Resolved   bool       `json:"resolved"`
+	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
+	AdminSender
+}
+
 type AdminReviewReply struct {
 	ID                   int64      `json:"id,string"`
 	ReviewID             int64      `json:"review_id,string"`
@@ -295,6 +308,7 @@ type AdminReviewReply struct {
 	LikeCount            int16      `json:"like_count"`
 	SessionID            int64      `json:"session_id,string"`
 	UserID               *int64     `json:"user_id,string,omitempty"`
+	OpenReportCount      int        `json:"open_report_count"`
 	AdminSender
 }
 
@@ -432,6 +446,8 @@ type AdminReplyDecisionResponse struct {
 	Review  AdminReview      `json:"review"`
 	Reply   AdminReviewReply `json:"reply"`
 	Action  string           `json:"action"`
+	// ResolvedReportCount is how many reports this decision closed.
+	ResolvedReportCount int64 `json:"resolved_report_count"`
 }
 
 type AdminCourseFileDecisionResponse struct {
@@ -443,6 +459,7 @@ type AdminCourseFileDecisionResponse struct {
 type AdminReviewReplyResponse struct {
 	Reply         AdminReviewReply        `json:"reply"`
 	ParentReview  AdminReview             `json:"parent_review"`
+	Reports       []AdminReplyReport      `json:"reports"`
 	Likes         []AdminReplyLike        `json:"likes"`
 	ActionHistory []AdminModerationAction `json:"action_history"`
 }
@@ -556,14 +573,17 @@ type AdminReviewReplySummary struct {
 	IPAddress      *string    `json:"ip_address,omitempty"`
 	Gif            *string    `json:"gif,omitempty"`
 	// ReviewText is the start of the review this replies to.
-	ReviewText string `json:"review_text"`
+	ReviewText      string `json:"review_text"`
+	OpenReportCount int    `json:"open_report_count"`
 }
 
+// AdminReviewReportSummary is a report on a review, or on a reply when it has a ReplyID.
 type AdminReviewReportSummary struct {
 	ID            int64      `json:"id,string"`
 	ReviewID      int64      `json:"review_id,string"`
+	ReplyID       *int64     `json:"reply_id,string,omitempty"`
 	Reason        string     `json:"reason"`
-	SessionID     int64      `json:"session_id,string"`
+	SessionID     *int64     `json:"session_id,string,omitempty"`
 	UserID        *int64     `json:"user_id,string,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
 	Resolved      bool       `json:"resolved"`

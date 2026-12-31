@@ -34,10 +34,13 @@ func (db *AdminDB) ListActivity(ctx context.Context, opts ListActivityOptions) (
 		)
 		SELECT entry.id, entry.created_at, u.username, entry.target_type, entry.action, entry.reason_code, reason.label, entry.note,
 			entry.total, entry.target_ids,
-			CASE WHEN entry.target_type = 'professor_review' THEN (
-				SELECT count(*) FROM moderation.action_log report
-				WHERE report.target_type = 'review_report' AND report.created_at = entry.created_at
-			) ELSE 0 END
+			CASE entry.target_type
+				WHEN 'professor_review' THEN (
+					SELECT count(*) FROM moderation.action_log report
+					WHERE report.target_type = 'review_report' AND report.created_at = entry.created_at)
+				WHEN 'review_reply' THEN (
+					SELECT count(*) FROM professor.reply_report report WHERE report.resolved_at = entry.created_at)
+				ELSE 0 END
 		FROM entry
 		LEFT JOIN account."user" u ON u.id = entry.actor_user_id
 		LEFT JOIN moderation.reason reason ON reason.code = entry.reason_code

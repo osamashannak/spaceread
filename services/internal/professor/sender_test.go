@@ -52,6 +52,11 @@ func TestSubmissionsKeepTheirOwnAddress(t *testing.T) {
 	post("/comment/reply", map[string]any{"review_id": "972901", "comment": "Thank you."})
 	post("/comment/rating", map[string]any{"review_id": "972901", "rating": "like"})
 	post("/comment/report", map[string]any{"review_id": "972901", "reason": "spam"})
+	var replyID string
+	if err := site.pool.QueryRow(context.Background(), `SELECT id::text FROM professor.review_reply WHERE review_id = 972901`).Scan(&replyID); err != nil {
+		t.Fatal(err)
+	}
+	post("/comment/reply/report", map[string]any{"reply_id": replyID, "reason": "spam"})
 	post("/professor/request", map[string]any{"professor_name": "New Name", "university": "Sender University"})
 	if err := site.server.db.InsertReviewAttachment(context.Background(), &model.ReviewAttachment{
 		ID: 972901, MimeType: "image/png", BlobName: "x.png",
@@ -77,6 +82,7 @@ func TestSubmissionsKeepTheirOwnAddress(t *testing.T) {
 	check("reply", `professor.review_reply WHERE review_id = 972901`, "203.0.113.2", "Second Browser")
 	check("rating", `professor.review_rating WHERE review_id = 972901`, "203.0.113.2", "Second Browser")
 	check("report", `professor.review_report WHERE review_id = 972901`, "203.0.113.2", "Second Browser")
+	check("reply report", `professor.reply_report WHERE reply_id = $1::bigint`, "203.0.113.2", "Second Browser", replyID)
 	check("request", `professor.professor_request WHERE university = 'Sender University'`, "203.0.113.2", "Second Browser")
 	check("photo", `professor.review_attachment WHERE id = 972901`, "203.0.113.2", "Second Browser")
 }

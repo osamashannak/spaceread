@@ -175,6 +175,8 @@ func (s *Server) SetReviewReplyVisibility() http.Handler {
 			Review:  *result.Review,
 			Reply:   *result.Reply,
 			Action:  result.Action,
+
+			ResolvedReportCount: result.ResolvedReportCount,
 		})
 	})
 }
@@ -209,6 +211,34 @@ func (s *Server) MarkReviewReplyReviewed() http.Handler {
 			return
 		}
 
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminReplyDecisionResponse{
+			Success: true,
+			Review:  *result.Review,
+			Reply:   *result.Reply,
+			Action:  result.Action,
+
+			ResolvedReportCount: result.ResolvedReportCount,
+		})
+	})
+}
+
+// ReopenReviewReply undoes the last decision on a reply, and opens the reports it closed again.
+func (s *Server) ReopenReviewReply() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		replyID, ok := parsePathID(w, r, "replyID")
+		if !ok {
+			return
+		}
+		result, err := s.db.ReopenReviewReply(r.Context(), replyID, s.actorUserID(r.Context()))
+		if errors.Is(err, admindb.ErrNothingToUndo) {
+			writeError(w, http.StatusConflict, "this reply has no decision to undo")
+			return
+		}
+		if err != nil {
+			s.writeDecisionError(w, r, err, "failed to undo the reply decision")
+			return
+		}
+		s.refreshReviewRanks(r.Context(), result.Review.ID)
 		jsonutil.MarshalResponse(w, http.StatusOK, v1.AdminReplyDecisionResponse{
 			Success: true,
 			Review:  *result.Review,

@@ -121,6 +121,15 @@ type ReviewTranslation struct {
 	CreatedAt      time.Time
 }
 
+type ReplyReport struct {
+	ID        int64
+	ReplyId   int64
+	Reason    string
+	SessionId int64
+	UserId    *int64
+	Sender    utils.Sender
+}
+
 type ReviewReport struct {
 	ID        int64
 	ReviewId  int64

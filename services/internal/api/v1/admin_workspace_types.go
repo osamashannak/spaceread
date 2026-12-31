@@ -8,6 +8,8 @@ import "time"
 type AdminQueueCounts struct {
 	// ReportedReviews have an open report and were not already hidden by an admin.
 	ReportedReviews int64 `json:"reported_reviews"`
+	// ReportedReplies have an open report and are still public.
+	ReportedReplies int64 `json:"reported_replies"`
 	// HeldReviews were hidden automatically when they were posted, or published
 	// unchecked because the check failed.
 	HeldReviews       int64 `json:"held_reviews"`
@@ -27,6 +29,7 @@ type AdminOverviewResponse struct {
 // AdminOverviewOldest is how long the first item in each queue has waited.
 type AdminOverviewOldest struct {
 	ReportedReviews   *time.Time `json:"reported_reviews,omitempty"`
+	ReportedReplies   *time.Time `json:"reported_replies,omitempty"`
 	HeldReviews       *time.Time `json:"held_reviews,omitempty"`
 	CourseFiles       *time.Time `json:"course_files,omitempty"`
 	ProfessorRequests *time.Time `json:"professor_requests,omitempty"`

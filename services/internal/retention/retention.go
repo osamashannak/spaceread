@@ -1,5 +1,5 @@
 // Package retention erases data that has been kept for as long as the Privacy Policy says
-// (section 7.1). It runs with the daily course file scan.
+// (section 7.2). It runs with the daily course file scan.
 package retention
 
 import (
@@ -179,6 +179,7 @@ var visitUses = []string{
 	"professor.professor_request",
 	"professor.reply_like",
 	"professor.reply_name",
+	"professor.reply_report",
 	"professor.review",
 	"professor.review_rating",
 	"professor.review_reply",

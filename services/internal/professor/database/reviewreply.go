@@ -180,3 +180,24 @@ func (db *ProfessorDB) GetRepliesIgnoreCurrent(ctx context.Context, reviewId, se
 
 	return replies, rows.Err()
 }
+
+// InsertReplyReport returns false when there is no such reply that anyone can open. A second report from
+// the same session changes nothing while the first one is open.
+func (db *ProfessorDB) InsertReplyReport(ctx context.Context, report *model.ReplyReport) (bool, error) {
+	var public bool
+	err := db.Db.Pool.QueryRow(ctx,
+		`WITH reply AS (
+			SELECT rr.id
+			FROM professor.review_reply rr
+			JOIN professor.review r ON r.id = rr.review_id
+			WHERE rr.id = $2 AND rr.visible AND rr.deleted_at IS NULL AND r.visible AND r.deleted_at IS NULL
+		), inserted AS (
+			INSERT INTO professor.reply_report (id, reply_id, reason, session_id, user_id, ip_address, user_agent, ip_checked)
+			SELECT $1, reply.id, $3, $4, $5, NULLIF($6, '')::inet, $7, true FROM reply
+			ON CONFLICT (reply_id, session_id) WHERE resolved_at IS NULL DO NOTHING
+		)
+		SELECT EXISTS (SELECT 1 FROM reply)`,
+		report.ID, report.ReplyId, report.Reason, report.SessionId, report.UserId,
+		report.Sender.IPAddress, report.Sender.UserAgent).Scan(&public)
+	return public, err
+}

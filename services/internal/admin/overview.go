@@ -104,7 +104,9 @@ func feedOptions(r *http.Request) admindb.FeedOptions {
 
 func (s *Server) ListReviewReplies() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		replies, hasMore, err := s.db.ListReviewReplies(r.Context(), feedOptions(r))
+		opts := feedOptions(r)
+		opts.Reported = r.URL.Query().Get("open_reports") == "has"
+		replies, hasMore, err := s.db.ListReviewReplies(r.Context(), opts)
 		if err != nil {
 			logging.FromContext(r.Context()).Errorf("failed to list replies: %v", err)
 			writeError(w, http.StatusInternalServerError, "failed to list replies")

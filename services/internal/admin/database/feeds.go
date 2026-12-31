@@ -13,6 +13,8 @@ type FeedOptions struct {
 	Offset  int
 	Visible *bool
 	Search  string
+	// Reported only returns replies that people can still see and that have an open report.
+	Reported bool
 	// AllUploads also returns photos that aren't on a review, or are on a deleted one.
 	AllUploads bool
 }
@@ -28,6 +30,10 @@ func (db *AdminDB) ListReviewReplies(ctx context.Context, opts FeedOptions) ([]v
 	if opts.Search != "" {
 		args = append(args, containsPattern(opts.Search))
 		conditions = append(conditions, fmt.Sprintf("(rr.content ILIKE $%[1]d OR p.name ILIKE $%[1]d OR rn.name ILIKE $%[1]d)", len(args)))
+	}
+	if opts.Reported {
+		conditions = append(conditions, publicReplySQL,
+			"EXISTS (SELECT 1 FROM professor.reply_report rp WHERE rp.reply_id = rr.id AND rp.resolved_at IS NULL)")
 	}
 	replies, err := db.pageReplySummaries(ctx, strings.Join(conditions, " AND "), opts.Limit+1, opts.Offset, args...)
 	if err != nil {

@@ -152,6 +152,11 @@ type ReviewPolicyWarningResponse struct {
 	Warning ReviewPolicyWarning `json:"warning"`
 }
 
+type ReplyReportBody struct {
+	ReplyID int64  `json:"reply_id,string"`
+	Reason  string `json:"reason"`
+}
+
 type ReviewReportBody struct {
 	ReviewID int64  `json:"review_id,string"`
 	Reason   string `json:"reason"`

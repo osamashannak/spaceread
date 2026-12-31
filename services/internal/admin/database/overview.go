@@ -15,6 +15,10 @@ const (
 	undecidedReviewSQL = `r.deleted_at IS NULL AND NOT (r.visible = false AND r.reviewed = true)`
 	heldReviewSQL      = `r.deleted_at IS NULL AND (r.visible = false OR r.unchecked) AND r.reviewed = false`
 
+	// publicReplySQL expects professor.review_reply to be aliased as rr and professor.review as r.
+	// Reports on replies that nobody can see anymore don't wait for a decision.
+	publicReplySQL = `rr.visible AND rr.deleted_at IS NULL AND r.visible AND r.deleted_at IS NULL`
+
 	// readyCourseFileSQL expects course.file to be aliased as cf.
 	readyCourseFileSQL   = `cf.scan_status = 'clean' AND (cf.reviewed = false OR ` + hasOpenReportSQL + `)`
 	blockedCourseFileSQL = `cf.scan_status IN ('suspicious', 'malicious', 'error') AND (cf.visible OR cf.reviewed = false)`
@@ -28,17 +32,23 @@ func (db *AdminDB) GetQueueCounts(ctx context.Context) (*v1.AdminQueueCounts, er
 func (db *AdminDB) queues(ctx context.Context) (*v1.AdminQueueCounts, *v1.AdminOverviewOldest, error) {
 	counts, oldest := &v1.AdminQueueCounts{}, &v1.AdminOverviewOldest{}
 	err := db.db.Pool.QueryRow(ctx, `
-		SELECT reported.total, reported.oldest, held.total, held.oldest, files.total, files.oldest
+		SELECT reported.total, reported.oldest, replies.total, replies.oldest, held.total, held.oldest, files.total, files.oldest
 		FROM
 			(SELECT count(*) AS total, min(report.oldest) AS oldest
 				FROM (SELECT review_id, min(created_at) AS oldest FROM professor.review_report WHERE resolved = false GROUP BY review_id) report
 				JOIN professor.review r ON r.id = report.review_id
 				WHERE `+undecidedReviewSQL+`) reported,
+			(SELECT count(DISTINCT rr.id) AS total, min(rp.created_at) AS oldest
+				FROM professor.reply_report rp
+				JOIN professor.review_reply rr ON rr.id = rp.reply_id
+				JOIN professor.review r ON r.id = rr.review_id
+				WHERE rp.resolved_at IS NULL AND `+publicReplySQL+`) replies,
 			(SELECT count(*) AS total, min(r.created_at) AS oldest FROM professor.review r WHERE `+heldReviewSQL+`) held,
 			-- Identical copies in one course are decided together.
 			(SELECT count(DISTINCT (cf.course_tag, COALESCE(cf.sha256, cf.id::text))) AS total, min(cf.created_at) AS oldest
 				FROM course.file cf WHERE `+readyCourseFileSQL+`) files`,
-	).Scan(&counts.ReportedReviews, &oldest.ReportedReviews, &counts.HeldReviews, &oldest.HeldReviews, &counts.CourseFiles, &oldest.CourseFiles)
+	).Scan(&counts.ReportedReviews, &oldest.ReportedReviews, &counts.ReportedReplies, &oldest.ReportedReplies,
+		&counts.HeldReviews, &oldest.HeldReviews, &counts.CourseFiles, &oldest.CourseFiles)
 	if err != nil {
 		return nil, nil, fmt.Errorf("queue counts: %w", err)
 	}
@@ -113,7 +123,7 @@ func (db *AdminDB) weeklyActivity(ctx context.Context, now time.Time) (lastWeek,
 		"course_files":       func(a *v1.AdminOverviewActivity) *int64 { return &a.CourseFiles },
 		"professor_requests": func(a *v1.AdminOverviewActivity) *int64 { return &a.ProfessorRequests },
 	}
-	// Reviews, replies and reports store UTC without a time zone.
+	// Reviews, replies and reports on reviews store UTC without a time zone.
 	rows, err := db.db.Pool.Query(ctx, `
 		WITH period AS (
 			SELECT $1::timestamptz AS from_time, $3::timestamptz AS to_time,
@@ -124,6 +134,8 @@ func (db *AdminDB) weeklyActivity(ctx context.Context, now time.Time) (lastWeek,
 			SELECT 'replies', created_at AT TIME ZONE 'UTC' FROM professor.review_reply, period WHERE created_at >= from_utc AND created_at < to_utc
 			UNION ALL
 			SELECT 'reports', created_at AT TIME ZONE 'UTC' FROM professor.review_report, period WHERE created_at >= from_utc AND created_at < to_utc
+			UNION ALL
+			SELECT 'reports', created_at FROM professor.reply_report, period WHERE created_at >= from_time AND created_at < to_time
 			UNION ALL
 			SELECT 'course_files', created_at FROM course.file, period WHERE created_at >= from_time AND created_at < to_time
 			UNION ALL

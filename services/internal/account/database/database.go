@@ -161,6 +161,7 @@ func detachSessionsAndContent(ctx context.Context, tx pgx.Tx, userID int64) erro
 		"professor.review_reply",
 		"professor.review_rating",
 		"professor.review_report",
+		"professor.reply_report",
 		"professor.reply_like",
 		"professor.reply_name",
 		"professor.professor_request",

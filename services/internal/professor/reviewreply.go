@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	v1 "github.com/osamashannak/uaeu-space/services/internal/api/v1"
 	"github.com/osamashannak/uaeu-space/services/internal/professor/model"
@@ -494,6 +496,61 @@ func (s *Server) GetReplies() http.Handler {
 
 		jsonutil.MarshalResponse(w, http.StatusOK, v1.GetRepliesResponse{
 			Replies: replies,
+		})
+	})
+}
+
+// maxReplyReport fits the longest category on the website and 500 letters of details.
+const maxReplyReport = 600
+
+func (s *Server) ReportReply() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		respondError := func(status int, message string) {
+			jsonutil.MarshalResponse(w, status, v1.ErrorResponse{Message: message, Error: status})
+		}
+
+		profile, ok := s.gateway.GetProfile(ctx)
+		if !ok {
+			respondError(http.StatusUnauthorized, "session missing")
+			return
+		}
+
+		var request v1.ReplyReportBody
+		if code, err := jsonutil.Unmarshal(w, r, &request); err != nil {
+			respondError(code, err.Error())
+			return
+		}
+		reason := strings.TrimSpace(request.Reason)
+		if reason == "" {
+			respondError(http.StatusBadRequest, "missing report reason")
+			return
+		}
+		if utf8.RuneCountInString(reason) > maxReplyReport {
+			respondError(http.StatusBadRequest, "report reason is too long")
+			return
+		}
+
+		reported, err := s.db.InsertReplyReport(ctx, &model.ReplyReport{
+			ID:        int64(s.generator.Next()),
+			ReplyId:   request.ReplyID,
+			Reason:    reason,
+			SessionId: profile.SessionId,
+			UserId:    profile.UserId,
+			Sender:    utils.SenderOf(r),
+		})
+		if err != nil {
+			logging.FromContext(ctx).Errorf("failed to report reply %d: %v", request.ReplyID, err)
+			respondError(http.StatusInternalServerError, "an error occurred. please try again later.")
+			return
+		}
+		if !reported {
+			respondError(http.StatusNotFound, "reply not found")
+			return
+		}
+		jsonutil.MarshalResponse(w, http.StatusOK, v1.SuccessResponse{
+			Message: "reply reported successfully",
+			Success: true,
 		})
 	})
 }
