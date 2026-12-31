@@ -1,6 +1,6 @@
 import styles from "../../styles/components/professor/review_tip.module.scss";
 
-/** Points people who write their first review to the guidelines. Only a line of text, so it doesn't get in the way. */
+/** Points people who write a review to the guidelines. Only a line of text, so it doesn't get in the way. */
 export default function ReviewTip() {
     // The guidelines open in the same language.
     const inArabic = navigator.language.startsWith("ar");

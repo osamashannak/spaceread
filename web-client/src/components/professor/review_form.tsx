@@ -42,7 +42,6 @@ const DEFAULT_PROFESSOR_COURSE_LIMIT = 12;
 const PROFESSOR_COURSE_SEARCH_LIMIT = 6;
 const CATALOG_COURSE_SEARCH_LIMIT = 8;
 const COURSE_SUGGESTION_LIMIT = 12;
-const HAS_REVIEWED_KEY = "has_reviewed";
 
 function normalizeCourseTag(value: string): string {
     return value.replace(/\s+/g, "").toUpperCase();
@@ -87,8 +86,6 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
     );
     // Only the star row shows until a star is chosen, so reviews stay near the top of the page.
     const [expanded, setExpanded] = useState(false);
-    // Only until their first review in this browser.
-    const [withTip, setWithTip] = useState(() => localStorage.getItem(HAS_REVIEWED_KEY) !== "true");
     const [showCourseMenu, setShowCourseMenu] = useState(false);
     const [courseCatalog, setCourseCatalog] = useState<CourseItem[]>([]);
     const [courseCatalogLoaded, setCourseCatalogLoaded] = useState(false);
@@ -324,8 +321,6 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
             return;
         }
         trackGifEvent(details.gif, "onsent");
-        localStorage.setItem(HAS_REVIEWED_KEY, "true");
-        setWithTip(false);
         setSubmitting(null);
         dispatch(
             addReview({
@@ -512,7 +507,7 @@ export default function ReviewForm(props: { courses: string[] | null; courseOpti
                 }
 
                 <div className={styles.reviewFormBody} hidden={!expanded}>
-                    {withTip && <ReviewTip/>}
+                    <ReviewTip/>
                     {/*{!submitting && asksForCourse && <>
                         {
                             mode === "GUEST" ?  <div className={styles.privacyNotice} onClick={(e) => {
