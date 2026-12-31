@@ -30,7 +30,7 @@ export default function Layout() {
     // The search pages show their own suggestions when there's no room beside them.
     const isSearch = /^\/(professor|course)\/?$/.test(pathname);
     const withSuggestions = hasSuggestions(pathname);
-    const isLegal = Boolean(legalDocumentAt(pathname));
+    const hasColumn = isWide && (withSuggestions || Boolean(legalDocumentAt(pathname)));
     useScrollMemory();
 
     useEffect(() => {
@@ -66,7 +66,7 @@ export default function Layout() {
                 </script>
             </Helmet>}
 
-            {isPhone ? <MobileNavigation/> : <Header withFollowUs={!isWide || !withSuggestions}/>}
+            {isPhone ? <MobileNavigation/> : <Header withFollowUs={!isWide || !withSuggestions} withSmallPrint={!hasColumn}/>}
             <NotificationSummaryPoller/>
 
             <ScrollRestoration/>
@@ -94,7 +94,7 @@ export default function Layout() {
                 {!isWide && !isSearch && withSuggestions && <Footer onPhone={isPhone}/>}
             </main>
 
-            {isWide && (withSuggestions || isLegal) && <Footer/>}
+            {hasColumn && <Footer beside/>}
 
             <div className={styles.right}/>
 

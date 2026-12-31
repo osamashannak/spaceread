@@ -159,3 +159,13 @@
   white-space: nowrap;
   width: 1px;
 }
+
+.footerEnd {
+  animation: appear 0.4s ease;
+  padding: 0 0 20px;
+
+  // Its place isn't known until the lists above it are.
+  [data-placeholder] ~ & {
+    visibility: hidden;
+  }
+}

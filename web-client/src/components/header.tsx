@@ -9,8 +9,8 @@ import {PLANNER_OPEN} from "../lib/features.ts";
 import {plannerLink} from "../lib/planner_page.ts";
 import {useAccountLink} from "../lib/use_account_link.ts";
 
-/** The column on the right has the Instagram link when there is one. */
-export default function Header({withFollowUs}: { withFollowUs: boolean }) {
+/** The column on the right has the Instagram link and the small print when there is one. */
+export default function Header({withFollowUs, withSmallPrint}: { withFollowUs: boolean, withSmallPrint: boolean }) {
     const {pathname} = useLocation();
     const selected = pathname.split('/')[1] || "";
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
@@ -129,7 +129,7 @@ export default function Header({withFollowUs}: { withFollowUs: boolean }) {
                         </Link>
                         <DarkModeButton/>
                     </div>
-                    <div className={styles.smallPrint}><SmallPrint/></div>
+                    {withSmallPrint && <div className={styles.smallPrint}><SmallPrint/></div>}
                 </div>
             </div>
         </header>
