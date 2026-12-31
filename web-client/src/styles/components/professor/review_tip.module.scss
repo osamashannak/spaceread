@@ -1,0 +1,19 @@
+.tip {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  // Closer to the stars than to the text below it.
+  margin: -16px 0 28px;
+  text-align: center;
+  text-wrap: balance;
+
+  a {
+    color: var(--color-link);
+    font-weight: 600;
+
+    &:hover {
+      color: var(--color-link-hover);
+      text-decoration: underline;
+    }
+  }
+}
