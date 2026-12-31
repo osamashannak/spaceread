@@ -244,6 +244,8 @@ a {
 
 footer {
   max-width: 380px;
+  // Not as wide as what's in it, or the page would move sideways when its lists arrive.
+  width: 380px;
   flex-grow: 1;
   padding-top: 45px;
   padding-left: 15px;

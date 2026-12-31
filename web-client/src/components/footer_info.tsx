@@ -6,7 +6,6 @@ import {getCoursesWithFiles} from "../api/course.ts";
 import {getAlternativeProfessors, getCourseProfessors} from "../api/professor.ts";
 import {useChosenUniversity} from "../lib/chosen_university.ts";
 import {summarizeGrades, type GradeShare} from "../lib/grades.ts";
-import {isMemorial} from "../lib/memorial_professors.ts";
 import {fileItems, popularFiles, popularProfessors, professorItems, type List} from "../lib/popular_lists.tsx";
 import {universities} from "../lib/universities.ts";
 import {useAppSelector} from "../redux/hooks.ts";
@@ -81,8 +80,8 @@ type Info = { grades: GradeShare[] | null, lists: List[] };
 const loaded = new Map<string, Info>();
 
 // What helps on the page beside it. For a professor: the grades they gave, who else teaches the same courses, and
-// files for them. For a course: who teaches it. Elsewhere: what others are reading and downloading.
-function PageInfo() {
+// files for them. For a course: who teaches it. On the search pages: what others are reading and downloading.
+export default function FooterInfo() {
     const {pathname} = useLocation();
     const [, section, id] = pathname.split("/");
     const lastProfessor = useAppSelector((state) => state.professor.professor);
@@ -167,8 +166,3 @@ function PageInfo() {
     );
 }
 
-export default function FooterInfo() {
-    const [, section, id = ""] = useLocation().pathname.split("/");
-    // Nothing else is suggested beside a memorial.
-    return section === "professor" && isMemorial(decodeURIComponent(id)) ? null : <PageInfo/>;
-}

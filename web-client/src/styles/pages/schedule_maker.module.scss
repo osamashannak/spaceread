@@ -67,12 +67,6 @@
   }
 }
 
-// The week needs the space of the site's side panel. The first screen has its
-// links, and the menu links to Instagram (see header.module.scss).
-:global(#root):has(.planner) :global(footer) {
-  display: none;
-}
-
 :where(.planner) :where(button, input) {
   color: inherit;
   cursor: pointer;

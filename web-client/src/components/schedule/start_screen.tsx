@@ -128,10 +128,10 @@ export default function StartScreen({term, catalog, state, ready, onChange, onSi
 
             <div className={styles.demo}><DemoWeek/></div>
 
-            {/* The rest of the site has this next to the page, where the week needs the space. */}
+            {/* The menu has these links too. The credit for the emojis is only here. */}
             <div className={styles.about}>
                 Made by students. Not affiliated with any university. Emojis by <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noreferrer">Twemoji</a>.{" "}
-                <a href="https://instagram.com/uaeu.space" target="_blank" rel="noreferrer">Instagram</a> · <Link to="/terms-of-service">Terms</Link> · <Link to="/privacy">Privacy</Link>
+                <a href="https://instagram.com/uaeu.space" target="_blank" rel="noreferrer">Instagram</a> · <Link to="/terms-of-service">Terms</Link> · <Link to="/privacy">Privacy</Link> · <Link to="/guidelines">Guidelines</Link>
             </div>
 
             {open === "since" && (

@@ -9,7 +9,8 @@ import {PLANNER_OPEN} from "../lib/features.ts";
 import {plannerLink} from "../lib/planner_page.ts";
 import {useAccountLink} from "../lib/use_account_link.ts";
 
-export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
+/** The column on the right has the Instagram link when there is one. */
+export default function Header({withFollowUs}: { withFollowUs: boolean }) {
     const {pathname} = useLocation();
     const selected = pathname.split('/')[1] || "";
     const unreadCount = useAppSelector(state => state.notifications.unreadCount);
@@ -101,7 +102,7 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                             </span>
                             <span>Notifications</span>
                         </Link>
-                        <a className={`${styles.navLink} ${styles.followUs}`}
+                        {withFollowUs && <a className={styles.navLink}
                            href={"https://instagram.com/uaeu.space"} target={"_blank"}>
                             <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
                                 <g fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -113,7 +114,7 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                                 </g>
                             </svg>
                             <span>Follow us</span>
-                        </a>
+                        </a>}
                     </div>
 
                     <div className={styles.personal}>
@@ -128,7 +129,7 @@ export default function Header({withSmallPrint}: { withSmallPrint: boolean }) {
                         </Link>
                         <DarkModeButton/>
                     </div>
-                    {withSmallPrint && <div className={styles.smallPrint}><SmallPrint/></div>}
+                    <div className={styles.smallPrint}><SmallPrint/></div>
                 </div>
             </div>
         </header>

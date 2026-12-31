@@ -152,11 +152,6 @@
   margin-left: auto;
 }
 
-// The column on the right has this link when there's room for it.
-.followUs {
-  display: none;
-}
-
 .notificationIcon {
   display: flex;
   position: relative;
@@ -179,19 +174,6 @@
   position: absolute;
   right: -9px;
   top: -7px;
-}
-
-@media (max-width: 1300px) {
-  .followUs {
-    display: flex;
-  }
-}
-
-// The schedule planner uses the footer's space.
-@media (min-width: 1301px) {
-  :global(#root:has([data-wide])) .followUs {
-    display: flex;
-  }
 }
 
 @media (max-width: 1010px) {

@@ -9,7 +9,7 @@ const LatePlanner = lazy(importPlanner);
 /** Looks like the planner without its content, so nothing flashes when that arrives. */
 export function PlannerOpening() {
     return (
-        <div className={loadPlanner().step === "start" ? `${styles.opening} ${styles.start}` : styles.opening} data-wide>
+        <div className={loadPlanner().step === "start" ? `${styles.opening} ${styles.start}` : styles.opening}>
             <LoadingSuspense/>
         </div>
     );

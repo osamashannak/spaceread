@@ -161,7 +161,7 @@ export default function ScheduleMaker() {
     return (
         <>
             <PageMetadata {...PLANNER_TEXT}/>
-            <div className={styles.planner} data-wide ref={topRef}>
+            <div className={styles.planner} ref={topRef}>
                 {problem === "too_early" ? (
                     <div className={styles.message}>
                         <p>UAEU's next schedule isn't out yet. Come back once it is, and we'll build your week.</p>

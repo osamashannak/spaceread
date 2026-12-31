@@ -21,11 +21,6 @@
   }
 }
 
-// With no lists between them, as beside a memorial.
-.follow + .footerEnd {
-  margin-top: 36px;
-}
-
 .tile {
   align-items: center;
   background-color: var(--color-surface-subtle);
@@ -163,14 +158,4 @@
   position: absolute;
   white-space: nowrap;
   width: 1px;
-}
-
-.footerEnd {
-  animation: appear 0.4s ease;
-  padding: 0 0 20px;
-
-  // Its place isn't known until the lists above it are.
-  [data-placeholder] ~ & {
-    visibility: hidden;
-  }
 }

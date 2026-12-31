@@ -17,6 +17,7 @@ import PageMetadata from "../components/page_metadata.tsx";
 import {useScrollMemory} from "../lib/scroll_memory.ts";
 import {SITE_DESCRIPTION, SITE_TITLE} from "../lib/metadata.ts";
 import {legalDocumentAt} from "../lib/legal_documents.ts";
+import {hasSuggestions} from "../lib/side_column.ts";
 import {IS_LIVE_SITE} from "../lib/features.ts";
 
 export default function Layout() {
@@ -28,6 +29,7 @@ export default function Layout() {
     const isPhone = width <= 768;
     // The search pages show their own suggestions when there's no room beside them.
     const isSearch = /^\/(professor|course)\/?$/.test(pathname);
+    const withSuggestions = hasSuggestions(pathname);
     const isLegal = Boolean(legalDocumentAt(pathname));
     useScrollMemory();
 
@@ -64,7 +66,7 @@ export default function Layout() {
                 </script>
             </Helmet>}
 
-            {isPhone ? <MobileNavigation/> : <Header withSmallPrint={!isWide}/>}
+            {isPhone ? <MobileNavigation/> : <Header withFollowUs={!isWide || !withSuggestions}/>}
             <NotificationSummaryPoller/>
 
             <ScrollRestoration/>
@@ -89,10 +91,10 @@ export default function Layout() {
                     )}
                 </ToastProvider>
                 {/* Without room beside the page, it comes at the end of it. */}
-                {!isWide && !isSearch && !isLegal && <Footer onPhone={isPhone}/>}
+                {!isWide && !isSearch && withSuggestions && <Footer onPhone={isPhone}/>}
             </main>
 
-            {isWide && <Footer beside/>}
+            {isWide && (withSuggestions || isLegal) && <Footer/>}
 
             <div className={styles.right}/>
 

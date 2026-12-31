@@ -21,10 +21,6 @@
   }
 }
 
-:global(#root):has(.opening) :global(footer) {
-  display: none;
-}
-
 @keyframes appear {
   from {
     opacity: 0;

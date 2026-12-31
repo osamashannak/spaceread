@@ -2,13 +2,12 @@ import styles from "../styles/components/global/footer.module.scss";
 import {useLocation} from "react-router-dom";
 import {useEffect, useRef} from "react";
 import FooterInfo from "./footer_info.tsx";
-import SmallPrint from "./small_print.tsx";
 import {LegalContentsBeside} from "./legal_contents.tsx";
 import {legalDocumentAt} from "../lib/legal_documents.ts";
 
 
-// Phones have the Instagram link and the small print in their menu, and tablets have the small print in the left one.
-export default function Footer({beside = false, onPhone = false}: { beside?: boolean, onPhone?: boolean }) {
+// What goes with a page, beside it or at its end. Phones have the Instagram link in their menu.
+export default function Footer({onPhone = false}: { onPhone?: boolean }) {
     const ref = useRef<HTMLElement>(null);
     const {pathname} = useLocation();
     const legalDocument = legalDocumentAt(pathname);
@@ -42,8 +41,6 @@ export default function Footer({beside = false, onPhone = false}: { beside?: boo
                 </a>}
                 <FooterInfo/>
             </>}
-            {/* New on every page, so it comes in with the lists above it instead of sliding to its new place. */}
-            {beside && <section key={pathname} className={styles.footerEnd}><SmallPrint/></section>}
         </footer>
     );
 }
